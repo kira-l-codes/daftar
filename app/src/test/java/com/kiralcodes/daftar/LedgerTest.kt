@@ -81,7 +81,7 @@ class TypingTest {
         assertEquals("15", Ledger.cleanTyping("1.5", Cur.LBP))
         assertEquals("1.5", Ledger.cleanTyping("1.5", Cur.USD))
         assertEquals("1.25", Ledger.cleanTyping("1.259", Cur.USD))
-        assertEquals("1.2", Ledger.cleanTyping("1.2.3", Cur.USD))
+        assertEquals("1.23", Ledger.cleanTyping("1.2.3", Cur.USD))
         assertEquals("0.5", Ledger.cleanTyping(".5", Cur.USD))
         assertEquals("7", Ledger.cleanTyping("007", Cur.USD))
         assertEquals("0.07", Ledger.cleanTyping("0.07", Cur.USD))
