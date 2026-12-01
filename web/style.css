@@ -60,3 +60,29 @@ ul{list-style:none;margin:0;padding:0}
 .dialog .acts{display:flex;gap:8px;justify-content:flex-start;margin-top:14px}
 .note{color:var(--muted);font-size:12px;text-align:center;margin-top:22px}
 .rank{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.settled-badge{display:inline-block;background:var(--green-soft);color:var(--green);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.person.settled .name,.person.settled .sub,.person.settled .amts{opacity:.55}
+.person.settled .sub{color:var(--green);opacity:.8}
+.backup-line{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;margin:12px 2px}
+.backup-line.stale{color:var(--red)}
+.quick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
+.actions{gap:8px}
+.actions .btn{width:auto;flex:1;height:44px;font-size:15px}
+.sec{color:var(--muted);font-size:13px;font-weight:700;margin:18px 2px 6px}
+.toggle-row{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.toggle-row:last-child{border-bottom:0}
+.toggle-row>div{flex:1}
+.toggle-row small{display:block;color:var(--muted)}
+.switch{width:48px;height:28px;border-radius:999px;border:0;background:var(--chip);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:.15s}
+.switch.on{background:var(--green)}
+.switch.on::after{transform:translateX(-20px)}
+.toast{position:fixed;bottom:86px;inset-inline:0;max-width:440px;margin:0 auto;padding:0 18px;display:flex;align-items:center;gap:10px;z-index:30}
+.toast>span,.toast{background:#2c2926;color:#fff;border-radius:12px}
+.toast{padding:12px 16px;box-shadow:0 4px 14px #0004}
+.toast .grow{flex:1}
+.toast-act{background:none;border:0;color:#ffd479;font-weight:700;font-size:15px;min-height:44px;padding:0 10px}
+.toast-x{background:none;border:0;color:#fff9;font-size:15px;min-height:44px;padding:0 6px}
+.lock{max-width:320px;margin:15vh auto 0;text-align:center}
+.lock input{width:100%;text-align:center;font-size:22px;letter-spacing:6px;margin:8px 0}
+.lock .btn{margin-top:6px}

@@ -18,7 +18,7 @@ enum class Cur(val id: String, val symbol: String, val label: String) {
 data class Person(val id: String, val name: String)
 
 /** s = 1: he owes me ("لي عنده"). s = -1: I owe him ("له عندي"). a is always positive. */
-data class Entry(val id: String, val p: String, val c: Cur, val a: Long, val s: Int, val d: String, val n: String = "")
+data class Entry(val id: String, val p: String, val c: Cur, val a: Long, val s: Int, val d: String, val n: String = "", val due: String = "")
 
 data class LedgerData(val people: List<Person> = emptyList(), val entries: List<Entry> = emptyList())
 
@@ -180,6 +180,53 @@ object Ledger {
         }
     }
 
+    /** One row of a printed statement: the entry plus the running balance right after it. */
+    data class StatementRow(val d: String, val n: String, val a: Long, val s: Int, val run: Long, val due: String)
+
+    /** A person's entries in one currency, oldest first, each with the running balance after it. */
+    fun statementRows(entries: List<Entry>, pid: String, cur: Cur): List<StatementRow> {
+        val mine = entries.filter { it.p == pid && it.c == cur }.sortedWith(compareBy({ it.d }, { it.id }))
+        var run = 0L
+        return mine.map { e -> run += e.s * e.a; StatementRow(e.d, e.n, e.a, e.s, run, e.due) }
+    }
+
+    /** The people with entries, most recent activity first, for the quick-add chips. */
+    fun recentPeople(people: List<Person>, entries: List<Entry>, limit: Int): List<String> {
+        fun last(p: Person): String = entries.filter { it.p == p.id }.maxOfOrNull { it.d } ?: ""
+        return people.filter { p -> entries.any { it.p == p.id } }
+            .sortedWith(Comparator { a, b ->
+                val la = last(a); val lb = last(b)
+                if (la.isEmpty() != lb.isEmpty()) return@Comparator if (la.isEmpty()) 1 else -1
+                val c = lb.compareTo(la)
+                if (c != 0) c else { val t = a.name.lowercase().compareTo(b.name.lowercase()); if (t != 0) t else a.id.compareTo(b.id) }
+            })
+            .take(limit).map { it.id }
+    }
+
+    /** Amount with its currency mark, the way it reads in messages: "$320" or "1,500,000 ل.ل". */
+    fun money(minor: Long, cur: Cur): String = if (cur == Cur.USD) "$" + formatAmount(minor, cur) else formatAmount(minor, cur) + " ل.ل"
+
+    /** The ready WhatsApp reminder text for one person, one line per open currency. */
+    fun reminderText(person: Person, entries: List<Entry>): String {
+        val lines = ArrayList<String>()
+        for (cur in Cur.entries) {
+            val b = balance(entries, person.id, cur)
+            if (b > 0) lines.add("لي عندك: " + money(b, cur))
+            else if (b < 0) lines.add("إلك عندي: " + money(-b, cur))
+        }
+        val body = if (lines.isEmpty()) "الحساب بيناتنا مسدّد بالكامل." else lines.joinToString("\n")
+        return "مرحبا " + person.name + "،\nتذكير ودّي بالحساب بيناتنا:\n" + body + "\nشكراً إلك."
+    }
+
+    /** "اليوم" / "منبارح" / "منذ يومين" / "منذ N أيام" / "منذ N يوم" for the backup indicator. */
+    fun backupAgeText(days: Int): String = when {
+        days <= 0 -> "اليوم"
+        days == 1 -> "منبارح"
+        days == 2 -> "منذ يومين"
+        days in 3..10 -> "منذ $days أيام"
+        else -> "منذ $days يوم"
+    }
+
     /** A readable account statement to share. */
     fun statement(person: Person, entries: List<Entry>, today: String): String {
         val lines = ArrayList<String>()
@@ -219,7 +266,7 @@ object Ledger {
         data.people.forEach { people.put(JSONObject().put("id", it.id).put("name", it.name)) }
         val entries = JSONArray()
         data.entries.forEach { e ->
-            entries.put(JSONObject().put("id", e.id).put("p", e.p).put("c", e.c.id).put("a", e.a).put("s", e.s).put("d", e.d).put("n", e.n))
+            entries.put(JSONObject().put("id", e.id).put("p", e.p).put("c", e.c.id).put("a", e.a).put("s", e.s).put("d", e.d).put("n", e.n).put("due", e.due))
         }
         return JSONObject().put("v", 1).put("people", people).put("entries", entries).toString()
     }
@@ -248,7 +295,9 @@ object Ledger {
                 val s = o.optInt("s", 0)
                 val d = o.optString("d", "")
                 if (id.isEmpty() || o.optString("p", "") !in seen || a <= 0 || (s != 1 && s != -1) || !validDate(d)) continue
-                entries.add(Entry(id, o.getString("p"), cur, a, s, d, o.optString("n", "").take(200)))
+                val due = o.optString("due", "")
+                if (due.isNotEmpty() && !validDate(due)) continue
+                entries.add(Entry(id, o.getString("p"), cur, a, s, d, o.optString("n", "").take(200), due))
             }
             LedgerData(people, entries)
         } catch (e: Exception) {

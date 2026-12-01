@@ -56,6 +56,54 @@ class LedgerTest {
         assertFalse(Ledger.validDate(""))
     }
 
+    @Test fun dueDateRoundTripsAndBadOnesDropTheRow() {
+        val withDue = Entry("9", "a", Cur.USD, 500, 1, "2026-03-04", "", "2026-04-01")
+        assertEquals(withDue, Ledger.decode(Ledger.encode(LedgerData(listOf(a), listOf(withDue))))!!.entries[0])
+        val raw = """{"v":1,"people":[{"id":"a","name":"سارة"}],"entries":[{"id":"e1","p":"a","c":"usd","a":500,"s":1,"d":"2026-03-04","due":"2026-04-01"},{"id":"e2","p":"a","c":"usd","a":500,"s":1,"d":"2026-03-04","due":"2026-13-40"}]}"""
+        val d = Ledger.decode(raw)!!
+        assertEquals(listOf("e1"), d.entries.map { it.id })
+        assertEquals("2026-04-01", d.entries[0].due)
+    }
+
+    @Test fun statementRowsKeepARunningBalance() {
+        val rows = Ledger.statementRows(listOf(e1, e2, e3), "a", Cur.USD)
+        assertEquals(listOf(12000L, 10000L), rows.map { it.run })
+        assertEquals(listOf("2026-05-01", "2026-05-09"), rows.map { it.d })
+        assertTrue(Ledger.statementRows(listOf(e1, e2, e3), "zz", Cur.USD).isEmpty())
+    }
+
+    @Test fun reminderNamesThePersonAndBothBalances() {
+        val t = Ledger.reminderText(a, listOf(e1, e2, e3))
+        assertTrue(t.startsWith("مرحبا أحمد،"))
+        assertTrue(t.contains("لي عندك: $100"))
+        assertTrue(t.contains("إلك عندي: 1,500,000 ل.ل"))
+        assertTrue(Ledger.reminderText(Person("z", "فاضي"), listOf(e1)).contains("مسدّد بالكامل"))
+    }
+
+    @Test fun recentPeopleOrdersByLatestEntry() {
+        val people = listOf(a, Person("b", "بدر"), Person("c", "سامر"))
+        val entries = listOf(
+            Entry("1", "b", Cur.USD, 100, 1, "2026-01-01"),
+            Entry("2", "a", Cur.USD, 100, 1, "2026-03-01"),
+            Entry("3", "c", Cur.USD, 100, 1, "2026-02-01"),
+        )
+        assertEquals(listOf("a", "c", "b"), Ledger.recentPeople(people, entries, 4))
+        assertEquals(listOf("a"), Ledger.recentPeople(people, entries, 1))
+    }
+
+    @Test fun backupAgeWords() {
+        assertEquals("اليوم", Ledger.backupAgeText(0))
+        assertEquals("منبارح", Ledger.backupAgeText(1))
+        assertEquals("منذ يومين", Ledger.backupAgeText(2))
+        assertEquals("منذ 5 أيام", Ledger.backupAgeText(5))
+        assertEquals("منذ 12 يوم", Ledger.backupAgeText(12))
+    }
+
+    @Test fun moneyFormatsEachCurrency() {
+        assertEquals("$123.45", Ledger.money(12345, Cur.USD))
+        assertEquals("1,500,000 ل.ل", Ledger.money(1_500_000, Cur.LBP))
+    }
+
     @Test fun parseExamples() {
         assertEquals(12050L, Ledger.parseAmount("120.5", Cur.USD))
         assertEquals(1_500_000L, Ledger.parseAmount("١٬٥٠٠٬٠٠٠", Cur.LBP))

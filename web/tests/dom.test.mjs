@@ -49,18 +49,18 @@ test("adding an entry creates the person and saves it", () => {
   assert.match($(w, "app").textContent, /لي عنده \$120.50/);
 });
 
-test("a missing direction or amount shows a message and saves nothing", () => {
+test("a missing amount shows a message and saves nothing; direction is preset", () => {
   const w = open();
   $(w, "add").click();
+  assert.ok(w.document.querySelector('[data-dir="1"].on'));
   fill(w, "f-name", "سارة");
-  fill(w, "f-amount", "5");
   submit(w);
-  assert.match($(w, "err").textContent, /اختر/);
+  assert.match($(w, "err").textContent, /مبلغ/);
   assert.equal(w.localStorage.getItem("daftar.v1"), null);
-  click(w, '[data-dir="1"]');
   fill(w, "f-amount", "0");
   submit(w);
   assert.match($(w, "err").textContent, /مبلغ/);
+  assert.equal(w.localStorage.getItem("daftar.v1"), null);
 });
 
 test("two currencies stay apart and the home totals show each", () => {
@@ -88,15 +88,15 @@ test("closing a balance leaves one carry entry", () => {
   assert.equal(e[0].n, "رصيد مُغلق");
 });
 
-test("deleting an entry asks first", () => {
+test("deleting an entry is instant and offers undo", () => {
   const w = open();
   addEntry(w, "رنا", 1, "usd", "50");
   click(w, "[data-del]");
-  click(w, "#dlg-cancel");
-  assert.equal(stored(w).entries.length, 1);
-  click(w, "[data-del]");
-  click(w, "#dlg-ok");
   assert.equal(stored(w).entries.length, 0);
+  assert.ok($(w, "toast"));
+  click(w, "#toast-undo");
+  assert.equal(stored(w).entries.length, 1);
+  assert.match(w.document.querySelector(".entry .top").textContent, /50/);
 });
 
 test("restore previews and replaces; a wrong file is refused", () => {
@@ -146,4 +146,95 @@ test("dollars keep their decimals while grouping", () => {
   assert.equal($(w, "f-amount").value, "1,234.5");
   submit(w);
   assert.equal(stored(w).entries[0].a, 123450);
+});
+
+test("quick-add chips open the editor for that person", () => {
+  const w = open();
+  addEntry(w, "سارة", 1, "usd", "10");
+  click(w, "#back");
+  click(w, "[data-quick]");
+  assert.equal($(w, "f-name").value, "سارة");
+  assert.ok($(w, "f-name").readOnly);
+  assert.ok(w.document.querySelector('[data-dir="1"].on'));
+});
+
+test("settle prefills the direction and amount from the balance", () => {
+  const w = open();
+  addEntry(w, "رنا", 1, "usd", "50");
+  click(w, "#add-owe");
+  fill(w, "f-amount", "20");
+  submit(w);
+  click(w, "#settle");
+  assert.equal($(w, "f-amount").value, "30");
+  assert.ok(w.document.querySelector('[data-dir="-1"].on'));
+  submit(w);
+  assert.match($(w, "app").textContent, /مسدّد ✓/);
+});
+
+test("the home backup line warns until a backup is saved", () => {
+  const w = open();
+  addEntry(w, "رنا", 1, "usd", "50");
+  click(w, "#back");
+  assert.match($(w, "backup-line").textContent, /ما في نسخة احتياطية بعد/);
+  assert.ok($(w, "backup-line").classList.contains("stale"));
+  click(w, "#menu");
+  click(w, "#m-backup");
+  click(w, "#back");
+  assert.match($(w, "backup-line").textContent, /اليوم/);
+  assert.ok(!$(w, "backup-line").classList.contains("stale"));
+});
+
+test("app lock: set a PIN, locked on next open, wrong PIN refused, right PIN opens", () => {
+  const w = open();
+  click(w, "#menu");
+  click(w, "#m-lock");
+  fill(w, "lock-p1", "4321");
+  fill(w, "lock-p2", "4321");
+  click(w, "#dlg-ok");
+  const set = JSON.parse(w.localStorage.getItem("daftar.settings"));
+  assert.ok(set.lockHash);
+  const w2 = open({ "daftar.settings": w.localStorage.getItem("daftar.settings") });
+  assert.ok($(w2, "lockform"));
+  fill(w2, "lock-pin", "0000");
+  $(w2, "lockform").dispatchEvent(new w2.Event("submit", { cancelable: true, bubbles: true }));
+  assert.match($(w2, "lock-err").textContent, /غلط/);
+  fill(w2, "lock-pin", "4321");
+  $(w2, "lockform").dispatchEvent(new w2.Event("submit", { cancelable: true, bubbles: true }));
+  assert.ok(!$(w2, "lockform"));
+  assert.match($(w2, "app").textContent, /دفتر/);
+});
+
+test("lock setup refuses a short PIN and a mismatch", () => {
+  const w = open();
+  click(w, "#menu");
+  click(w, "#m-lock");
+  fill(w, "lock-p1", "12");
+  fill(w, "lock-p2", "12");
+  click(w, "#dlg-ok");
+  assert.match($(w, "lock-dlg-err").textContent, /4 و8/);
+  fill(w, "lock-p1", "4321");
+  fill(w, "lock-p2", "4322");
+  click(w, "#dlg-ok");
+  assert.match($(w, "lock-dlg-err").textContent, /غير متطابقين/);
+  assert.ok(!JSON.parse(w.localStorage.getItem("daftar.settings") || "{}").lockHash);
+});
+
+test("the statement dialog offers PDF and text", () => {
+  const w = open();
+  addEntry(w, "رنا", 1, "usd", "50");
+  click(w, "#share");
+  assert.match($(w, "dlg").textContent, /كشف حساب رنا/);
+  assert.match($(w, "dlg").textContent, /ملف PDF/);
+  assert.match($(w, "dlg").textContent, /نص للمشاركة/);
+});
+
+test("a due date saves with the entry and shows on the row", () => {
+  const w = open();
+  $(w, "add").click();
+  fill(w, "f-name", "سارة");
+  fill(w, "f-amount", "10");
+  fill(w, "f-due", "2026-12-20");
+  submit(w);
+  assert.equal(stored(w).entries[0].due, "2026-12-20");
+  assert.match(w.document.querySelector(".entry .meta").textContent, /الاستحقاق: 2026-12-20/);
 });

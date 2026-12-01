@@ -97,4 +97,12 @@ class ScreenshotTest {
 
     @Test fun updateBanner() { show(updates = UpdateUiState(UpdatePhase.AVAILABLE, offer, lastCheckedMs = checked)); shoot("13-update-banner") }
     @Test fun updatesScreen() { show(route = Route.Updates, updates = UpdateUiState(UpdatePhase.AVAILABLE, offer, lastCheckedMs = checked)); shoot("14-updates") }
+
+    @Test fun personSettled() { show(route = Route.PersonPage("p6")); shoot("17-person-settled") }
+    @Test fun settleEntry() { show(route = Route.Editor("p1", null, 0, settle = true)); shoot("18-settle-entry") }
+    @Test fun lockScreen() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { LockScreen(onUnlock = { false }, onFingerprint = {}) }
+        shoot("19-lock")
+    }
 }

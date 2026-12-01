@@ -88,6 +88,42 @@ def close(entries, pid, cur, date, new_id):
         rest.append({"id": new_id, "p": pid, "c": cur, "a": abs(b), "s": 1 if b > 0 else -1, "d": date, "n": CARRY})
     return rest
 
+
+def money(minor, cur):
+    return ("$" + fmt(minor, cur)) if cur == "usd" else (fmt(minor, cur) + " ل.ل")
+
+def statement_rows(entries, pid, cur):
+    mine = sorted((e for e in entries if e["p"] == pid and e["c"] == cur), key=lambda e: (e["d"], e["id"]))
+    rows, run = [], 0
+    for e in mine:
+        run += e["s"] * e["a"]
+        rows.append({"d": e["d"], "n": e["n"], "a": e["a"], "s": e["s"], "run": run, "due": e.get("due", "")})
+    return rows
+
+def reminder(person, entries):
+    lines = []
+    for cur in ("usd", "lbp"):
+        b = bal(entries, person["id"], cur)
+        if b > 0: lines.append("لي عندك: " + money(b, cur))
+        elif b < 0: lines.append("إلك عندي: " + money(-b, cur))
+    body = "\n".join(lines) if lines else "الحساب بيناتنا مسدّد بالكامل."
+    return "مرحبا " + person["name"] + "،\nتذكير ودّي بالحساب بيناتنا:\n" + body + "\nشكراً إلك."
+
+def recent(people, entries, limit):
+    def last(p):
+        ds = [e["d"] for e in entries if e["p"] == p["id"]]
+        return max(ds) if ds else ""
+    lst = [p for p in people if any(e["p"] == p["id"] for e in entries)]
+    lst.sort(key=lambda p: ("".join(chr(0x10FFFF - ord(c)) for c in last(p)), p["name"].lower(), p["id"]))
+    return [p["id"] for p in lst[:limit]]
+
+def age_text(days):
+    if days <= 0: return "اليوم"
+    if days == 1: return "منبارح"
+    if days == 2: return "منذ يومين"
+    if days <= 10: return "منذ " + str(days) + " أيام"
+    return "منذ " + str(days) + " يوم"
+
 NAMES = ["أحمد", "خالد", "سارة", "محمد علي", "Layla", "مكتبة الفلاح", "طارق", "نور", "Omar", "ريم", "Ziad"]
 NOTES = ["", "قرض", "دفعة", "فاتورة", "Loan", "سلفة شهر ٣", "2024-05"]
 
@@ -123,9 +159,17 @@ def build():
         for p in people[:3]:
             for cur in ("usd", "lbp"):
                 closes.append({"pid": p["id"], "cur": cur, "date": "2026-12-01", "newId": "ec", "result": close(entries, p["id"], cur, "2026-12-01", "ec")})
+        extra = {}
+        if people:
+            first = people[0]
+            extra = {"statement": {c: statement_rows(entries, first["id"], c) for c in ("usd", "lbp")},
+                     "reminder": reminder(first, entries), "recent": recent(people, entries, 4)}
+        else:
+            extra = {"statement": {"usd": [], "lbp": []}, "reminder": reminder({"id": "zz", "name": "فاضي"}, entries), "recent": []}
         scenarios.append({"people": people, "entries": entries, "balances": balances,
-                          "totals": {c: totals(entries, c) for c in ("usd", "lbp")}, "orders": orders, "closes": closes})
-    return {"carry": CARRY, "format": fmt_cases, "parse": parse_cases, "scenarios": scenarios}
+                          "totals": {c: totals(entries, c) for c in ("usd", "lbp")}, "orders": orders, "closes": closes, **extra})
+    return {"carry": CARRY, "format": fmt_cases, "parse": parse_cases, "scenarios": scenarios,
+            "age": [{"days": d, "out": age_text(d)} for d in (0, 1, 2, 3, 7, 10, 11, 40)]}
 
 if __name__ == "__main__":
     with open("docs/vectors.json", "w", encoding="utf-8") as f:

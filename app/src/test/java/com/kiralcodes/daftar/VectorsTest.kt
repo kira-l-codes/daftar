@@ -74,6 +74,30 @@ class VectorsTest {
                     Ledger.closeBalance(es, c.getString("pid"), cur(c.getString("cur")), c.getString("date"), c.getString("newId")),
                 )
             }
+            // The new v1.1.0 helpers, checked against the same independent vectors.
+            val pid = if (ps.isEmpty()) "zz" else ps[0].id
+            val st = s.getJSONObject("statement")
+            for (c in Cur.entries) {
+                val want = st.getJSONArray(c.id).let { a ->
+                    (0 until a.length()).map {
+                        val o = a.getJSONObject(it)
+                        Ledger.StatementRow(o.getString("d"), o.getString("n"), o.getLong("a"), o.getInt("s"), o.getLong("run"), o.optString("due", ""))
+                    }
+                }
+                assertEquals("scenario $i statement ${c.id}", want, Ledger.statementRows(es, pid, c))
+            }
+            val person = if (ps.isEmpty()) Person("zz", "فاضي") else ps[0]
+            assertEquals("scenario $i reminder", s.getString("reminder"), Ledger.reminderText(person, es))
+            val recent = s.getJSONArray("recent").let { a -> (0 until a.length()).map { a.getString(it) } }
+            assertEquals("scenario $i recent", recent, Ledger.recentPeople(ps, es, 4))
+        }
+    }
+
+    @Test fun backupAge() {
+        val rows = vectors.getJSONArray("age")
+        for (i in 0 until rows.length()) {
+            val r = rows.getJSONObject(i)
+            assertEquals("age ${r.getInt("days")}", r.getString("out"), Ledger.backupAgeText(r.getInt("days")))
         }
     }
 }

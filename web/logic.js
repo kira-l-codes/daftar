@@ -134,6 +134,58 @@
     return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
   }
 
+  /** A person's entries in one currency, oldest first, each with the running balance after it. */
+  function statementRows(entries, pid, cur) {
+    const mine = entries.filter(e => e.p === pid && e.c === cur).sort((a, b) => cmp(a.d, b.d) || cmp(a.id, b.id));
+    let run = 0;
+    return mine.map(e => { run += e.s * e.a; return { d: e.d, n: e.n, a: e.a, s: e.s, run, due: e.due || "" }; });
+  }
+
+  /** Amount with its currency mark, the way it reads in messages: "$320" or "1,500,000 ل.ل". */
+  function money(minor, cur) { return cur === "usd" ? "$" + formatAmount(minor, cur) : formatAmount(minor, cur) + " ل.ل"; }
+
+  /** The ready WhatsApp reminder text for one person, one line per open currency. */
+  function reminderText(person, entries) {
+    const lines = [];
+    for (const cur of CURRENCIES) {
+      const b = balance(entries, person.id, cur);
+      if (b > 0) lines.push("لي عندك: " + money(b, cur));
+      else if (b < 0) lines.push("إلك عندي: " + money(-b, cur));
+    }
+    const body = lines.length ? lines.join("\n") : "الحساب بيناتنا مسدّد بالكامل.";
+    return "مرحبا " + person.name + "،\nتذكير ودّي بالحساب بيناتنا:\n" + body + "\nشكراً إلك.";
+  }
+
+  /** The people with entries, most recent activity first, for the quick-add chips. */
+  function recentPeople(people, entries, limit) {
+    const last = p => { let best = ""; for (const e of entries) if (e.p === p.id && e.d > best) best = e.d; return best; };
+    return people.filter(p => entries.some(e => e.p === p.id))
+      .sort((a, b) => {
+        const la = last(a), lb = last(b);
+        if (!la !== !lb) return la ? -1 : 1;
+        return cmp(lb, la) || cmp(a.name.toLowerCase(), b.name.toLowerCase()) || cmp(a.id, b.id);
+      })
+      .slice(0, limit).map(p => p.id);
+  }
+
+  /** "اليوم" / "منبارح" / "منذ يومين" / "منذ N أيام" / "منذ N يوم" for the backup indicator. */
+  function validPin(pin) { return /^[0-9]{4,8}$/.test(String(pin)); }
+
+  function newSalt() {
+    const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+    let s = "";
+    for (let i = 0; i < 16; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+
+  function backupAgeText(days) {
+    if (days <= 0) return "اليوم";
+    if (days === 1) return "منبارح";
+    if (days === 2) return "منذ يومين";
+    if (days <= 10) return "منذ " + days + " أيام";
+    return "منذ " + days + " يوم";
+  }
+
   /** A readable account statement for sharing. */
   function statement(person, entries, now) {
     const lines = ["كشف حساب: " + person.name, now];
@@ -166,7 +218,9 @@
     for (const e of Array.isArray(root.entries) ? root.entries : []) {
       if (!e || typeof e.id !== "string" || !seen.has(e.p) || !CURRENCIES.includes(e.c)) continue;
       if (!Number.isInteger(e.a) || e.a <= 0 || (e.s !== 1 && e.s !== -1) || !validDate(e.d)) continue;
-      entries.push({ id: e.id, p: e.p, c: e.c, a: e.a, s: e.s, d: e.d, n: typeof e.n === "string" ? e.n.slice(0, 200) : "" });
+      const due = typeof e.due === "string" ? e.due : "";
+      if (due && !validDate(due)) continue;
+      entries.push({ id: e.id, p: e.p, c: e.c, a: e.a, s: e.s, d: e.d, n: typeof e.n === "string" ? e.n.slice(0, 200) : "", due });
     }
     return { people, entries };
   }
@@ -183,6 +237,6 @@
     return rows.join("\n") + "\n";
   }
 
-  const L = { CARRY, CURRENCIES, SYMBOL, formatAmount, parseAmount, balance, totals, order, closeBalance, validDate, cleanTyping, groupTyping, statement, decode, encode, csv };
+  const L = { CARRY, CURRENCIES, SYMBOL, formatAmount, parseAmount, balance, totals, order, closeBalance, validDate, validPin, newSalt, cleanTyping, groupTyping, statement, statementRows, money, reminderText, recentPeople, backupAgeText, decode, encode, csv };
   if (typeof module !== "undefined" && module.exports) module.exports = L; else root.Ledger = L;
 })(typeof window !== "undefined" ? window : globalThis);

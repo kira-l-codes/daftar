@@ -22,4 +22,26 @@ object Store {
     fun save(context: Context, data: LedgerData) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, Ledger.encode(data)).apply()
     }
+
+    // App settings, kept next to the data.
+
+    fun lastBackupMs(context: Context): Long = prefs(context).getLong("backup.lastMs", 0L)
+    fun setLastBackupMs(context: Context, ms: Long) = prefs(context).edit().putLong("backup.lastMs", ms).apply()
+
+    fun backupRemind(context: Context): Boolean = prefs(context).getBoolean("backup.remind", true)
+    fun setBackupRemind(context: Context, on: Boolean) = prefs(context).edit().putBoolean("backup.remind", on).apply()
+
+    fun lastCur(context: Context): Cur? = Cur.of(prefs(context).getString("lastCur", null))
+    fun setLastCur(context: Context, cur: Cur) = prefs(context).edit().putString("lastCur", cur.id).apply()
+
+    /** Empty hash means the lock is off. Only a salted hash is stored, never the PIN. */
+    fun lockHash(context: Context): String = prefs(context).getString("lock.hash", "") ?: ""
+    fun lockSalt(context: Context): String = prefs(context).getString("lock.salt", "") ?: ""
+    fun setLock(context: Context, salt: String, hash: String) = prefs(context).edit().putString("lock.salt", salt).putString("lock.hash", hash).apply()
+    fun clearLock(context: Context) = prefs(context).edit().remove("lock.hash").remove("lock.salt").remove("lock.bio").apply()
+
+    fun bioOn(context: Context): Boolean = prefs(context).getBoolean("lock.bio", true)
+    fun setBioOn(context: Context, on: Boolean) = prefs(context).edit().putBoolean("lock.bio", on).apply()
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 
+
+- App lock: a PIN (4-8 digits) or the fingerprint, off by default, relocks after 2 minutes away
+- Backup reminder: the home screen shows "last backup N days ago" and turns red when a backup is overdue
+- Per-person WhatsApp reminder with a ready polite text of the open balances
+- Deleting an entry is instant, with a few seconds to undo
+- Settled people (zero in every currency) show a green "مسدّد ✓" badge and dim on the home list
+- PDF account statement per person: entries oldest first with the running balance after each, on Android as a saved PDF and in the web build as a print view
+- Quick add: the amount box is focused right away, the direction is preset to "لي عنده", the last used currency is remembered, a "تسديد سريع" mode prefills the direction and amount from the person's balance, recent people appear as chips, and an optional due date can be set on any entry (shown in red once it passes)
+
 ## 1.0.1 
 
 - Long lira amounts on the person page shrink to fit instead of being cut with "..."

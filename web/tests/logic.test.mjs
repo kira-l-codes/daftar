@@ -26,6 +26,36 @@ V.scenarios.forEach((s, i) => {
   test(`scenario ${i}: close balance`, () => {
     for (const c of s.closes) assert.deepEqual(L.closeBalance(s.entries, c.pid, c.cur, c.date, c.newId), c.result);
   });
+  test(`scenario ${i}: statement rows with running balance`, () => {
+    const pid = s.people.length ? s.people[0].id : "zz";
+    for (const c of L.CURRENCIES) assert.deepEqual(L.statementRows(s.entries, pid, c), s.statement[c]);
+  });
+  test(`scenario ${i}: reminder text`, () => {
+    const person = s.people.length ? s.people[0] : { id: "zz", name: "فاضي" };
+    assert.equal(L.reminderText(person, s.entries), s.reminder);
+  });
+  test(`scenario ${i}: recent people`, () => assert.deepEqual(L.recentPeople(s.people, s.entries, 4), s.recent));
+});
+
+for (const c of V.age) test(`backup age ${c.days}`, () => assert.equal(L.backupAgeText(c.days), c.out));
+
+test("validPin accepts 4-8 digits only", () => {
+  for (const ok of ["1234", "123456", "12345678"]) assert.ok(L.validPin(ok), ok);
+  for (const bad of ["", "123", "123456789", "12a4", "12 4", "١٢٣٤"]) assert.ok(!L.validPin(bad), bad);
+});
+
+test("decode drops entries with a bad due date and keeps good ones", () => {
+  const raw = JSON.stringify({ v: 1, people: [{ id: "a", name: "سارة" }],
+    entries: [{ id: "e1", p: "a", c: "usd", a: 500, s: 1, d: "2026-03-04", n: "", due: "2026-04-01" },
+      { id: "e2", p: "a", c: "usd", a: 500, s: 1, d: "2026-03-04", n: "", due: "2026-13-40" }] });
+  const d = L.decode(raw);
+  assert.deepEqual(d.entries.map(e => e.id), ["e1"]);
+  assert.equal(d.entries[0].due, "2026-04-01");
+});
+
+test("money puts the $ before and ل.ل after", () => {
+  assert.equal(L.money(12345, "usd"), "$123.45");
+  assert.equal(L.money(1500000, "lbp"), "1,500,000 ل.ل");
 });
 
 test("decode drops bad rows and keeps good ones", () => {
@@ -40,7 +70,7 @@ test("decode drops bad rows and keeps good ones", () => {
 });
 
 test("encode then decode returns the same data", () => {
-  const data = { people: [{ id: "a", name: "A" }], entries: [{ id: "e", p: "a", c: "lbp", a: 1500000, s: -1, d: "2026-12-01", n: "ملاحظة" }] };
+  const data = { people: [{ id: "a", name: "A" }], entries: [{ id: "e", p: "a", c: "lbp", a: 1500000, s: -1, d: "2026-12-01", n: "ملاحظة", due: "2026-12-15" }] };
   assert.deepEqual(L.decode(L.encode(data)), data);
 });
 

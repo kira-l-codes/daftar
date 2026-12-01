@@ -1,6 +1,7 @@
 package com.kiralcodes.daftar
 
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,16 +41,19 @@ class FlowTest {
         }
     }
 
+    // The editor's text fields, in layout order: amount, then name, then note.
     private fun typeInto(index: Int, text: String) {
         compose.onAllNodes(hasSetTextAction())[index].performTextInput(text)
     }
 
+    private fun typeAmount(text: String) = typeInto(0, text)
+    private fun typeName(text: String) = typeInto(1, text)
+
     @Test fun addingAnEntryCreatesPersonAndBalance() {
         launch()
         compose.onNodeWithText("+  قيد جديد").performClick()
-        typeInto(0, "سارة")
-        compose.onNodeWithText("لي عنده").performClick()
-        typeInto(1, "120.5")
+        typeName("سارة")
+        typeAmount("120.5")
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
         compose.waitForIdle()
         val d = saved!!
@@ -62,23 +66,32 @@ class FlowTest {
         assertEquals("2026-12-01", e.d)
     }
 
-    @Test fun missingDirectionOrAmountShowsAMessageAndSavesNothing() {
+    @Test fun missingAmountShowsAMessageAndSavesNothing() {
         launch()
         compose.onNodeWithText("+  قيد جديد").performClick()
-        typeInto(0, "سارة")
-        typeInto(1, "50")
+        typeName("سارة")
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
-        compose.onNodeWithText("اختر: لي عنده أو له عندي").assertExists()
+        compose.onNode(hasText("اكتب مبلغ", substring = true)).assertExists()
         assertTrue(saved == null)
+    }
+
+    @Test fun directionIsPresetForANewEntry() {
+        launch()
+        compose.onNodeWithText("+  قيد جديد").performClick()
+        typeName("سارة")
+        typeAmount("50")
+        compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(1, saved!!.entries[0].s)
     }
 
     @Test fun existingNameReusesThePerson() {
         val start = LedgerData(listOf(Person("p1", "Sara")), emptyList())
         launch(start)
         compose.onNodeWithText("+  قيد جديد").performClick()
-        typeInto(0, "sara ")
-        compose.onNodeWithText("له عندي").performClick()
-        typeInto(1, "5000")
+        typeName("sara ")
+        compose.onNode(hasText("له عندي", substring = true)).performClick()
+        typeAmount("5000")
         compose.onNodeWithText("ل.ل").performClick()
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
         compose.waitForIdle()
@@ -93,10 +106,9 @@ class FlowTest {
     @Test fun amountShowsThousandsWhileTypingAndSavesThePlainNumber() {
         launch()
         compose.onNodeWithText("+  قيد جديد").performClick()
-        typeInto(0, "سارة")
-        compose.onNodeWithText("لي عنده").performClick()
+        typeName("سارة")
         compose.onNodeWithText("ل.ل").performClick()
-        typeInto(1, "900000")
+        typeAmount("900000")
         compose.onNodeWithText("900,000").assertExists()
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
         compose.waitForIdle()
