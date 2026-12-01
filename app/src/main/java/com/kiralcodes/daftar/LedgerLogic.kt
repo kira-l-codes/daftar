@@ -42,6 +42,46 @@ object Ledger {
         return group(minor)
     }
 
+    /** What stays of text typed into the amount box: Western digits, and for dollars one dot with at most two decimals. No commas, no leading zeros. */
+    fun cleanTyping(text: String, cur: Cur): String {
+        val digits = StringBuilder()
+        var dot = false
+        var decimals = 0
+        var intDigits = 0
+        for (ch in text) {
+            val d = when (ch) {
+                in '0'..'9' -> ch
+                in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+                in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+                else -> null
+            }
+            if (d != null) {
+                if (dot) { if (decimals < 2) { digits.append(d); decimals++ } }
+                else if (intDigits < 12) {
+                    if (digits.toString() == "0") digits.setLength(0)
+                    digits.append(d); intDigits++
+                }
+            } else if ((ch == '.' || ch == '\u066B') && cur == Cur.USD && !dot) {
+                if (digits.isEmpty()) digits.append('0')
+                digits.append('.'); dot = true
+            }
+        }
+        return digits.toString()
+    }
+
+    /** The clean text with thousands commas in the whole part, for showing while typing. */
+    fun groupTyping(clean: String): String {
+        val dot = clean.indexOf('.')
+        val whole = if (dot < 0) clean else clean.substring(0, dot)
+        val rest = if (dot < 0) "" else clean.substring(dot)
+        val sb = StringBuilder()
+        for ((i, ch) in whole.withIndex()) {
+            if (i > 0 && (whole.length - i) % 3 == 0) sb.append(',')
+            sb.append(ch)
+        }
+        return sb.toString() + rest
+    }
+
     /** Text from the keyboard to minor units; null when it is not a positive amount this currency can hold. */
     fun parseAmount(text: String, cur: Cur): Long? {
         val sb = StringBuilder()

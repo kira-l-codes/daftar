@@ -65,3 +65,15 @@ test("validDate", () => {
   assert.ok(L.validDate("2026-02-28")); assert.ok(L.validDate("2024-02-29"));
   assert.ok(!L.validDate("2026-02-29")); assert.ok(!L.validDate("26-1-1")); assert.ok(!L.validDate(""));
 });
+
+test("typing helpers match the Android rules", async () => {
+  const L = (await import("../logic.js")).default;
+  assert.equal(L.cleanTyping("100,000", "lbp"), "100000");
+  assert.equal(L.cleanTyping("1.5", "lbp"), "15");
+  assert.equal(L.cleanTyping("1.259", "usd"), "1.25");
+  assert.equal(L.cleanTyping(".5", "usd"), "0.5");
+  assert.equal(L.cleanTyping("007", "usd"), "7");
+  assert.equal(L.groupTyping("1234567.89"), "1,234,567.89");
+  assert.equal(L.groupTyping("1000."), "1,000.");
+  assert.equal(L.groupTyping("900000"), "900,000");
+});

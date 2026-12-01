@@ -1,6 +1,7 @@
 package com.kiralcodes.daftar
 
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -88,5 +89,19 @@ class FlowTest {
         assertEquals(Cur.LBP, d.entries[0].c)
         assertEquals(-1, d.entries[0].s)
         assertEquals(5000L, d.entries[0].a)
+    }
+
+    @Test fun amountShowsThousandsWhileTypingAndSavesThePlainNumber() {
+        launch()
+        compose.onNodeWithText("+  قيد جديد").performClick()
+        typeInto(0, "سارة")
+        compose.onNodeWithText("لي عنده").performClick()
+        compose.onNodeWithText("ل.ل").performClick()
+        typeInto(1, "900000")
+        compose.onNodeWithText("900,000").assertExists()
+        compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(900000L, saved!!.entries[0].a)
+        assertEquals(Cur.LBP, saved!!.entries[0].c)
     }
 }

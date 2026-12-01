@@ -122,3 +122,28 @@ test("search filters the list", () => {
   fill(w, "search", "قرض");
   assert.deepEqual([...w.document.querySelectorAll("#list .name")].map(n => n.textContent), ["سارة"]);
 });
+
+test("amount shows thousands while typing and saves the plain number", () => {
+  const w = open();
+  $(w, "add").click();
+  fill(w, "f-name", "سارة");
+  click(w, '[data-dir="1"]');
+  click(w, '[data-c="lbp"]');
+  fill(w, "f-amount", "900000");
+  assert.equal($(w, "f-amount").value, "900,000");
+  fill(w, "f-amount", "1,000,000");
+  assert.equal($(w, "f-amount").value, "1,000,000");
+  submit(w);
+  assert.equal(stored(w).entries[0].a, 1000000);
+});
+
+test("dollars keep their decimals while grouping", () => {
+  const w = open();
+  $(w, "add").click();
+  fill(w, "f-name", "سارة");
+  click(w, '[data-dir="1"]');
+  fill(w, "f-amount", "1234.5");
+  assert.equal($(w, "f-amount").value, "1,234.5");
+  submit(w);
+  assert.equal(stored(w).entries[0].a, 123450);
+});

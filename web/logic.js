@@ -39,6 +39,31 @@
     return minor > 0 ? minor : null;
   }
 
+  /** What stays of text typed into the amount box (same rules as the Android app). */
+  function cleanTyping(text, cur) {
+    let out = "", dot = false, dec = 0, ints = 0;
+    for (const ch of String(text)) {
+      let d = null;
+      if (ch >= "0" && ch <= "9") d = ch;
+      else if (ch >= "\u0660" && ch <= "\u0669") d = String(ch.charCodeAt(0) - 0x660);
+      else if (ch >= "\u06F0" && ch <= "\u06F9") d = String(ch.charCodeAt(0) - 0x6F0);
+      if (d !== null) {
+        if (dot) { if (dec < 2) { out += d; dec++; } }
+        else if (ints < 12) { if (out === "0") out = ""; out += d; ints++; }
+      } else if ((ch === "." || ch === "\u066B") && cur === "usd" && !dot) {
+        if (out === "") out = "0";
+        out += "."; dot = true;
+      }
+    }
+    return out;
+  }
+
+  function groupTyping(clean) {
+    const i = clean.indexOf(".");
+    const whole = i < 0 ? clean : clean.slice(0, i), rest = i < 0 ? "" : clean.slice(i);
+    return group(whole) + rest;
+  }
+
   function balance(entries, pid, cur) {
     let sum = 0;
     for (const e of entries) if (e.p === pid && e.c === cur) sum += e.s * e.a;
@@ -158,6 +183,6 @@
     return rows.join("\n") + "\n";
   }
 
-  const L = { CARRY, CURRENCIES, SYMBOL, formatAmount, parseAmount, balance, totals, order, closeBalance, validDate, statement, decode, encode, csv };
+  const L = { CARRY, CURRENCIES, SYMBOL, formatAmount, parseAmount, balance, totals, order, closeBalance, validDate, cleanTyping, groupTyping, statement, decode, encode, csv };
   if (typeof module !== "undefined" && module.exports) module.exports = L; else root.Ledger = L;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -73,3 +73,34 @@ class SignedNetTest {
         assertEquals("\u200E$0\u200E", UiText.signed(0, Cur.USD))
     }
 }
+
+class TypingTest {
+    @Test fun cleansWhatIsTyped() {
+        assertEquals("100000", Ledger.cleanTyping("100,000", Cur.LBP))
+        assertEquals("100000", Ledger.cleanTyping("١٠٠٬٠٠٠", Cur.LBP))
+        assertEquals("15", Ledger.cleanTyping("1.5", Cur.LBP))
+        assertEquals("1.5", Ledger.cleanTyping("1.5", Cur.USD))
+        assertEquals("1.25", Ledger.cleanTyping("1.259", Cur.USD))
+        assertEquals("1.2", Ledger.cleanTyping("1.2.3", Cur.USD))
+        assertEquals("0.5", Ledger.cleanTyping(".5", Cur.USD))
+        assertEquals("7", Ledger.cleanTyping("007", Cur.USD))
+        assertEquals("0.07", Ledger.cleanTyping("0.07", Cur.USD))
+        assertEquals("", Ledger.cleanTyping("abc", Cur.USD))
+        assertEquals(12, Ledger.cleanTyping("1".repeat(30), Cur.LBP).length)
+    }
+
+    @Test fun groupsForDisplay() {
+        assertEquals("", Ledger.groupTyping(""))
+        assertEquals("999", Ledger.groupTyping("999"))
+        assertEquals("1,000", Ledger.groupTyping("1000"))
+        assertEquals("100,000", Ledger.groupTyping("100000"))
+        assertEquals("900,000", Ledger.groupTyping("900000"))
+        assertEquals("1,234,567.89", Ledger.groupTyping("1234567.89"))
+        assertEquals("1,000.", Ledger.groupTyping("1000."))
+    }
+
+    @Test fun whatIsShownParsesBackToTheSameAmount() {
+        for (t in listOf("100000", "900000", "1234567")) assertEquals(t.toLong(), Ledger.parseAmount(Ledger.groupTyping(t), Cur.LBP))
+        assertEquals(123456789L, Ledger.parseAmount(Ledger.groupTyping("1234567.89"), Cur.USD))
+    }
+}

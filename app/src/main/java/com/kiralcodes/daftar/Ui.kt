@@ -267,10 +267,32 @@ private fun TopBar(title: String, onBack: () -> Unit) {
     }
 }
 
+/** Shows thousands commas while the stored text stays plain; the cursor maps through the commas. */
+object ThousandsTransform : androidx.compose.ui.text.input.VisualTransformation {
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val raw = text.text
+        val shown = Ledger.groupTyping(raw)
+        val dot = raw.indexOf('.').let { if (it < 0) raw.length else it }
+        val toShown = IntArray(raw.length + 1)
+        var j = 0
+        for (i in raw.indices) {
+            if (i in 1 until dot && (dot - i) % 3 == 0) j++
+            toShown[i] = j
+            j++
+        }
+        toShown[raw.length] = j
+        val mapping = object : androidx.compose.ui.text.input.OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = toShown[offset.coerceIn(0, raw.length)]
+            override fun transformedToOriginal(offset: Int): Int = shown.take(offset.coerceIn(0, shown.length)).count { it != ',' }
+        }
+        return androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(shown), mapping)
+    }
+}
+
 @Composable
-private fun TextBox(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text, singleLine: Boolean = true, size: Int = 17) {
+private fun TextBox(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text, singleLine: Boolean = true, size: Int = 17, transform: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None) {
     BasicTextField(
-        value = value, onValueChange = onChange, singleLine = singleLine,
+        value = value, onValueChange = onChange, singleLine = singleLine, visualTransformation = transform,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         textStyle = TextStyle(color = Palette.Ink, fontSize = size.sp, textAlign = TextAlign.Start),
         cursorBrush = SolidColor(Palette.Ink),
@@ -642,8 +664,8 @@ private fun EditorScreen(
         }
         Labeled("المبلغ والعملة") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) { Boxed { TextBox(amount, { amount = it.take(24) }, "0", Modifier.fillMaxWidth(), keyboard = KeyboardType.Decimal, size = 22) } }
-                Segment(listOf("$", "ل.ل"), if (cur == Cur.USD) 0 else 1, { cur = if (it == 0) Cur.USD else Cur.LBP }, Modifier.width(130.dp))
+                Box(Modifier.weight(1f)) { Boxed { TextBox(amount, { amount = Ledger.cleanTyping(it, cur) }, "0", Modifier.fillMaxWidth(), keyboard = KeyboardType.Decimal, size = 22, transform = ThousandsTransform) } }
+                Segment(listOf("$", "ل.ل"), if (cur == Cur.USD) 0 else 1, { cur = if (it == 0) Cur.USD else Cur.LBP; amount = Ledger.cleanTyping(amount, cur) }, Modifier.width(130.dp))
             }
         }
         Labeled("التاريخ") {

@@ -88,7 +88,7 @@
       <div class="field"><label for="f-name">الاسم</label><input id="f-name" value="${esc(d.name)}" ${fixed ? "readonly" : ""} maxlength="60" autocomplete="off"></div>
       <div class="field dirs"><button type="button" class="dir green ${d.dir === 1 ? "on" : ""}" data-dir="1"><b>لي عنده</b><span>هو مديون إلي</span></button><button type="button" class="dir red ${d.dir === -1 ? "on" : ""}" data-dir="-1"><b>له عندي</b><span>أنا مديون إله</span></button></div>
       <div class="field"><label>العملة</label><div class="seg" id="f-cur">${[["usd", "$"], ["lbp", "ل.ل"]].map(([c, t]) => `<button type="button" data-c="${c}" class="${d.cur === c ? "on" : ""}">${t}</button>`).join("")}</div></div>
-      <div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" inputmode="decimal" value="${esc(d.amount)}" autocomplete="off"></div>
+      <div class="field"><label for="f-amount">المبلغ</label><input id="f-amount" inputmode="decimal" dir="ltr" style="text-align:start" value="${esc(L.groupTyping(d.amount))}" autocomplete="off"></div>
       <div class="field"><label for="f-date">التاريخ</label><input id="f-date" type="date" value="${esc(d.date)}"></div>
       <div class="field"><label for="f-note">ملاحظة (اختياري)</label><input id="f-note" value="${esc(d.note)}" maxlength="200" autocomplete="off"></div>
       <div class="err" id="err">${esc(ui.error)}</div>
@@ -191,9 +191,19 @@
     // editor
     const d = ui.draft;
     const bind = (id, key) => { const el = $(id); if (el) el.addEventListener("input", () => { d[key] = el.value; }); };
-    bind("f-name", "name"); bind("f-amount", "amount"); bind("f-date", "date"); bind("f-note", "note");
+    bind("f-name", "name");
+    const amt = $("f-amount");
+    if (amt) amt.addEventListener("input", () => {
+      const before = amt.value.slice(0, amt.selectionStart == null ? amt.value.length : amt.selectionStart);
+      d.amount = L.cleanTyping(amt.value, d.cur);
+      const keep = L.cleanTyping(before, d.cur).length;
+      amt.value = L.groupTyping(d.amount);
+      let pos = 0, seen = 0;
+      while (pos < amt.value.length && seen < keep) { if (amt.value[pos] !== ",") seen++; pos++; }
+      amt.setSelectionRange(pos, pos);
+    }); bind("f-date", "date"); bind("f-note", "note");
     all("[data-dir]", el => { d.dir = +el.dataset.dir; ui.error = ""; render(); });
-    all("[data-c]", el => { d.cur = el.dataset.c; render(); });
+    all("[data-c]", el => { d.cur = el.dataset.c; d.amount = L.cleanTyping(d.amount, d.cur); render(); });
     const f = $("form");
     if (f) f.addEventListener("submit", e => { e.preventDefault(); saveEntry(); });
     // menu
