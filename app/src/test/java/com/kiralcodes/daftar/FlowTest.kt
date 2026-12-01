@@ -2,7 +2,6 @@ package com.kiralcodes.daftar
 
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -30,10 +29,10 @@ class FlowTest {
 
     private fun launch(start: LedgerData = LedgerData()) {
         compose.setContent {
-            var d by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(start) }
+            val d = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(start) }
             DaftarScreen(
-                data = d,
-                onChange = { d = it; saved = it },
+                data = d.value,
+                onChange = { d.value = it; saved = it },
                 today = { LocalDate.of(2026, 12, 1) },
                 newId = { "id" + (++ids) },
                 currentVersion = "1.0.0",
