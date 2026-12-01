@@ -388,7 +388,7 @@ private fun TotalsCard(data: LedgerData) {
 private fun TotalCell(label: String, value: String, color: Color, modifier: Modifier) {
     Column(modifier) {
         Text(label, color = Palette.Muted, fontSize = 12.sp)
-        Text(value, color = color, fontFamily = Display, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, color = color, fontFamily = Display, fontSize = if (value.length <= 9) 19.sp else if (value.length <= 11) 15.sp else 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 
