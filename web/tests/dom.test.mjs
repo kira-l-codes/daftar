@@ -12,6 +12,8 @@ function open(store = {}) {
   const dom = new JSDOM(html, { runScripts: "outside-only", url: "https://example.test/", pretendToBeVisual: true });
   const w = dom.window;
   w.DAFTAR_NOW = () => new Date(2026, 11, 1, 12).getTime();
+  w.URL.createObjectURL = () => "blob:fake";
+  w.URL.revokeObjectURL = () => {};
   for (const k of Object.keys(store)) w.localStorage.setItem(k, store[k]);
   w.scrollTo = () => {};
   w.eval(logicSrc);
