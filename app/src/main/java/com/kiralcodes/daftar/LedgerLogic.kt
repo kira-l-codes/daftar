@@ -1,0 +1,218 @@
+package com.kiralcodes.daftar
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.util.Locale
+
+/** The two currencies. Amounts are whole minor units: cents for dollars, lira for lira. They are never converted. */
+enum class Cur(val id: String, val symbol: String, val label: String) {
+    USD("usd", "$", "الدولار"),
+    LBP("lbp", "ل.ل", "الليرة");
+
+    companion object {
+        fun of(id: String?): Cur? = entries.firstOrNull { it.id == id }
+    }
+}
+
+data class Person(val id: String, val name: String)
+
+/** s = 1: he owes me ("لي عنده"). s = -1: I owe him ("له عندي"). a is always positive. */
+data class Entry(val id: String, val p: String, val c: Cur, val a: Long, val s: Int, val d: String, val n: String = "")
+
+data class LedgerData(val people: List<Person> = emptyList(), val entries: List<Entry> = emptyList())
+
+data class Totals(val owed: Long, val owe: Long, val net: Long)
+
+enum class SortBy { NAME, BALANCE, DATE }
+
+/** Pure rules, no Android: the same as web/logic.js, both run docs/vectors.json. */
+object Ledger {
+    const val CARRY = "رصيد مُغلق"
+    private const val MAX_UNITS = 999_999_999_999L
+
+    private fun group(n: Long): String = String.format(Locale.US, "%,d", n)
+
+    fun formatAmount(minor: Long, cur: Cur): String {
+        if (cur == Cur.USD) {
+            val whole = minor / 100
+            val cents = (minor % 100).toInt()
+            return if (cents == 0) group(whole) else group(whole) + "." + cents.toString().padStart(2, '0')
+        }
+        return group(minor)
+    }
+
+    /** Text from the keyboard to minor units; null when it is not a positive amount this currency can hold. */
+    fun parseAmount(text: String, cur: Cur): Long? {
+        val sb = StringBuilder()
+        for (ch in text) {
+            when {
+                ch in '\u0660'..'\u0669' -> sb.append(('0' + (ch - '\u0660')))
+                ch in '\u06F0'..'\u06F9' -> sb.append(('0' + (ch - '\u06F0')))
+                ch == '\u066B' -> sb.append('.')
+                ch == '\u060C' || ch == '\u066C' || ch == ',' || ch == ' ' || ch == '\u00A0' -> {}
+                else -> sb.append(ch)
+            }
+        }
+        val t = sb.toString()
+        val minor: Long
+        if (cur == Cur.USD) {
+            val m = Regex("^(\\d+)(?:\\.(\\d{1,2}))?$").find(t) ?: return null
+            val whole = m.groupValues[1].toBigInteger()
+            if (whole > MAX_UNITS.toBigInteger()) return null
+            minor = whole.toLong() * 100 + m.groupValues[2].padEnd(2, '0').let { if (it.isEmpty()) 0L else it.toLong() }
+        } else {
+            if (!Regex("^\\d+$").matches(t)) return null
+            val v = t.toBigInteger()
+            if (v > MAX_UNITS.toBigInteger()) return null
+            minor = v.toLong()
+        }
+        return if (minor > 0) minor else null
+    }
+
+    fun balance(entries: List<Entry>, pid: String, cur: Cur): Long {
+        var sum = 0L
+        for (e in entries) if (e.p == pid && e.c == cur) sum += e.s * e.a
+        return sum
+    }
+
+    fun totals(entries: List<Entry>, cur: Cur): Totals {
+        var owed = 0L
+        var owe = 0L
+        for (p in entries.map { it.p }.toSet()) {
+            val b = balance(entries, p, cur)
+            if (b > 0) owed += b
+            if (b < 0) owe += -b
+        }
+        return Totals(owed, owe, owed - owe)
+    }
+
+    private fun plain(e: Entry): String = formatAmount(e.a, e.c).replace(",", "")
+
+    /** The people to show: matching the search, in the chosen currency (null = all), in the chosen order. */
+    fun order(people: List<Person>, entries: List<Entry>, query: String, cur: Cur?, sort: SortBy): List<String> {
+        val q = query.trim().lowercase()
+        val qn = q.replace(",", "")
+        val list = people.filter { p ->
+            val mine = entries.filter { it.p == p.id }
+            if (q.isNotEmpty()) {
+                val ok = p.name.lowercase().contains(q) ||
+                    mine.any { it.n.lowercase().contains(q) || it.d.contains(q) || plain(it).contains(qn) }
+                if (!ok) return@filter false
+            }
+            if (cur != null && mine.none { it.c == cur }) return@filter false
+            true
+        }
+        fun abs(p: Person, c: Cur): Long = Math.abs(balance(entries, p.id, c))
+        fun last(p: Person): String = entries.filter { it.p == p.id && (cur == null || it.c == cur) }.maxOfOrNull { it.d } ?: ""
+        val tie = compareBy<Person>({ it.name.lowercase() }, { it.id })
+        val sorted = when (sort) {
+            SortBy.NAME -> list.sortedWith(tie)
+            SortBy.BALANCE ->
+                if (cur == null) list.sortedWith(compareBy<Person>({ -abs(it, Cur.USD) }, { -abs(it, Cur.LBP) }).then(tie))
+                else list.sortedWith(compareBy<Person> { -abs(it, cur) }.then(tie))
+            SortBy.DATE -> list.sortedWith(Comparator { a, b ->
+                val la = last(a)
+                val lb = last(b)
+                if (la.isEmpty() != lb.isEmpty()) return@Comparator if (la.isEmpty()) 1 else -1
+                val c = lb.compareTo(la)
+                if (c != 0) c else tie.compare(a, b)
+            })
+        }
+        return sorted.map { it.id }
+    }
+
+    /** Replaces one person's entries in one currency with a single carried balance (or nothing when it is zero). */
+    fun closeBalance(entries: List<Entry>, pid: String, cur: Cur, date: String, newId: String): List<Entry> {
+        val b = balance(entries, pid, cur)
+        val rest = entries.filterNot { it.p == pid && it.c == cur }.toMutableList()
+        if (b != 0L) rest.add(Entry(newId, pid, cur, Math.abs(b), if (b > 0) 1 else -1, date, CARRY))
+        return rest
+    }
+
+    fun validDate(iso: String): Boolean {
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(iso)) return false
+        return try {
+            val d = LocalDate.parse(iso)
+            d.year in 1990..2100
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** A readable account statement to share. */
+    fun statement(person: Person, entries: List<Entry>, today: String): String {
+        val lines = ArrayList<String>()
+        lines.add("كشف حساب: " + person.name)
+        lines.add(today)
+        for (cur in Cur.entries) {
+            val mine = entries.filter { it.p == person.id && it.c == cur }.sortedWith(compareBy({ it.d }, { it.id }))
+            if (mine.isEmpty()) continue
+            lines.add("")
+            lines.add(if (cur == Cur.USD) "الدولار ($)" else "الليرة اللبنانية (ل.ل)")
+            for (e in mine) lines.add(e.d + "  " + (if (e.s > 0) "+" else "-") + formatAmount(e.a, cur) + (if (e.n.isNotEmpty()) "  " + e.n else ""))
+            val b = balance(entries, person.id, cur)
+            lines.add(
+                when {
+                    b == 0L -> "الرصيد: صفر"
+                    b > 0 -> "الرصيد: لي عنده " + formatAmount(b, cur) + " " + cur.symbol
+                    else -> "الرصيد: له عندي " + formatAmount(-b, cur) + " " + cur.symbol
+                },
+            )
+        }
+        return lines.joinToString("\n")
+    }
+
+    fun csv(data: LedgerData): String {
+        fun esc(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
+        val names = data.people.associate { it.id to it.name }
+        val rows = ArrayList<String>()
+        rows.add("person,date,currency,direction,amount,note")
+        for (e in data.entries.sortedWith(compareBy({ it.d }, { it.id }))) {
+            rows.add(listOf(esc(names[e.p] ?: ""), e.d, e.c.id, if (e.s > 0) "owed_to_me" else "i_owe", formatAmount(e.a, e.c).replace(",", ""), esc(e.n)).joinToString(","))
+        }
+        return rows.joinToString("\n") + "\n"
+    }
+
+    fun encode(data: LedgerData): String {
+        val people = JSONArray()
+        data.people.forEach { people.put(JSONObject().put("id", it.id).put("name", it.name)) }
+        val entries = JSONArray()
+        data.entries.forEach { e ->
+            entries.put(JSONObject().put("id", e.id).put("p", e.p).put("c", e.c.id).put("a", e.a).put("s", e.s).put("d", e.d).put("n", e.n))
+        }
+        return JSONObject().put("v", 1).put("people", people).put("entries", entries).toString()
+    }
+
+    /** Null when the text cannot be read at all. Bad rows are dropped. */
+    fun decode(text: String?): LedgerData? {
+        if (text.isNullOrBlank()) return LedgerData()
+        return try {
+            val root = JSONObject(text)
+            val people = ArrayList<Person>()
+            val seen = HashSet<String>()
+            val pa = root.optJSONArray("people") ?: JSONArray()
+            for (i in 0 until pa.length()) {
+                val o = pa.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                if (id.isEmpty() || !o.has("name") || o.opt("name") !is String || !seen.add(id)) continue
+                people.add(Person(id, o.getString("name").take(60)))
+            }
+            val entries = ArrayList<Entry>()
+            val ea = root.optJSONArray("entries") ?: JSONArray()
+            for (i in 0 until ea.length()) {
+                val o = ea.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                val cur = Cur.of(o.optString("c", "")) ?: continue
+                val a = o.optLong("a", 0L)
+                val s = o.optInt("s", 0)
+                val d = o.optString("d", "")
+                if (id.isEmpty() || o.optString("p", "") !in seen || a <= 0 || (s != 1 && s != -1) || !validDate(d)) continue
+                entries.add(Entry(id, o.getString("p"), cur, a, s, d, o.optString("n", "").take(200)))
+            }
+            LedgerData(people, entries)
+        } catch (e: Exception) {
+            null
+        }
+    }
+}

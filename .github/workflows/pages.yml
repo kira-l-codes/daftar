@@ -1,0 +1,47 @@
+name: web
+
+# The web build is plain HTML, so the only job here is handing `web/` to Pages once the tests pass.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install test dependencies
+        run: npm ci --prefix web
+      - name: Web suites
+        run: node --test web/tests/*.test.mjs
+      - name: Keep test tooling out of the published site
+        run: |
+          mkdir -p site
+          cp web/index.html web/style.css web/logic.js web/app.js web/icon.svg site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

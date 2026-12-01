@@ -1,0 +1,66 @@
+package com.kiralcodes.daftar
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LedgerTest {
+    private val a = Person("a", "أحمد")
+    private val e1 = Entry("1", "a", Cur.USD, 12000, 1, "2026-05-01", "قرض")
+    private val e2 = Entry("2", "a", Cur.USD, 2000, -1, "2026-05-09", "")
+    private val e3 = Entry("3", "a", Cur.LBP, 1_500_000, -1, "2026-05-02", "")
+
+    @Test fun encodeThenDecodeKeepsEverything() {
+        val data = LedgerData(listOf(a, Person("b", "B")), listOf(e1, e2, e3))
+        assertEquals(data, Ledger.decode(Ledger.encode(data)))
+    }
+
+    @Test fun decodeDropsBadRowsAndRejectsGarbage() {
+        val raw = """{"v":1,"people":[{"id":"a","name":"سارة"},{"id":"a","name":"dup"},{"name":"x"}],
+            "entries":[{"id":"e1","p":"a","c":"usd","a":500,"s":1,"d":"2026-03-04","n":"x"},
+            {"id":"e2","p":"a","c":"eur","a":5,"s":1,"d":"2026-03-04"},{"id":"e3","p":"zz","c":"usd","a":5,"s":1,"d":"2026-03-04"},
+            {"id":"e4","p":"a","c":"usd","a":5,"s":1,"d":"2026-02-30"},{"id":"e5","p":"a","c":"usd","a":0,"s":1,"d":"2026-03-04"},
+            {"id":"e6","p":"a","c":"usd","a":5,"s":2,"d":"2026-03-04"}]}"""
+        val d = Ledger.decode(raw)!!
+        assertEquals(1, d.people.size)
+        assertEquals(listOf("e1"), d.entries.map { it.id })
+        assertNull(Ledger.decode("not json"))
+        assertEquals(LedgerData(), Ledger.decode(""))
+        assertEquals(LedgerData(), Ledger.decode(null))
+    }
+
+    @Test fun statementKeepsCurrenciesApart() {
+        val text = Ledger.statement(a, listOf(e1, e2, e3), "2026-12-01")
+        assertTrue(text.contains("الرصيد: لي عنده 100 $"))
+        assertTrue(text.contains("الرصيد: له عندي 1,500,000 ل.ل"))
+        assertTrue(text.startsWith("كشف حساب: أحمد"))
+    }
+
+    @Test fun csvEscapesAndUsesWesternDigits() {
+        val data = LedgerData(listOf(Person("a", "A \"B\"")), listOf(Entry("e", "a", Cur.USD, 150, 1, "2026-12-01", "x,y")))
+        assertTrue(Ledger.csv(data).contains("\"A \"\"B\"\"\",2026-12-01,usd,owed_to_me,1.50,\"x,y\""))
+    }
+
+    @Test fun closingToZeroLeavesNothingAndOtherCurrencyUntouched() {
+        val zero = listOf(Entry("1", "a", Cur.USD, 500, 1, "2026-05-01"), Entry("2", "a", Cur.USD, 500, -1, "2026-05-02"), e3)
+        val closed = Ledger.closeBalance(zero, "a", Cur.USD, "2026-12-01", "n")
+        assertEquals(listOf(e3), closed)
+    }
+
+    @Test fun dateRules() {
+        assertTrue(Ledger.validDate("2024-02-29"))
+        assertFalse(Ledger.validDate("2026-02-29"))
+        assertFalse(Ledger.validDate("26-1-1"))
+        assertFalse(Ledger.validDate(""))
+    }
+
+    @Test fun parseExamples() {
+        assertEquals(12050L, Ledger.parseAmount("120.5", Cur.USD))
+        assertEquals(1_500_000L, Ledger.parseAmount("١٬٥٠٠٬٠٠٠", Cur.LBP))
+        assertNull(Ledger.parseAmount("1.5", Cur.LBP))
+        assertNull(Ledger.parseAmount("0", Cur.USD))
+        assertNull(Ledger.parseAmount("", Cur.USD))
+    }
+}

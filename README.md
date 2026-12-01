@@ -1,0 +1,31 @@
+# Daftar (دفتر)
+
+A simple Arabic ledger for tracking who owes you and who you owe. Android app, written in Kotlin with Jetpack Compose. Right-to-left, paper-like look, Western digits.
+
+- Two currencies: US dollars and Lebanese lira. Each person has a separate balance per currency. Nothing is ever converted.
+- Add entries as "لي عنده" (he owes me) or "له عندي" (I owe him), edit or delete them, close a balance, search and sort.
+- Share an account statement as text.
+- Backup to a JSON file, restore from one (with a preview), export all entries as CSV.
+- Single user, all data stays on the phone. No accounts, ads or analytics.
+- Checks GitHub Releases for a newer version every time the app opens and installs it in place.
+
+## Review web build
+
+`web/` is a plain HTML copy of the same flows and rules, published with GitHub Pages for looking at the design in a browser. It is for review only. It keeps data in that browser's local storage.
+
+## Layout
+
+- `app/` Android app. `LedgerLogic.kt` holds the rules, `Ui.kt` the screens, `Updater.kt` the update check.
+- `web/` review build. `logic.js` is the same rules in JavaScript.
+- `docs/vectors.json` shared test cases, run by both the Kotlin and the JavaScript tests. Regenerate with `docs/gen_vectors.py`.
+- `docs/CONTRACT.md` the rules in words. `docs/DECISIONS.md` why things are the way they are.
+
+## Build and test
+
+```
+npm ci --prefix web && node --test web/tests/*.test.mjs
+./gradlew testDebugUnitTest     # also writes screenshots to app/build/outputs/screens
+./gradlew assembleRelease
+```
+
+Release builds are signed with a key supplied by the CI secrets. Pushing a `v*` tag builds and publishes the APK.

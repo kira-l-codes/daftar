@@ -1,0 +1,93 @@
+package com.kiralcodes.daftar
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.io.FileOutputStream
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.LocalDateTime
+
+/**
+ * The screens, drawn on the JVM and saved as PNGs, so the layout can be looked at without a phone.
+ * Made-up people and a fixed date: nothing here depends on the day the tests run.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val output: File
+        get() = File(System.getProperty("screens.dir") ?: "build/outputs/screens").apply { mkdirs() }
+
+    private fun shoot(name: String) {
+        compose.mainClock.advanceTimeBy(2_000)
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        FileOutputStream(File(output, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private val people = listOf(
+        Person("p1", "عبد الرحمن المنصور"), Person("p2", "خالد بن سلطان"), Person("p3", "مكتبة الفلاح"),
+        Person("p4", "م. فهد العمري"), Person("p5", "طارق السبيعي"), Person("p6", "متجر البادية"),
+    )
+    private val entries = listOf(
+        Entry("e1", "p1", Cur.USD, 12000, 1, "2026-11-18", "قرض نقدي"),
+        Entry("e2", "p1", Cur.USD, 8000, -1, "2026-11-20", "دفعة من الدين"),
+        Entry("e3", "p1", Cur.LBP, 1_500_000, 1, "2026-11-25", "فاتورة كهرباء"),
+        Entry("e4", "p2", Cur.USD, 21000, -1, "2026-11-14", "قرض أولي"),
+        Entry("e5", "p3", Cur.USD, 75000, 1, "2026-11-02", "توريد كتب"),
+        Entry("e6", "p3", Cur.LBP, 4_500_000, 1, "2026-11-10", "قرطاسية"),
+        Entry("e7", "p4", Cur.LBP, 47_000_000, -1, "2026-10-24", "أتعاب استشارة"),
+        Entry("e8", "p5", Cur.USD, 105050, 1, "2026-10-10", "أقساط مشروع"),
+        Entry("e9", "p6", Cur.USD, 30000, 1, "2026-03-20", "تسوية كاملة"),
+        Entry("e10", "p6", Cur.USD, 30000, -1, "2026-03-28", "تسوية كاملة"),
+    )
+    private val data = LedgerData(people, entries)
+    private val today = { LocalDate.of(2026, 12, 1) }
+
+    private fun show(
+        d: LedgerData = data, route: Route = Route.Home, cur: Cur? = null, sort: SortBy = SortBy.DATE, query: String = "",
+        restore: LedgerData? = null, updates: UpdateUiState = UpdateUiState(), opens: Int = 0,
+    ) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            DaftarScreen(
+                data = d, onChange = {}, today = today, initialRoute = route, initialCur = cur, initialSort = sort, initialQuery = query,
+                restorePreview = restore, updates = updates, currentVersion = "1.0.0", opens = opens,
+            )
+        }
+    }
+
+    @Test fun home() { show(); shoot("01-home") }
+    @Test fun homeDollarsOnly() { show(cur = Cur.USD, sort = SortBy.BALANCE); shoot("02-home-dollars") }
+    @Test fun homeSearch() { show(query = "قرض"); shoot("03-home-search") }
+    @Test fun homeEmpty() { show(LedgerData()); shoot("04-home-empty") }
+    @Test fun person() { show(route = Route.PersonPage("p1")); shoot("05-person") }
+    @Test fun personOneCurrency() { show(route = Route.PersonPage("p2")); shoot("06-person-single") }
+    @Test fun addEntry() { show(route = Route.Editor(null, null, 0)); shoot("07-add-entry") }
+    @Test fun addEntryForPerson() { show(route = Route.Editor("p1", null, -1), cur = Cur.LBP); shoot("08-add-entry-person") }
+    @Test fun editEntry() { show(route = Route.Editor("p1", "e1", 0)); shoot("09-edit-entry") }
+    @Test fun menu() { show(route = Route.Menu); shoot("10-menu") }
+    @Test fun reports() { show(route = Route.Reports); shoot("11-reports") }
+    @Test fun restoreDialog() { show(restore = data); shoot("12-restore-dialog") }
+
+    private val offer = ReleaseInfo(
+        "1.1.0", "- Update from inside the app\n- Small fixes",
+        "https://github.com/kira-l-codes/daftar/releases/download/v1.1.0/app-release.apk", 1_526_784, null,
+    )
+    private val checked = LocalDateTime.of(2026, 12, 1, 9, 41).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    @Test fun updateBanner() { show(updates = UpdateUiState(UpdatePhase.AVAILABLE, offer, lastCheckedMs = checked)); shoot("13-update-banner") }
+    @Test fun updatesScreen() { show(route = Route.Updates, updates = UpdateUiState(UpdatePhase.AVAILABLE, offer, lastCheckedMs = checked)); shoot("14-updates") }
+}

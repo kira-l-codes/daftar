@@ -1,0 +1,163 @@
+/* Ledger rules shared with the Android app (docs/CONTRACT.md). Pure functions, no DOM. */
+(function (root) {
+  "use strict";
+  const CARRY = "رصيد مُغلق";
+  const MAX_UNITS = 999999999999;
+  const CURRENCIES = ["usd", "lbp"];
+  const SYMBOL = { usd: "$", lbp: "ل.ل" };
+
+  function group(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  function formatAmount(minor, cur) {
+    if (cur === "usd") {
+      const whole = Math.floor(minor / 100), cents = minor % 100;
+      return cents === 0 ? group(whole) : group(whole) + "." + String(cents).padStart(2, "0");
+    }
+    return group(minor);
+  }
+
+  function parseAmount(text, cur) {
+    let t = String(text);
+    "٠١٢٣٤٥٦٧٨٩".split("").forEach((ch, i) => { t = t.split(ch).join(String(i)); });
+    "۰۱۲۳۴۵۶۷۸۹".split("").forEach((ch, i) => { t = t.split(ch).join(String(i)); });
+    t = t.replace(/،/g, ",").replace(/٬/g, ",").replace(/٫/g, ".");
+    t = t.replace(/[ \u00a0,]/g, "");
+    let minor;
+    if (cur === "usd") {
+      const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(t);
+      if (!m) return null;
+      const whole = Number(m[1]);
+      if (whole > MAX_UNITS) return null;
+      minor = whole * 100 + Number((m[2] || "0").padEnd(2, "0"));
+    } else {
+      if (!/^\d+$/.test(t)) return null;
+      minor = Number(t);
+      if (minor > MAX_UNITS) return null;
+    }
+    return minor > 0 ? minor : null;
+  }
+
+  function balance(entries, pid, cur) {
+    let sum = 0;
+    for (const e of entries) if (e.p === pid && e.c === cur) sum += e.s * e.a;
+    return sum;
+  }
+
+  function totals(entries, cur) {
+    const pids = new Set(entries.map(e => e.p));
+    let owed = 0, owe = 0;
+    for (const p of pids) {
+      const b = balance(entries, p, cur);
+      if (b > 0) owed += b;
+      if (b < 0) owe += -b;
+    }
+    return { owed, owe, net: owed - owe };
+  }
+
+  function plain(e) { return formatAmount(e.a, e.c).replace(/,/g, ""); }
+  function cmp(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
+
+  function order(people, entries, query, cur, sort) {
+    const q = String(query || "").trim().toLowerCase();
+    let list = people.filter(p => {
+      const mine = entries.filter(e => e.p === p.id);
+      if (q) {
+        const qn = q.replace(/,/g, "");
+        const ok = p.name.toLowerCase().includes(q) ||
+          mine.some(e => e.n.toLowerCase().includes(q) || e.d.includes(q) || plain(e).includes(qn));
+        if (!ok) return false;
+      }
+      if (cur !== "all" && !mine.some(e => e.c === cur)) return false;
+      return true;
+    });
+    const abs = (p, c) => Math.abs(balance(entries, p.id, c));
+    const last = p => {
+      let best = "";
+      for (const e of entries) if (e.p === p.id && (cur === "all" || e.c === cur) && e.d > best) best = e.d;
+      return best;
+    };
+    const tie = (a, b) => cmp(a.name.toLowerCase(), b.name.toLowerCase()) || cmp(a.id, b.id);
+    if (sort === "name") list.sort(tie);
+    else if (sort === "balance") {
+      if (cur === "all") list.sort((a, b) => (abs(b, "usd") - abs(a, "usd")) || (abs(b, "lbp") - abs(a, "lbp")) || tie(a, b));
+      else list.sort((a, b) => (abs(b, cur) - abs(a, cur)) || tie(a, b));
+    } else {
+      list.sort((a, b) => {
+        const la = last(a), lb = last(b);
+        if (!la !== !lb) return la ? -1 : 1;
+        return cmp(lb, la) || tie(a, b);
+      });
+    }
+    return list.map(p => p.id);
+  }
+
+  function closeBalance(entries, pid, cur, date, newId) {
+    const b = balance(entries, pid, cur);
+    const rest = entries.filter(e => !(e.p === pid && e.c === cur));
+    if (b !== 0) rest.push({ id: newId, p: pid, c: cur, a: Math.abs(b), s: b > 0 ? 1 : -1, d: date, n: CARRY });
+    return rest;
+  }
+
+  function validDate(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    if (!m) return false;
+    const y = +m[1], mo = +m[2], d = +m[3];
+    if (y < 1990 || y > 2100) return false;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+  }
+
+  /** A readable account statement for sharing. */
+  function statement(person, entries, now) {
+    const lines = ["كشف حساب: " + person.name, now];
+    for (const cur of CURRENCIES) {
+      const mine = entries.filter(e => e.p === person.id && e.c === cur).sort((a, b) => cmp(a.d, b.d) || cmp(a.id, b.id));
+      if (!mine.length) continue;
+      lines.push("", cur === "usd" ? "الدولار ($)" : "الليرة اللبنانية (ل.ل)");
+      for (const e of mine) {
+        lines.push(e.d + "  " + (e.s > 0 ? "+" : "-") + formatAmount(e.a, cur) + (e.n ? "  " + e.n : ""));
+      }
+      const b = balance(entries, person.id, cur);
+      lines.push(b === 0 ? "الرصيد: صفر" : b > 0 ? "الرصيد: لي عنده " + formatAmount(b, cur) + " " + SYMBOL[cur] : "الرصيد: له عندي " + formatAmount(-b, cur) + " " + SYMBOL[cur]);
+    }
+    return lines.join("\n");
+  }
+
+  /** Stored shape: {v:1, people:[{id,name}], entries:[{id,p,c,a,s,d,n}]}. Bad rows are dropped; null if unreadable. */
+  function decode(text) {
+    if (!text) return { people: [], entries: [] };
+    let root;
+    try { root = JSON.parse(text); } catch (e) { return null; }
+    if (!root || typeof root !== "object") return null;
+    const people = [], seen = new Set();
+    for (const p of Array.isArray(root.people) ? root.people : []) {
+      if (!p || typeof p.id !== "string" || !p.id || typeof p.name !== "string" || seen.has(p.id)) continue;
+      seen.add(p.id);
+      people.push({ id: p.id, name: p.name.slice(0, 60) });
+    }
+    const entries = [];
+    for (const e of Array.isArray(root.entries) ? root.entries : []) {
+      if (!e || typeof e.id !== "string" || !seen.has(e.p) || !CURRENCIES.includes(e.c)) continue;
+      if (!Number.isInteger(e.a) || e.a <= 0 || (e.s !== 1 && e.s !== -1) || !validDate(e.d)) continue;
+      entries.push({ id: e.id, p: e.p, c: e.c, a: e.a, s: e.s, d: e.d, n: typeof e.n === "string" ? e.n.slice(0, 200) : "" });
+    }
+    return { people, entries };
+  }
+
+  function encode(data) { return JSON.stringify({ v: 1, people: data.people, entries: data.entries }); }
+
+  function csv(data) {
+    const esc = s => '"' + String(s).replace(/"/g, '""') + '"';
+    const rows = [["person", "date", "currency", "direction", "amount", "note"].join(",")];
+    const name = Object.fromEntries(data.people.map(p => [p.id, p.name]));
+    for (const e of data.entries.slice().sort((a, b) => cmp(a.d, b.d) || cmp(a.id, b.id))) {
+      rows.push([esc(name[e.p] || ""), e.d, e.c, e.s > 0 ? "owed_to_me" : "i_owe", formatAmount(e.a, e.c).replace(/,/g, ""), esc(e.n)].join(","));
+    }
+    return rows.join("\n") + "\n";
+  }
+
+  const L = { CARRY, CURRENCIES, SYMBOL, formatAmount, parseAmount, balance, totals, order, closeBalance, validDate, statement, decode, encode, csv };
+  if (typeof module !== "undefined" && module.exports) module.exports = L; else root.Ledger = L;
+})(typeof window !== "undefined" ? window : globalThis);
