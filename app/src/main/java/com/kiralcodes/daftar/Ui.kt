@@ -99,6 +99,8 @@ sealed interface Route {
 
 object UiText {
     fun amount(minor: Long, cur: Cur): String = if (cur == Cur.USD) "$" + Ledger.formatAmount(minor, cur) else Ledger.formatAmount(minor, cur) + " " + cur.symbol
+    /** Net with an explicit sign, pinned left-to-right so the minus cannot hop to the wrong side in an RTL line. */
+    fun signed(net: Long, cur: Cur): String = "\u200E" + (if (net < 0) "-" else if (net > 0) "+" else "") + amount(Math.abs(net), cur) + "\u200E"
     fun side(balance: Long): String = if (balance > 0) "لي" else if (balance < 0) "له" else "مسدد"
     fun sideLong(balance: Long): String = if (balance > 0) "لي عنده" else if (balance < 0) "له عندي" else "مسدد"
     fun color(balance: Long): Color = if (balance > 0) Palette.Green else if (balance < 0) Palette.Red else Palette.Muted
@@ -377,7 +379,7 @@ private fun TotalsCard(data: LedgerData) {
                 Row(Modifier.fillMaxWidth()) {
                     TotalCell("لي", UiText.amount(t.owed, c), Palette.Green, Modifier.weight(1f))
                     TotalCell("عليّ", UiText.amount(t.owe, c), Palette.Red, Modifier.weight(1f))
-                    TotalCell("الصافي", UiText.amount(Math.abs(t.net), c), UiText.color(t.net), Modifier.weight(1f))
+                    TotalCell("الصافي", UiText.signed(t.net, c), UiText.color(t.net), Modifier.weight(1f))
                 }
             }
         }
@@ -453,7 +455,8 @@ private fun PersonScreen(
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (b > 0) Palette.GreenSoft else if (b < 0) Palette.RedSoft else Palette.Chip).padding(14.dp)) {
                         Column {
                             Text(c.label + " (" + c.symbol + ")", color = Palette.Muted, fontSize = 12.sp)
-                            Text(if (b == 0L) "0" else UiText.amount(Math.abs(b), c), color = UiText.color(b), fontFamily = Display, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val shown = if (b == 0L) "0" else UiText.amount(Math.abs(b), c)
+                            Text(shown, color = UiText.color(b), fontFamily = Display, fontSize = if (shown.length <= 8) 24.sp else if (shown.length <= 10) 20.sp else if (shown.length <= 13) 16.sp else 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                             Text(UiText.sideLong(b), color = UiText.color(b), fontSize = 13.sp)
                         }
                     }
@@ -730,7 +733,7 @@ private fun ReportsScreen(data: LedgerData, onBack: () -> Unit, onOpen: (String)
                     Row(Modifier.fillMaxWidth()) {
                         TotalCell("لي", UiText.amount(t.owed, c), Palette.Green, Modifier.weight(1f))
                         TotalCell("عليّ", UiText.amount(t.owe, c), Palette.Red, Modifier.weight(1f))
-                        TotalCell("الصافي", UiText.amount(Math.abs(t.net), c), UiText.color(t.net), Modifier.weight(1f))
+                        TotalCell("الصافي", UiText.signed(t.net, c), UiText.color(t.net), Modifier.weight(1f))
                     }
                     if (owedList.isNotEmpty()) { Spacer(Modifier.height(14.dp)); Text("أكثر ناس لي عندهم", color = Palette.Muted, fontSize = 13.sp); RankList(owedList, c, onOpen) }
                     if (oweList.isNotEmpty()) { Spacer(Modifier.height(14.dp)); Text("أكثر ناس لهم عندي", color = Palette.Muted, fontSize = 13.sp); RankList(oweList, c, onOpen) }

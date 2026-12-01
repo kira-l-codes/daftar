@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 
+
+- Long lira amounts on the person page shrink to fit instead of being cut with "..."
+- The net on the home summary shows an explicit minus or plus sign, kept in place in right-to-left text
+
 ## 1.0.0 
 
 First version.

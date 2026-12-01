@@ -78,6 +78,13 @@ class ScreenshotTest {
     @Test fun addEntry() { show(route = Route.Editor(null, null, 0)); shoot("07-add-entry") }
     @Test fun addEntryForPerson() { show(route = Route.Editor("p1", null, -1), cur = Cur.LBP); shoot("08-add-entry-person") }
     @Test fun editEntry() { show(route = Route.Editor("p1", "e1", 0)); shoot("09-edit-entry") }
+    private val phoneData = LedgerData(
+        listOf(Person("a", "محمد خالد"), Person("b", "حسن عبدالله")),
+        listOf(Entry("1", "a", Cur.USD, 5000, 1, "2026-12-01", "قرض"), Entry("2", "a", Cur.LBP, 1_000_000, 1, "2026-12-01", "فاتورة"), Entry("3", "b", Cur.USD, 10000, -1, "2026-12-01")),
+    )
+    @Test fun personLongLira() { show(phoneData, route = Route.PersonPage("a")); shoot("15-person-long-lira") }
+    @Test fun homeNegativeNet() { show(phoneData); shoot("16-home-negative-net") }
+
     @Test fun menu() { show(route = Route.Menu); shoot("10-menu") }
     @Test fun reports() { show(route = Route.Reports); shoot("11-reports") }
     @Test fun restoreDialog() { show(restore = data); shoot("12-restore-dialog") }

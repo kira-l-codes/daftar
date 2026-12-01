@@ -64,3 +64,12 @@ class LedgerTest {
         assertNull(Ledger.parseAmount("", Cur.USD))
     }
 }
+
+class SignedNetTest {
+    @Test fun netKeepsItsSignAndIsPinnedLeftToRight() {
+        assertEquals("\u200E-$50\u200E", UiText.signed(-5000, Cur.USD))
+        assertEquals("\u200E+$50\u200E", UiText.signed(5000, Cur.USD))
+        assertEquals("\u200E-1,000,000 ل.ل\u200E", UiText.signed(-1_000_000, Cur.LBP))
+        assertEquals("\u200E$0\u200E", UiText.signed(0, Cur.USD))
+    }
+}
