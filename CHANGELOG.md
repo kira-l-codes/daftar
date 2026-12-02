@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 
+
+- The home list scrolls fully clear of the quick-add chips, so the last person is no longer hidden behind them
+
 ## 1.1.0 
 
 - App lock: a PIN (4-8 digits) or the fingerprint, off by default, relocks after 2 minutes away
