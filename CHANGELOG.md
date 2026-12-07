@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.2 (2026-12-07)
 
 - New app icon: a cream notebook with an ink spine on a green and red diagonal (green for لي, red for عليّ). It is an adaptive icon, so it fits round and rounded-square launchers and takes the phone's colour when themed icons are on (Android 13 and later)
 
