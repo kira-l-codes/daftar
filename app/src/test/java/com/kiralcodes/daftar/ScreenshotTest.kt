@@ -131,6 +131,11 @@ class ScreenshotTest {
         compose.setContent { LockScreen(onUnlock = { false }, onFingerprint = {}) }
         shoot("19-lock")
     }
+    @Test fun lockScreenWaiting() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { LockScreen(onUnlock = { false }, onFingerprint = {}, remainingMs = { 252_000L }) }
+        shoot("19b-lock-wait")
+    }
 
     // ---------- accounts and expenses (1.4), made-up data in the spirit of the approved Stitch screens ----------
 

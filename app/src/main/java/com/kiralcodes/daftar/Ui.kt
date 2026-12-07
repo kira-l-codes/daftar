@@ -2,6 +2,7 @@
 
 package com.kiralcodes.daftar
 
+import androidx.compose.ui.platform.testTag
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -1129,9 +1130,18 @@ private fun UpdatesScreen(
 
 /** The PIN gate shown instead of the app when the lock is on. Pure UI: the activity owns the check. */
 @Composable
-fun LockScreen(onUnlock: (String) -> Boolean, onFingerprint: (() -> Unit)?) {
+fun LockScreen(onUnlock: (String) -> Boolean, onFingerprint: (() -> Unit)?, remainingMs: () -> Long = { 0L }) {
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
+    var left by remember { mutableStateOf(remainingMs()) }
+    val waiting = left > 0
+    // After too many wrong PINs the screen counts down and takes no PIN until it reaches zero.
+    androidx.compose.runtime.LaunchedEffect(waiting) {
+        while (left > 0) {
+            kotlinx.coroutines.delay(500)
+            left = remainingMs()
+        }
+    }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(colorScheme = lightColorScheme(primary = Palette.Ink, onPrimary = Color.White, surface = Color.White, surfaceContainerHigh = Color.White)) {
             Box(Modifier.fillMaxSize().background(Palette.Bg).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.Center) {
@@ -1141,10 +1151,26 @@ fun LockScreen(onUnlock: (String) -> Boolean, onFingerprint: (() -> Unit)?) {
                 ) {
                     Text("دفتر", color = Palette.Ink, fontFamily = Display, fontSize = 42.sp, fontWeight = FontWeight.Bold)
                     Text("التطبيق مقفول", color = Palette.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp, bottom = 26.dp))
-                    Boxed { TextBox(pin, { pin = it.filter { ch -> ch in '0'..'9' }.take(8); wrong = false }, "رمز PIN", Modifier.fillMaxWidth(), keyboard = KeyboardType.NumberPassword, size = 20, transform = androidx.compose.ui.text.input.PasswordVisualTransformation()) }
-                    if (wrong) Text("الرمز غلط", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-                    Spacer(Modifier.height(16.dp))
-                    InkButton("فتح", { if (!onUnlock(pin)) { wrong = true; pin = "" } }, Modifier.fillMaxWidth())
+                    if (waiting) {
+                        Boxed {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("محاولات غلط كتير", color = Palette.Red, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("جرّب كمان بعد", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                                Text(
+                                    LockLogic.clock(left), color = Palette.Ink, fontFamily = Display, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(top = 4.dp).testTag("lock-countdown"),
+                                )
+                            }
+                        }
+                    } else {
+                        Boxed { TextBox(pin, { pin = it.filter { ch -> ch in '0'..'9' }.take(8); wrong = false }, "رمز PIN", Modifier.fillMaxWidth(), keyboard = KeyboardType.NumberPassword, size = 20, transform = androidx.compose.ui.text.input.PasswordVisualTransformation()) }
+                        if (wrong) Text("الرمز غلط", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                        Spacer(Modifier.height(16.dp))
+                        InkButton("فتح", {
+                            val ok = onUnlock(pin)
+                            if (!ok) { wrong = true; pin = ""; left = remainingMs() }
+                        }, Modifier.fillMaxWidth())
+                    }
                     if (onFingerprint != null) {
                         Text("فتح بالبصمة", color = Palette.Ink, fontSize = 15.sp, modifier = Modifier.defaultMinSize(minHeight = 44.dp).clickable(onClick = onFingerprint).padding(top = 12.dp, bottom = 6.dp, start = 16.dp, end = 16.dp))
                     }

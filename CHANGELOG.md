@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.3 (2026-12-07)
+
+- While the app lock is on, Daftar is hidden in the recent-apps preview and screenshots are blocked (Android's secure-window flag). Turning the lock off lifts this
+- Wrong PINs now cost time. Four wrong tries in a row are free; the fifth waits 30 seconds, then 1 minute, 5 minutes, 15 minutes, and 1 hour from the ninth on. The lock screen shows a countdown and takes no PIN until it ends. The wait is kept on the phone, so closing the app or restarting does not skip it; a right PIN or fingerprint resets the count
+- Fingerprint is not delayed (the phone's own biometric limits apply)
+
 ## 1.10.2 (2026-12-07)
 
 - Fixes the app closing right after opening in 1.10.0 and 1.10.1. The release build removed a piece WorkManager needs at start-up, so the app crashed before its first screen. Your data was not touched and is back when this version opens

@@ -243,6 +243,7 @@ class MainActivity : FragmentActivity() {
     private fun showBiometric() {
         val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                Store.resetLockFails(applicationContext)
                 locked = false
             }
         })
@@ -305,6 +306,7 @@ class MainActivity : FragmentActivity() {
         driveReconnect = Store.driveReconnect(appContext)
         if (driveConnected) BackupScheduler.enable(appContext)
         locked = lockOn
+        ScreenSecurity.apply(window, lockOn)
         setContent {
             var data by remember { mutableStateOf(Store.load(appContext)) }
             var updateAuto by remember { mutableStateOf(UpdateStore.auto(appContext)) }
@@ -323,14 +325,20 @@ class MainActivity : FragmentActivity() {
                 androidx.compose.runtime.LaunchedEffect(canBio) { if (canBio) showBiometric() }
                 LockScreen(
                     onUnlock = { pin ->
-                        if (LockLogic.verify(pin, Store.lockSalt(appContext), Store.lockHash(appContext))) {
+                        val now = System.currentTimeMillis()
+                        if (LockLogic.remainingMs(Store.lockFails(appContext), Store.lockLastFailMs(appContext), now) > 0) {
+                            false
+                        } else if (LockLogic.verify(pin, Store.lockSalt(appContext), Store.lockHash(appContext))) {
+                            Store.resetLockFails(appContext)
                             locked = false
                             true
                         } else {
+                            Store.recordLockFail(appContext, now)
                             false
                         }
                     },
                     onFingerprint = if (canBio) ({ showBiometric() }) else null,
+                    remainingMs = { LockLogic.remainingMs(Store.lockFails(appContext), Store.lockLastFailMs(appContext), System.currentTimeMillis()) },
                 )
             } else {
                 DaftarScreen(
@@ -384,6 +392,7 @@ class MainActivity : FragmentActivity() {
                         Store.setLock(appContext, salt, LockLogic.hash(pin, salt))
                         if (!Store.bioOn(appContext)) Store.setBioOn(appContext, true)
                         lockOn = true
+                        ScreenSecurity.apply(window, true)
                         bioOn = Store.bioOn(appContext)
                         Toast.makeText(appContext, "انفعّل قفل التطبيق", Toast.LENGTH_SHORT).show()
                     },
@@ -391,6 +400,7 @@ class MainActivity : FragmentActivity() {
                         if (LockLogic.verify(pin, Store.lockSalt(appContext), Store.lockHash(appContext))) {
                             Store.clearLock(appContext)
                             lockOn = false
+                            ScreenSecurity.apply(window, false)
                             true
                         } else {
                             false

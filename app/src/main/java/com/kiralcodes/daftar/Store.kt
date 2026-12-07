@@ -38,7 +38,13 @@ object Store {
     fun lockHash(context: Context): String = prefs(context).getString("lock.hash", "") ?: ""
     fun lockSalt(context: Context): String = prefs(context).getString("lock.salt", "") ?: ""
     fun setLock(context: Context, salt: String, hash: String) = prefs(context).edit().putString("lock.salt", salt).putString("lock.hash", hash).apply()
-    fun clearLock(context: Context) = prefs(context).edit().remove("lock.hash").remove("lock.salt").remove("lock.bio").apply()
+    fun clearLock(context: Context) = prefs(context).edit().remove("lock.hash").remove("lock.salt").remove("lock.bio").remove("lock.fails").remove("lock.lastFail").apply()
+
+    /** Wrong PINs in a row and when the last one was; a right PIN (or fingerprint) resets them. Kept on disk so the wait survives a restart. */
+    fun lockFails(context: Context): Int = prefs(context).getInt("lock.fails", 0)
+    fun lockLastFailMs(context: Context): Long = prefs(context).getLong("lock.lastFail", 0L)
+    fun recordLockFail(context: Context, nowMs: Long) = prefs(context).edit().putInt("lock.fails", lockFails(context) + 1).putLong("lock.lastFail", nowMs).commit()
+    fun resetLockFails(context: Context) = prefs(context).edit().remove("lock.fails").remove("lock.lastFail").apply()
 
     fun bioOn(context: Context): Boolean = prefs(context).getBoolean("lock.bio", true)
     fun setBioOn(context: Context, on: Boolean) = prefs(context).edit().putBoolean("lock.bio", on).apply()
