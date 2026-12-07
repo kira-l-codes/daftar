@@ -42,10 +42,8 @@ class IconTest {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.clipPath(mask)
-        // The adaptive icon is 108dp with a 72dp visible window; scale that window to the bitmap.
-        val over = (size * 108f / 72f).toInt()
-        val off = -(over - size) / 2
-        d.setBounds(off, off, off + over, off + over)
+        // The adaptive drawable scales its 108dp layers to the 72dp window by itself.
+        d.setBounds(0, 0, size, size)
         d.draw(c)
         return bmp
     }
