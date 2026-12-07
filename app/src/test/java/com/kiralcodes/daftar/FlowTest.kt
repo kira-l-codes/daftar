@@ -169,7 +169,7 @@ class FlowTest {
 
     @Test fun theDebtsCardOpensTheDebtsList() {
         launch(twoAccounts, Route.Home)
-        compose.onNodeWithText("الديون").performClick()
+        compose.onNodeWithText("الديون").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("+ قيد جديد").assertExists()
     }
