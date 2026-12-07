@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1 (unreleased)
+
+- Icons you choose: a grid of 24 round icons (star, car, travel, home, phone, laptop, games, gift, health, heart, education, savings, wallet, bank, shopping, food, coffee, transport, fun, gym, pet, kids, repairs, flag) for a goal, an account and your own categories. Budgets show the icon of their category. A new goal starts with a star, not a car. Goals, accounts and categories you already have keep what they show now
+- Adding an amount to a goal now takes it out of the account you pick. It shows in that account's movements as "مساهمة في هدف: name" (red, minus), in the currency you typed. In the other currency than the goal it converts at the typed rate and keeps the amount, the value and the rate used. It is not counted as an expense, so budgets and reports do not change. Deleting the contribution, or its movement, or the goal, gives the money back
+- Contributions saved in 1.6.0 stay as records and no balance changes. Nothing moves when you update
+- Reports: the donut and the legend show whole dollars, and a slice under 1% shows "<1%". "مواصلات" has its own colour
+- The backup file adds an optional `ic` to accounts and categories, `lk` on a contribution, and a movement kind `g` (goal) whose `to` is the goal id. `v` stays 1. Older backups load as before
+
 ## 1.6.0 (2026-12-07)
 
 - Budgets: a monthly cap on a category (a group like طعام وشراب counts its sub-categories, or one sub-category like بقالة). Each budget is in dollars or lira. The screen shows the month total card, then each category with spent, remaining, a bar, a yellow "قريب من الحد" from 80% and a red "تجاوزت الحد بـ" over the cap. Month arrows move between months. A budget in lira shows "≈" at the typed rate
