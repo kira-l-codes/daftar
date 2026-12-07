@@ -74,11 +74,18 @@ class PlanTest {
         assertEquals(1, Plans.monthsLeft(goal.copy(date = "2026-12-30"), today))
     }
 
-    @Test fun anApproxHintOnlyForLiraWithARate() {
-        val lbp = Contribution("c", "a1", Cur.LBP, 4475000, "2026-12-10")
-        assertEquals(5000L, Plans.approxUsd(lbp, 89500))
-        assertNull(Plans.approxUsd(lbp, 0))
-        assertNull(Plans.approxUsd(goal.contribs[0], 89500))
+    @Test fun aLiraContributionToADollarGoalCountsAtTheRateItWasSavedWith() {
+        assertEquals(5000L, Plans.convert(4475000, Cur.LBP, Cur.USD, 89500))
+        assertEquals(4475000L, Plans.convert(5000, Cur.USD, Cur.LBP, 89500))
+        assertEquals(700L, Plans.convert(700, Cur.USD, Cur.USD, 0))
+        assertNull(Plans.convert(4475000, Cur.LBP, Cur.USD, 0))
+        val c = Contribution("c", "a1", Cur.LBP, 4475000, "2026-12-10", 5000, 89500)
+        assertEquals(5000L, Plans.approxIn(c, Cur.USD))
+        assertNull(Plans.approxIn(goal.contribs[0], Cur.USD))
+        val g = goal.copy(contribs = goal.contribs + c)
+        assertEquals(425000L, Plans.saved(g))
+        val d = base.copy(goals = listOf(g))
+        assertEquals(d, Ledger.decode(Ledger.encode(d)))
     }
 
     @Test fun monthlyFlowListsOldestFirstAndLeavesOutTransfers() {
@@ -104,7 +111,7 @@ class PlanTest {
     @Test fun badBudgetAndGoalRowsAreDropped() {
         val text = """{"v":1,"accounts":[{"id":"a1","name":"كاش"}],
             "budgets":[{"id":"b1","cat":"food","c":"usd","l":100},{"id":"b1","cat":"food","c":"usd","l":100},{"id":"b2","cat":"","c":"usd","l":5},{"id":"b3","cat":"shop","c":"usd","l":0},{"id":"b4","cat":"shop","c":"eur","l":9}],
-            "goals":[{"id":"g1","name":"x","c":"usd","t":500,"d":"2027-01-01","cs":[{"id":"k1","acc":"a1","c":"usd","a":5,"d":"2026-12-01"},{"id":"k2","acc":"zz","c":"usd","a":5,"d":"2026-12-01"},{"id":"k3","acc":"a1","c":"lbp","a":5,"d":"2026-12-01"},{"id":"k4","acc":"a1","c":"usd","a":0,"d":"2026-12-01"}]},
+            "goals":[{"id":"g1","name":"x","c":"usd","t":500,"d":"2027-01-01","cs":[{"id":"k1","acc":"a1","c":"usd","a":5,"d":"2026-12-01"},{"id":"k2","acc":"zz","c":"usd","a":5,"d":"2026-12-01"},{"id":"k3","acc":"a1","c":"lbp","a":5,"d":"2026-12-01"},{"id":"k5","acc":"a1","c":"lbp","a":5,"d":"2026-12-01","v":1,"r":0},{"id":"k4","acc":"a1","c":"usd","a":0,"d":"2026-12-01"}]},
               {"id":"g2","name":"","c":"usd","t":5,"d":"2027-01-01"},{"id":"g3","name":"y","c":"usd","t":5,"d":"nope"},{"id":"g4","name":"z","c":"usd","t":0,"d":"2027-01-01"}]}"""
         val d = Ledger.decode(text)!!
         assertEquals(listOf("b1"), d.budgets.map { it.id })

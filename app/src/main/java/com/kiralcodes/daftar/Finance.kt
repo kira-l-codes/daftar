@@ -1388,7 +1388,7 @@ internal fun GoalDetail(data: LedgerData, goalId: String, today: () -> LocalDate
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             LtrText("+" + UiText.amount(c.a, c.c), D.Green, 17.sp, FontWeight.ExtraBold)
-                            Plans.approxUsd(c, data.rate)?.let { LtrText("≈ " + UiText.amount(it, Cur.USD), D.OnVariant, 12.sp) }
+                            Plans.approxIn(c, g.c)?.let { LtrText("≈ " + UiText.amount(it, g.c), D.OnVariant, 12.sp) }
                         }
                         Label("حذف", D.Red, 12.sp, FontWeight.Bold, Modifier.clickable { onSave(data.copy(goals = data.goals.map { x -> if (x.id == g.id) x.copy(contribs = x.contribs.filterNot { it.id == c.id }) else x })) }.padding(6.dp))
                     }
@@ -1408,6 +1408,7 @@ internal fun GoalDetail(data: LedgerData, goalId: String, today: () -> LocalDate
 private fun ContributionSheet(data: LedgerData, g: Goal, now: LocalDate, newId: () -> String, onClose: () -> Unit, onSave: (LedgerData) -> Unit) {
     var acc by remember { mutableStateOf(data.accounts.firstOrNull()?.id ?: "") }
     var amount by remember { mutableStateOf("") }
+    var cur by remember { mutableStateOf(g.c) }
     var error by remember { mutableStateOf("") }
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClick = onClose))
     Box(Modifier.fillMaxSize()) {
@@ -1425,16 +1426,24 @@ private fun ContributionSheet(data: LedgerData, g: Goal, now: LocalDate, newId: 
                         }
                     }
                 }
-                Label("المبلغ (" + g.c.symbol + ")", D.OnVariant, 14.sp, FontWeight.Bold)
-                Box(Modifier.fillMaxWidth().hard(D.Low).padding(horizontal = 14.dp)) { TextBox(amount, { amount = Ledger.cleanTyping(it, g.c); error = "" }, "0", Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("contribution-amount"), keyboard = KeyboardType.Decimal, size = 28, transform = ThousandsTransform) }
+                Label("المبلغ", D.OnVariant, 14.sp, FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().hard(D.Low).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Segment(listOf("$", "ل.ل"), if (cur == Cur.USD) 0 else 1, { val n = if (it == 0) Cur.USD else Cur.LBP; if (n == g.c || data.rate > 0L) { cur = n; amount = "" } }, Modifier.width(110.dp).testTag("contribution-cur"))
+                    TextBox(amount, { amount = Ledger.cleanTyping(it, cur); error = "" }, "0", Modifier.weight(1f).testTag("contribution-amount"), keyboard = KeyboardType.Decimal, size = 28, transform = ThousandsTransform)
+                }
+                if (cur != g.c) {
+                    val pv = if (amount.isBlank()) null else Ledger.parseAmount(amount, cur)?.let { Plans.convert(it, cur, g.c, data.rate) }
+                    if (pv != null) Label("≈ " + UiText.amount(pv, g.c) + " " + rateLine(data), D.OnVariant, 13.sp)
+                } else if (data.rate <= 0L) Label("اكتب سعر الصرف لتقدر تضيف بعملة ثانية.", D.OnVariant, 12.sp)
                 Label("المساهمة تسجيل فقط، ما بتغيّر رصيد الحساب.", D.OnVariant, 12.sp)
                 if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.testTag("save-contribution").weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
-                        val v = Ledger.parseAmount(amount, g.c)
+                        val v = Ledger.parseAmount(amount, cur)
+                        val counted = v?.let { Plans.convert(it, cur, g.c, data.rate) }
                         if (acc.isEmpty()) error = "اختر حساباً."
-                        else if (v == null || v <= 0L) error = "اكتب المبلغ."
-                        else onSave(data.copy(goals = data.goals.map { x -> if (x.id == g.id) x.copy(contribs = x.contribs + Contribution(newId(), acc, g.c, v, now.toString())) else x }))
+                        else if (v == null || v <= 0L || counted == null || counted <= 0L) error = "اكتب المبلغ."
+                        else onSave(data.copy(goals = data.goals.map { x -> if (x.id == g.id) x.copy(contribs = x.contribs + Contribution(newId(), acc, cur, v, now.toString(), counted, if (cur == g.c) 0L else data.rate)) else x }))
                     }, contentAlignment = Alignment.Center) { Label("حفظ", Color.White, 17.sp, FontWeight.ExtraBold) }
                     Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Label("إلغاء", D.OnSurface, 17.sp, FontWeight.ExtraBold) }
                 }

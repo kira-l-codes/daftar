@@ -330,7 +330,7 @@ object Ledger {
         val goals = JSONArray()
         data.goals.forEach { g ->
             val cs = JSONArray()
-            g.contribs.forEach { c -> cs.put(JSONObject().put("id", c.id).put("acc", c.acc).put("c", c.c.id).put("a", c.a).put("d", c.d)) }
+            g.contribs.forEach { c -> cs.put(JSONObject().put("id", c.id).put("acc", c.acc).put("c", c.c.id).put("a", c.a).put("d", c.d).put("v", c.v).put("r", c.r)) }
             goals.put(JSONObject().put("id", g.id).put("name", g.name).put("icon", g.icon).put("c", g.c.id).put("t", g.target).put("d", g.date).put("cs", cs))
         }
         // "v" stays 1: the debts part is read the same way by every version, and older apps ignore the extra lists.
@@ -435,8 +435,10 @@ object Ledger {
                     val acc = q.optString("acc", "")
                     val a = q.optLong("a", 0L)
                     val cd = q.optString("d", "")
-                    if (cid.isEmpty() || acc !in accIds || cc != cur || a <= 0 || !validDate(cd) || !csIds.add(cid)) continue
-                    cs.add(Contribution(cid, acc, cc, a, cd))
+                    val r = q.optLong("r", 0L).coerceIn(0L, 100_000_000L)
+                    val v = if (cc == cur) a else q.optLong("v", 0L)
+                    if (cid.isEmpty() || acc !in accIds || a <= 0 || v <= 0 || (cc != cur && r <= 0) || !validDate(cd) || !csIds.add(cid)) continue
+                    cs.add(Contribution(cid, acc, cc, a, cd, v, if (cc == cur) 0L else r))
                 }
                 goals.add(Goal(id, name.take(40), o.optString("icon", "other").take(20), cur, t, d, cs))
             }

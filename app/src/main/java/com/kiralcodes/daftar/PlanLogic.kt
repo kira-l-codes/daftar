@@ -5,8 +5,12 @@ import java.time.LocalDate
 /** A monthly spending cap for one expense category (a group counts its sub-categories, a sub-category counts only itself), in one currency (minor units). */
 data class Budget(val id: String, val cat: String, val c: Cur, val limit: Long)
 
-/** Money put towards a goal from an account. It is a record only: it does not change the account balance. */
-data class Contribution(val id: String, val acc: String, val c: Cur, val a: Long, val d: String)
+/**
+ * Money put towards a goal from an account. It is a record only: it does not change the account balance.
+ * [a] is the amount in [c]. [v] is what it counts for in the goal's currency, and [r] the lira-per-dollar rate used
+ * when [c] differs from the goal's currency (0 when it does not). Both are fixed when the contribution is saved.
+ */
+data class Contribution(val id: String, val acc: String, val c: Cur, val a: Long, val d: String, val v: Long = a, val r: Long = 0L)
 
 /** A savings target in one currency (minor units) with a target date (YYYY-MM-DD). */
 data class Goal(val id: String, val name: String, val icon: String, val c: Cur, val target: Long, val date: String, val contribs: List<Contribution> = emptyList())
@@ -56,7 +60,7 @@ object Plans {
         return if (any) spent to limit else null
     }
 
-    fun saved(g: Goal): Long = g.contribs.sumOf { it.a }
+    fun saved(g: Goal): Long = g.contribs.sumOf { it.v }
     fun remaining(g: Goal): Long = (g.target - saved(g)).coerceAtLeast(0L)
     fun goalPercent(g: Goal): Int = percent(saved(g), g.target)
 
@@ -74,8 +78,16 @@ object Plans {
         return if (m == 0) 0L else (remaining(g) + m - 1) / m
     }
 
-    /** A contribution shown in US cents for the "≈" hint; null without a rate or when already dollars. */
-    fun approxUsd(c: Contribution, rate: Long): Long? = if (c.c == Cur.LBP && rate > 0) Finance.usdCents(c.a, rate) else null
+    /** What [a] of [from] counts for in [to]: same currency as is, otherwise converted at [rate] (half up). Null without a rate. */
+    fun convert(a: Long, from: Cur, to: Cur, rate: Long): Long? = when {
+        from == to -> a
+        rate <= 0L -> null
+        from == Cur.LBP -> Finance.usdCents(a, rate)
+        else -> java.math.BigDecimal(a).multiply(java.math.BigDecimal(rate)).divide(java.math.BigDecimal(100), 0, java.math.RoundingMode.HALF_UP).toLong()
+    }
+
+    /** The "≈" amount in the goal's currency for a contribution made in the other currency; null when same currency. */
+    fun approxIn(c: Contribution, goalCur: Cur): Long? = if (c.c != goalCur) c.v else null
 
     /** Income and expense of the last [n] months ending at [month], oldest first, in US cents. Lira counts only with a rate. */
     fun monthlyFlow(data: LedgerData, month: LocalDate, n: Int): List<Triple<String, Long, Long>> =
