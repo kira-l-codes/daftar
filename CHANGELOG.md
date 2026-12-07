@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0 (unreleased)
+## 1.6.0 (2026-12-07)
 
 - Budgets: a monthly cap on a category (a group like طعام وشراب counts its sub-categories, or one sub-category like بقالة). Each budget is in dollars or lira. The screen shows the month total card, then each category with spent, remaining, a bar, a yellow "قريب من الحد" from 80% and a red "تجاوزت الحد بـ" over the cap. Month arrows move between months. A budget in lira shows "≈" at the typed rate
 - Goals: a savings target with a name, icon, currency, amount and a target month. The goal page has a progress ring, what is left, what to put aside each month, and the contributions. "إضافة مبلغ" records a contribution from an account, in dollars or lira. A contribution in the other currency is converted at the typed rate, and the amount and rate used are kept with it ("≈" shown). Without a rate only the goal's own currency is allowed. A contribution is a record only: it does not change the account balance
