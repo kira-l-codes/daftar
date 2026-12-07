@@ -562,7 +562,7 @@ private fun AddAccountCard(modifier: Modifier, onClick: () -> Unit) {
 @Composable
 private fun DebtsCard(data: LedgerData, onClick: () -> Unit) {
     val shown = Cur.entries.map { it to Ledger.totals(data.entries, it) }.filter { it.second.owed > 0 || it.second.owe > 0 }
-    Box(Modifier.fillMaxWidth().hard(D.Low).clickable(onClick = onClick).padding(16.dp)) {
+    Box(Modifier.testTag("debts-card").fillMaxWidth().hard(D.Low).clickable(onClick = onClick).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Label("الديون", D.OnSurface, 18.sp, FontWeight.ExtraBold)
