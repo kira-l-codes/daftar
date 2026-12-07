@@ -338,7 +338,6 @@ internal val PickIcons = listOf(
 )
 
 /** A grid of round icons to choose from. [selected] gets the thick ring. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IconPicker(selected: String, onPick: (String) -> Unit) {
     FlowRow(Modifier.fillMaxWidth().testTag("icon-picker"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
