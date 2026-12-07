@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -1079,5 +1080,363 @@ private fun CategoryPicker(
             },
             dismissButton = { TextButton(onClick = { adding = false }) { Text("إلغاء") } },
         )
+    }
+}
+
+// ---------- budgets, goals, reports (1.6) ----------
+
+private fun monthKeyOf(d: LocalDate): String = "%04d-%02d".format(d.year, d.monthValue)
+private fun monthLabelOf(d: LocalDate): String = Months[d.monthValue - 1] + " " + d.year
+
+/** The flat bar: ink outline, fill from the start edge (the right side in RTL). */
+@Composable
+private fun PlanBar(percent: Int, fill: Color, modifier: Modifier = Modifier, track: Color = Color.White) {
+    Box(modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(8.dp)).background(track).border(2.dp, D.Ink, RoundedCornerShape(8.dp))) {
+        if (percent > 0) Box(Modifier.fillMaxWidth(percent.coerceIn(0, 100) / 100f).height(16.dp).clip(RoundedCornerShape(8.dp)).background(fill).border(2.dp, D.Ink, RoundedCornerShape(8.dp)))
+    }
+}
+
+@Composable
+private fun Pill(text: String, fill: Color, color: Color) {
+    Box(Modifier.clip(RoundedCornerShape(50)).background(fill).border(2.dp, D.Ink, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Label(text, color, 13.sp, FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun DashedAdd(text: String, tag: String, onClick: () -> Unit) {
+    Box(
+        Modifier.testTag(tag).fillMaxWidth().height(60.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
+            .drawBehind { drawRoundRect(D.Ink, cornerRadius = CornerRadius(14.dp.toPx()), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))) },
+        contentAlignment = Alignment.Center,
+    ) { Label(text, D.OnSurface, 17.sp, FontWeight.ExtraBold) }
+}
+
+private val Mustard = Color(0xFFF2BD5B)
+private val Brick = Color(0xFFA23C2B)
+
+private fun rateLine(data: LedgerData): String? = if (data.rate > 0L) "≈ بسعر " + Ledger.group(data.rate) else null
+
+// ----- budgets -----
+
+@Composable
+internal fun BudgetsScreen(data: LedgerData, today: () -> LocalDate, newId: () -> String, onBack: () -> Unit, onSave: (LedgerData) -> Unit) {
+    val now = today()
+    var shift by remember { mutableStateOf(0) }
+    val month = now.withDayOfMonth(1).plusMonths(shift.toLong())
+    val key = monthKeyOf(month)
+    var editing by remember { mutableStateOf<String?>(null) } // "" = new, else budget id
+    val rows = Plans.rows(data, key)
+    val total = Plans.monthTotal(data, key)
+    Box(Modifier.fillMaxSize().background(D.Surface)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            ScreenHeader("الميزانيات", onBack)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth().hard(D.Low).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconBox({ shift -= 1 }, tag = "month-prev") { Box(Modifier.graphicsLayer(scaleX = -1f)) { ChevronIcon(false) } }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Label(monthLabelOf(month), D.OnSurface, 17.sp, FontWeight.ExtraBold) }
+                    IconBox({ shift += 1 }, tag = "month-next") { ChevronIcon(false) }
+                }
+                if (total != null) {
+                    val (spent, limit) = total
+                    val st = Plans.state(spent, limit)
+                    val pct = Plans.percentRaw(spent, limit)
+                    Column(Modifier.fillMaxWidth().testTag("budget-total").hard(D.Low).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Label("ميزانية الشهر", D.OnSurface, 20.sp, FontWeight.ExtraBold, Modifier.weight(1f))
+                            Pill("$pct%", when (st) { BudgetState.OK -> Color(0xFFD4E7C5); BudgetState.NEAR -> Mustard; BudgetState.OVER -> Brick }, if (st == BudgetState.OVER) Color.White else D.Ink)
+                        }
+                        Row {
+                            Label("صُرف " + UiText.amount(spent, Cur.USD) + " من " + UiText.amount(limit, Cur.USD), D.OnSurface, 15.sp, FontWeight.Bold, Modifier.weight(1f))
+                            Label(if (spent > limit) "تجاوزت " + UiText.amount(spent - limit, Cur.USD) else "باقي " + UiText.amount(limit - spent, Cur.USD), if (spent > limit) Brick else D.Green, 15.sp, FontWeight.ExtraBold)
+                        }
+                        PlanBar(Plans.percent(spent, limit), when (st) { BudgetState.OK -> D.Green; BudgetState.NEAR -> Mustard; BudgetState.OVER -> Brick })
+                        if (rows.any { it.budget.c == Cur.LBP } && rateLine(data) != null) Label(rateLine(data)!!, D.OnVariant, 13.sp)
+                    }
+                }
+                rows.forEach { r ->
+                    val b = r.budget
+                    val icon = Cats.icon(b.cat, data.cats)
+                    val barColor = when (r.state) { BudgetState.OK -> D.Green; BudgetState.NEAR -> Mustard; BudgetState.OVER -> Brick }
+                    Column(Modifier.fillMaxWidth().testTag("budget-" + b.id).hard(D.Low).clickable { editing = b.id }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            RoundIcon(icon, 44.dp)
+                            Label(Cats.name(b.cat, data.cats), D.OnSurface, 19.sp, FontWeight.ExtraBold, Modifier.weight(1f))
+                            when (r.state) {
+                                BudgetState.NEAR -> Pill("قريب من الحد", Mustard, D.Ink)
+                                BudgetState.OVER -> Label("تجاوزت الحد بـ " + UiText.amount(r.over, b.c), Brick, 14.sp, FontWeight.ExtraBold)
+                                BudgetState.OK -> Label("باقي " + UiText.amount(r.remaining, b.c), D.Green, 15.sp, FontWeight.ExtraBold)
+                            }
+                        }
+                        Label("صُرف " + UiText.amount(r.spent, b.c) + " من " + UiText.amount(b.limit, b.c), D.OnSurface, 15.sp, FontWeight.Bold)
+                        PlanBar(r.percent, barColor)
+                        if (r.state == BudgetState.NEAR) Label("باقي " + UiText.amount(r.remaining, b.c), D.OnVariant, 13.sp)
+                        if (b.c == Cur.LBP && data.rate > 0L) Label("≈ " + UiText.amount(Finance.usdCents(b.limit, data.rate), Cur.USD) + " " + rateLine(data), D.OnVariant, 13.sp)
+                    }
+                }
+                if (rows.isEmpty()) Label("حدّد سقفاً شهرياً لكل فئة مصروف، وبنحذّرك قبل ما توصل له.", D.OnVariant, 14.sp)
+                DashedAdd("+ ميزانية جديدة", "add-budget") { editing = "" }
+            }
+        }
+        val e = editing
+        if (e != null) BudgetSheet(data, data.budgets.firstOrNull { it.id == e }, newId, onClose = { editing = null }, onSave = { next -> editing = null; onSave(next) })
+    }
+}
+
+@Composable
+private fun BudgetSheet(data: LedgerData, existing: Budget?, newId: () -> String, onClose: () -> Unit, onSave: (LedgerData) -> Unit) {
+    val groups = Cats.groups(TxKind.EXPENSE, data.cats)
+    val free = groups.filter { g -> data.budgets.none { it.cat == g.id && it.id != existing?.id } }
+    var cat by remember { mutableStateOf(existing?.cat ?: free.firstOrNull()?.id ?: "") }
+    var cur by remember { mutableStateOf(existing?.c ?: Cur.USD) }
+    var amount by remember { mutableStateOf(existing?.let { Calc.fromMinor(it.limit, it.c) } ?: "") }
+    var error by remember { mutableStateOf("") }
+    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClick = onClose))
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag("budget-sheet").background(D.Surface).navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().height(2.dp).background(D.Ink))
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Label(if (existing == null) "إضافة ميزانية" else "تعديل الميزانية", D.OnSurface, 22.sp, FontWeight.ExtraBold)
+                Label("اختر الفئة", D.OnVariant, 14.sp, FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (if (existing != null) groups.filter { it.id == existing.cat } else free).forEach { g ->
+                        val on = g.id == cat
+                        Row(
+                            Modifier.testTag("bcat-" + g.id).clip(RoundedCornerShape(50)).background(catColor(g.icon)).border(if (on) 4.dp else 2.dp, D.Ink, RoundedCornerShape(50))
+                                .clickable { cat = g.id }.padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) { CatIcon(g.icon, Color.White, 18.dp); Label(g.name, Color.White, 15.sp, FontWeight.ExtraBold) }
+                    }
+                }
+                if (existing == null && free.isEmpty()) Label("كل الفئات إلها ميزانية.", D.OnVariant, 14.sp)
+                Label("الحد الشهري", D.OnVariant, 14.sp, FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().hard(D.Low).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Segment(listOf("$", "ل.ل"), if (cur == Cur.USD) 0 else 1, { if (existing == null) { cur = if (it == 0) Cur.USD else Cur.LBP; amount = "" } }, Modifier.width(110.dp))
+                    TextBox(amount, { amount = Ledger.cleanTyping(it, cur); error = "" }, "0", Modifier.weight(1f).testTag("budget-amount"), keyboard = KeyboardType.Decimal, size = 28, transform = ThousandsTransform)
+                }
+                if (cur == Cur.LBP && data.rate > 0L) {
+                    val v = if (amount.isBlank()) null else Ledger.parseAmount(amount, Cur.LBP)
+                    if (v != null) Label("≈ " + UiText.amount(Finance.usdCents(v, data.rate), Cur.USD) + " " + rateLine(data), D.OnVariant, 13.sp)
+                }
+                if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.testTag("save-budget").weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
+                        val v = Ledger.parseAmount(amount, cur)
+                        if (cat.isEmpty()) error = "اختر فئة."
+                        else if (v == null || v <= 0L) error = "اكتب الحد الشهري."
+                        else {
+                            val b = Budget(existing?.id ?: newId(), cat, cur, v)
+                            onSave(data.copy(budgets = if (existing == null) data.budgets + b else data.budgets.map { if (it.id == b.id) b else it }))
+                        }
+                    }, contentAlignment = Alignment.Center) { Label("حفظ", Color.White, 17.sp, FontWeight.ExtraBold) }
+                    Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Label("إلغاء", D.OnSurface, 17.sp, FontWeight.ExtraBold) }
+                }
+                if (existing != null) Label("حذف الميزانية", D.Red, 15.sp, FontWeight.Bold, Modifier.testTag("delete-budget").clickable { onSave(data.copy(budgets = data.budgets.filterNot { it.id == existing.id })) }.padding(8.dp))
+            }
+        }
+    }
+}
+
+// ----- goals -----
+
+private val GoalIcons = listOf("car" to "سيارة", "transport" to "سفر", "health" to "طوارئ", "home" to "بيت", "edu" to "تعليم", "money" to "ادخار")
+private val GoalFill = listOf(Color(0xFF42553A) to Color.White, Color(0xFF33302D) to Color.White, Mustard to D.Ink)
+
+@Composable
+internal fun GoalsScreen(data: LedgerData, onBack: () -> Unit, onOpen: (String) -> Unit, onNew: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding().navigationBarsPadding()) {
+        ScreenHeader("الأهداف", onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            data.goals.forEachIndexed { i, g ->
+                val (bg, fg) = GoalFill[i % GoalFill.size]
+                val accent = if (bg == Mustard) D.Green else if (i % GoalFill.size == 1) Color(0xFFB5CC9E) else Mustard
+                Column(Modifier.fillMaxWidth().testTag("goal-" + g.id).hard(bg).clickable { onOpen(g.id) }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White).border(2.dp, D.Ink, CircleShape), contentAlignment = Alignment.Center) { CatIcon(g.icon, D.Ink, 24.dp) }
+                        Column(Modifier.weight(1f)) {
+                            Label(g.name, fg, 20.sp, FontWeight.ExtraBold)
+                            Label("تم جمع " + UiText.amount(Plans.saved(g), g.c) + " من " + UiText.amount(g.target, g.c), fg, 14.sp)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LtrText(Plans.goalPercent(g).toString() + "%", fg, 16.sp, FontWeight.ExtraBold)
+                        PlanBar(Plans.goalPercent(g), accent, Modifier.weight(1f))
+                    }
+                    Row {
+                        Label("الهدف: " + arabicMonthOf(g.date), fg, 13.sp, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            if (data.goals.isEmpty()) Label("حدّد هدف ادخار (سيارة، سفر، طوارئ) وتابع تقدّمك.", D.OnVariant, 14.sp)
+            DashedAdd("+ هدف جديد", "add-goal", onNew)
+            rateLine(data)?.let { Label("المبالغ بالليرة تُحسب بسعر الصرف المكتوب " + Ledger.group(data.rate) + " ل.ل", D.OnVariant, 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+        }
+    }
+}
+
+private fun arabicMonthOf(iso: String): String = if (Ledger.validDate(iso)) monthLabelOf(LocalDate.parse(iso)) else iso
+
+@Composable
+internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate, newId: () -> String, onBack: () -> Unit, onSave: (LedgerData) -> Unit) {
+    val existing = data.goals.firstOrNull { it.id == goalId }
+    var name by remember { mutableStateOf(existing?.name ?: "") }
+    var icon by remember { mutableStateOf(existing?.icon ?: "car") }
+    var cur by remember { mutableStateOf(existing?.c ?: Cur.USD) }
+    var amount by remember { mutableStateOf(existing?.let { Calc.fromMinor(it.target, it.c) } ?: "") }
+    var date by remember { mutableStateOf(existing?.date?.takeIf { Ledger.validDate(it) }?.let { LocalDate.parse(it) } ?: today().plusMonths(12).withDayOfMonth(1)) }
+    var error by remember { mutableStateOf("") }
+    var confirmDelete by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
+        ScreenHeader(if (existing == null) "هدف جديد" else "تعديل الهدف", onBack)
+        Column(Modifier.padding(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Label("اسم الهدف", D.OnVariant, 14.sp, FontWeight.Bold)
+            Box(Modifier.fillMaxWidth().hard(D.Low).padding(horizontal = 14.dp)) { TextBox(name, { name = it.take(40); error = "" }, "سيارة، سفر، طوارئ...", Modifier.fillMaxWidth().padding(vertical = 14.dp).testTag("goal-name")) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GoalIcons.forEach { (k, label) ->
+                    val on = k == icon
+                    Row(Modifier.clip(RoundedCornerShape(50)).background(catColor(k)).border(if (on) 4.dp else 2.dp, D.Ink, RoundedCornerShape(50)).clickable { icon = k }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CatIcon(k, Color.White, 18.dp); Label(label, Color.White, 15.sp, FontWeight.ExtraBold)
+                    }
+                }
+            }
+            Label("المبلغ المطلوب", D.OnVariant, 14.sp, FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().hard(D.Low).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Segment(listOf("$", "ل.ل"), if (cur == Cur.USD) 0 else 1, { if (existing == null || existing.contribs.isEmpty()) { cur = if (it == 0) Cur.USD else Cur.LBP; amount = "" } }, Modifier.width(110.dp))
+                TextBox(amount, { amount = Ledger.cleanTyping(it, cur); error = "" }, "0", Modifier.weight(1f).testTag("goal-amount"), keyboard = KeyboardType.Decimal, size = 28, transform = ThousandsTransform)
+            }
+            Label("تاريخ الهدف", D.OnVariant, 14.sp, FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().hard(D.Low).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconBox({ date = date.minusMonths(1) }, tag = "date-prev") { Box(Modifier.graphicsLayer(scaleX = -1f)) { ChevronIcon(false) } }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Label(monthLabelOf(date), D.OnSurface, 17.sp, FontWeight.ExtraBold) }
+                IconBox({ date = date.plusMonths(1) }, tag = "date-next") { ChevronIcon(false) }
+            }
+            if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.testTag("save-goal").weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
+                    val v = Ledger.parseAmount(amount, cur)
+                    if (name.isBlank()) error = "اكتب اسم الهدف."
+                    else if (v == null || v <= 0L) error = "اكتب المبلغ المطلوب."
+                    else {
+                        val g = Goal(existing?.id ?: newId(), name.trim().take(40), icon, cur, v, date.toString(), existing?.contribs ?: emptyList())
+                        onSave(data.copy(goals = if (existing == null) data.goals + g else data.goals.map { if (it.id == g.id) g else it }))
+                    }
+                }, contentAlignment = Alignment.Center) { Label("حفظ", Color.White, 17.sp, FontWeight.ExtraBold) }
+                Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onBack), contentAlignment = Alignment.Center) { Label("إلغاء", D.OnSurface, 17.sp, FontWeight.ExtraBold) }
+            }
+            if (existing != null) Label("حذف الهدف", D.Red, 15.sp, FontWeight.Bold, Modifier.clickable { confirmDelete = true }.padding(8.dp))
+        }
+    }
+    if (confirmDelete && existing != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("حذف " + existing.name + "؟") },
+            text = { Text("بتنحذف المساهمات المسجّلة. أرصدة الحسابات ما بتتغيّر.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onSave(data.copy(goals = data.goals.filterNot { it.id == existing.id })) }) { Text("حذف", color = D.Red) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } },
+        )
+    }
+}
+
+@Composable
+internal fun GoalDetail(data: LedgerData, goalId: String, today: () -> LocalDate, newId: () -> String, onBack: () -> Unit, onEdit: () -> Unit, onSave: (LedgerData) -> Unit) {
+    val g = data.goals.firstOrNull { it.id == goalId }
+    var adding by remember { mutableStateOf(false) }
+    if (g == null) { Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding()) { ScreenHeader("الهدف", onBack) }; return }
+    val now = today()
+    Box(Modifier.fillMaxSize().background(D.Surface)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            ScreenHeader("تفاصيل الهدف", onBack) { IconBox(onEdit, tag = "edit-goal") { PencilIcon() } }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.fillMaxWidth().hard(D.Low).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        RoundIcon(g.icon, 46.dp)
+                        Label(g.name, D.OnSurface, 24.sp, FontWeight.ExtraBold, Modifier.weight(1f))
+                        Box(Modifier.clip(RoundedCornerShape(50)).background(D.Surface).border(2.dp, D.Ink, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp)) { Label(arabicMonthOf(g.date), D.OnSurface, 13.sp, FontWeight.ExtraBold) }
+                    }
+                    val pct = Plans.goalPercent(g)
+                    Box(Modifier.size(180.dp).testTag("goal-ring"), contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val stroke = 26.dp.toPx()
+                            val inset = stroke / 2f
+                            drawArc(Color(0xFFF0E6DA), -90f, 360f, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
+                            drawArc(D.Green, -90f, 360f * pct / 100f, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
+                            drawCircle(D.Ink, size.width / 2f - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
+                            drawCircle(D.Ink, size.width / 2f - stroke, style = Stroke(2.dp.toPx()))
+                        }
+                        LtrText("$pct%", D.Ink, 34.sp, FontWeight.ExtraBold)
+                    }
+                    Label("تم جمع " + UiText.amount(Plans.saved(g), g.c) + " من " + UiText.amount(g.target, g.c), D.OnSurface, 17.sp, FontWeight.ExtraBold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f).hard(Color(0xFFFFD9D2), shadow = 0.dp).padding(12.dp)) { Label("باقي", Brick, 13.sp); Label(UiText.amount(Plans.remaining(g), g.c), D.Ink, 20.sp, FontWeight.ExtraBold) }
+                        Column(Modifier.weight(1f).hard(Color(0xFFD4E7C5), shadow = 0.dp).padding(12.dp)) { Label("المطلوب شهرياً", D.Green, 13.sp); Label(UiText.amount(Plans.perMonth(g, now), g.c), D.Ink, 20.sp, FontWeight.ExtraBold) }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Label("المساهمات", D.OnSurface, 20.sp, FontWeight.ExtraBold, Modifier.weight(1f))
+                    Label(g.contribs.size.toString(), D.OnVariant, 14.sp, FontWeight.Bold)
+                }
+                if (g.contribs.isEmpty()) Label("ما في مساهمات بعد. اضغط إضافة مبلغ.", D.OnVariant, 14.sp)
+                g.contribs.sortedByDescending { it.d }.forEach { c ->
+                    val acc = data.accounts.firstOrNull { it.id == c.acc }
+                    Row(Modifier.fillMaxWidth().hard(D.Low).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(accColor(data, c.acc)).border(2.dp, D.Ink, CircleShape), contentAlignment = Alignment.Center) { CatIcon("money", Color.White, 22.dp) }
+                        Column(Modifier.weight(1f)) {
+                            Label(acc?.name ?: "حساب محذوف", D.OnSurface, 17.sp, FontWeight.ExtraBold)
+                            Label(arabicDate(c.d), D.OnVariant, 13.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            LtrText("+" + UiText.amount(c.a, c.c), D.Green, 17.sp, FontWeight.ExtraBold)
+                            Plans.approxUsd(c, data.rate)?.let { LtrText("≈ " + UiText.amount(it, Cur.USD), D.OnVariant, 12.sp) }
+                        }
+                        Label("حذف", D.Red, 12.sp, FontWeight.Bold, Modifier.clickable { onSave(data.copy(goals = data.goals.map { x -> if (x.id == g.id) x.copy(contribs = x.contribs.filterNot { it.id == c.id }) else x })) }.padding(6.dp))
+                    }
+                }
+            }
+        }
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 22.dp)) {
+            Row(Modifier.testTag("add-contribution").clip(RoundedCornerShape(50)).background(D.Ink).clickable { adding = true }.padding(horizontal = 26.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PlusGlyph(Color.White, 22.dp); Label("إضافة مبلغ", Color.White, 18.sp, FontWeight.ExtraBold)
+            }
+        }
+        if (adding) ContributionSheet(data, g, now, newId, onClose = { adding = false }, onSave = { next -> adding = false; onSave(next) })
+    }
+}
+
+@Composable
+private fun ContributionSheet(data: LedgerData, g: Goal, now: LocalDate, newId: () -> String, onClose: () -> Unit, onSave: (LedgerData) -> Unit) {
+    var acc by remember { mutableStateOf(data.accounts.firstOrNull()?.id ?: "") }
+    var amount by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClick = onClose))
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag("contribution-sheet").background(D.Surface).navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().height(2.dp).background(D.Ink))
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Label("إضافة مبلغ لـ " + g.name, D.OnSurface, 22.sp, FontWeight.ExtraBold)
+                if (data.accounts.isEmpty()) Label("أضف حساباً أولاً.", D.OnVariant, 14.sp)
+                else {
+                    Label("من أي حساب", D.OnVariant, 14.sp, FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        data.accounts.forEach { a ->
+                            val on = a.id == acc
+                            Box(Modifier.clip(RoundedCornerShape(50)).background(accColor(data, a.id)).border(if (on) 4.dp else 2.dp, D.Ink, RoundedCornerShape(50)).clickable { acc = a.id }.padding(horizontal = 16.dp, vertical = 9.dp)) { Label(a.name, Color.White, 15.sp, FontWeight.ExtraBold) }
+                        }
+                    }
+                }
+                Label("المبلغ (" + g.c.symbol + ")", D.OnVariant, 14.sp, FontWeight.Bold)
+                Box(Modifier.fillMaxWidth().hard(D.Low).padding(horizontal = 14.dp)) { TextBox(amount, { amount = Ledger.cleanTyping(it, g.c); error = "" }, "0", Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("contribution-amount"), keyboard = KeyboardType.Decimal, size = 28, transform = ThousandsTransform) }
+                Label("المساهمة تسجيل فقط، ما بتغيّر رصيد الحساب.", D.OnVariant, 12.sp)
+                if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.testTag("save-contribution").weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
+                        val v = Ledger.parseAmount(amount, g.c)
+                        if (acc.isEmpty()) error = "اختر حساباً."
+                        else if (v == null || v <= 0L) error = "اكتب المبلغ."
+                        else onSave(data.copy(goals = data.goals.map { x -> if (x.id == g.id) x.copy(contribs = x.contribs + Contribution(newId(), acc, g.c, v, now.toString())) else x }))
+                    }, contentAlignment = Alignment.Center) { Label("حفظ", Color.White, 17.sp, FontWeight.ExtraBold) }
+                    Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Label("إلغاء", D.OnSurface, 17.sp, FontWeight.ExtraBold) }
+                }
+            }
+        }
     }
 }
