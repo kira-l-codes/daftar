@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 (not released)
+## 1.4.0 (2026-12-07)
 
 - Daftar now keeps your money too, not only debts. The first screen is a new home, built to match the approved Stitch designs: "حساباتي" account cards (cash, Whish, a bank, each with its own dollar and lira balance), a month summary of income and expense with a $ / ل.ل switch, the last four movements, and a "الديون" card that opens the debts dashboard (the old home, now titled "الديون" with a back arrow)
 - The black + button opens مصروف / دخل / تحويل بين الحسابات. The add screen has the three tabs, a big amount with a $ | ل.ل switch, account and category pickers, "most used" category chips, a note, a date and a calculator keypad (+ - × ÷, tap the check to see the result first, tap it again to save)
