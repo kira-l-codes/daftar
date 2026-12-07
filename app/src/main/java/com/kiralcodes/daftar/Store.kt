@@ -47,5 +47,14 @@ object Store {
     fun soundsOn(context: Context): Boolean = prefs(context).getBoolean("sounds.on", true)
     fun setSoundsOn(context: Context, on: Boolean) = prefs(context).edit().putBoolean("sounds.on", on).apply()
 
+    /** Google Drive backup (1.10.0). Settings on the phone, not part of the backup file. */
+    fun driveConnected(context: Context): Boolean = prefs(context).getBoolean("drive.on", false)
+    fun driveEmail(context: Context): String = prefs(context).getString("drive.email", "") ?: ""
+    fun setDrive(context: Context, on: Boolean, email: String) = prefs(context).edit().putBoolean("drive.on", on).putString("drive.email", email).remove("drive.reconnect").apply()
+    fun driveLastMs(context: Context): Long = prefs(context).getLong("drive.lastMs", 0L)
+    fun setDriveLastMs(context: Context, ms: Long) = prefs(context).edit().putLong("drive.lastMs", ms).apply()
+    fun driveReconnect(context: Context): Boolean = prefs(context).getBoolean("drive.reconnect", false)
+    fun setDriveReconnect(context: Context, on: Boolean) = prefs(context).edit().putBoolean("drive.reconnect", on).apply()
+
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

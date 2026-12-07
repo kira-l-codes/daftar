@@ -7,7 +7,10 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.google.android.gms.auth.api.identity.Identity
+import kotlin.concurrent.thread
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.getValue
@@ -28,6 +31,146 @@ class MainActivity : FragmentActivity() {
     private var lastBackupMs by mutableStateOf(0L)
     private var stoppedAt = 0L
     private var pdfPerson: Person? = null
+    private var driveConnected by mutableStateOf(false)
+    private var driveEmail by mutableStateOf("")
+    private var driveLastMs by mutableStateOf(0L)
+    private var driveBusy by mutableStateOf(false)
+    private var driveReconnect by mutableStateOf(false)
+    private var driveCopies by mutableStateOf<List<DriveCopy>?>(null)
+    private var pendingDrive: ((String) -> Unit)? = null
+
+    private val driveConsent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        val action = pendingDrive
+        pendingDrive = null
+        if (action == null) return@registerForActivityResult
+        try {
+            val a = DriveAuth.toResult(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(res.data))
+            if (a is AuthResult.Token) thread { action(a.token) } else driveDone("ما انربط Google Drive")
+        } catch (e: Exception) {
+            driveDone("ما انربط Google Drive")
+        }
+    }
+
+    private fun driveDone(message: String?) {
+        runOnUiThread {
+            driveBusy = false
+            if (message != null) Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Gets a Drive token (asking for the user's yes the first time), then runs the action off the main thread. */
+    private fun withDriveToken(action: (String) -> Unit) {
+        if (driveBusy) return
+        driveBusy = true
+        Identity.getAuthorizationClient(this).authorize(DriveAuth.request())
+            .addOnSuccessListener { r ->
+                when (val a = DriveAuth.toResult(r)) {
+                    is AuthResult.Token -> thread { action(a.token) }
+                    is AuthResult.Consent -> {
+                        pendingDrive = action
+                        try {
+                            driveConsent.launch(IntentSenderRequest.Builder(a.pending).build())
+                        } catch (e: Exception) {
+                            pendingDrive = null
+                            driveDone("ما قدرت أفتح شاشة Google")
+                        }
+                    }
+                    is AuthResult.Failed -> driveDone(a.message)
+                }
+            }
+            .addOnFailureListener { driveDone("ما قدرت أتصل بـ Google") }
+    }
+
+    private fun driveGuard(block: () -> Unit) {
+        try {
+            block()
+        } catch (e: DriveApi.DriveException) {
+            if (e.code == 401 || e.code == 403) {
+                Store.setDriveReconnect(applicationContext, true)
+                runOnUiThread { driveReconnect = true }
+                driveDone("لازم تعيد ربط Google Drive")
+            } else {
+                driveDone("في مشكلة بـ Google Drive، جرّب بعد شوي")
+            }
+        } catch (e: Exception) {
+            driveDone("ما في اتصال، جرّب مرة تانية")
+        }
+    }
+
+    private fun driveConnect() = withDriveToken { token ->
+        driveGuard {
+            val app = applicationContext
+            val email = DriveApi.email(token)
+            val now = System.currentTimeMillis()
+            DriveApi.uploadAndPrune(token, CopyKind.AUTO, Ledger.encode(current), now)
+            Store.setDrive(app, true, email)
+            Store.setDriveLastMs(app, now)
+            BackupScheduler.enable(app)
+            runOnUiThread {
+                driveConnected = true; driveEmail = email; driveLastMs = now; driveReconnect = false; driveBusy = false
+                Toast.makeText(this, "انربط Google Drive وانحفظت أول نسخة", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun driveDisconnect() {
+        val app = applicationContext
+        Store.setDrive(app, false, "")
+        BackupScheduler.disable(app)
+        driveConnected = false; driveEmail = ""; driveReconnect = false
+        Toast.makeText(this, "انفصل الربط. النسخ القديمة بتبقى على Drive تبعك", Toast.LENGTH_LONG).show()
+    }
+
+    private fun driveBackupNow() = withDriveToken { token ->
+        driveGuard {
+            val now = System.currentTimeMillis()
+            DriveApi.uploadAndPrune(token, CopyKind.MANUAL, Ledger.encode(current), now)
+            Store.setDriveLastMs(applicationContext, now)
+            Store.setDriveReconnect(applicationContext, false)
+            runOnUiThread {
+                driveLastMs = now; driveReconnect = false; driveBusy = false
+                Toast.makeText(this, "تم النسخ على Google Drive", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun driveListCopies() = withDriveToken { token ->
+        driveGuard {
+            val copies = DriveApi.list(token)
+            runOnUiThread {
+                driveBusy = false
+                if (copies.isEmpty()) Toast.makeText(this, "ما في نسخ على Drive بعد", Toast.LENGTH_LONG).show() else driveCopies = copies
+            }
+        }
+    }
+
+    private fun drivePick(copy: DriveCopy) {
+        driveCopies = null
+        withDriveToken { token ->
+            driveGuard {
+                val data = Ledger.decode(DriveApi.download(token, copy.id))
+                runOnUiThread {
+                    driveBusy = false
+                    if (data == null) Toast.makeText(this, "هاي النسخة مش قابلة للقراءة", Toast.LENGTH_LONG).show() else restoreCandidate = data
+                }
+            }
+        }
+    }
+
+    /** Before any restore, the data on the phone goes to Drive as a safety copy. If that fails, nothing is replaced. */
+    private fun restoreWithSafety(candidate: LedgerData, apply: (LedgerData) -> Unit) {
+        val snapshot = Ledger.encode(current)
+        withDriveToken { token ->
+            driveGuard {
+                DriveApi.uploadAndPrune(token, CopyKind.SAFETY, snapshot, System.currentTimeMillis())
+                runOnUiThread {
+                    driveBusy = false
+                    apply(candidate)
+                    Toast.makeText(this, "تم الاسترجاع. نسخة الأمان محفوظة على Drive", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null && write(uri, Ledger.encode(current), "تم حفظ النسخة الاحتياطية")) {
@@ -130,6 +273,9 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         UpdateController.resumed(this)
+        // The daily worker may have saved a copy while the app was closed.
+        driveLastMs = Store.driveLastMs(applicationContext)
+        driveReconnect = Store.driveReconnect(applicationContext)
     }
 
     override fun onStop() {
@@ -153,6 +299,11 @@ class MainActivity : FragmentActivity() {
         lockOn = Store.lockHash(appContext).isNotEmpty()
         bioOn = Store.bioOn(appContext)
         lastBackupMs = Store.lastBackupMs(appContext)
+        driveConnected = Store.driveConnected(appContext)
+        driveEmail = Store.driveEmail(appContext)
+        driveLastMs = Store.driveLastMs(appContext)
+        driveReconnect = Store.driveReconnect(appContext)
+        if (driveConnected) BackupScheduler.enable(appContext)
         locked = lockOn
         setContent {
             var data by remember { mutableStateOf(Store.load(appContext)) }
@@ -197,9 +348,28 @@ class MainActivity : FragmentActivity() {
                     onRestore = { openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) },
                     onShare = { share(it) },
                     restorePreview = restoreCandidate,
-                    onRestoreConfirm = { restoreCandidate?.let { apply(it) }; restoreCandidate = null },
+                    onRestoreConfirm = {
+                        val candidate = restoreCandidate
+                        restoreCandidate = null
+                        if (candidate != null) {
+                            if (driveConnected) restoreWithSafety(candidate) { apply(it) } else apply(candidate)
+                        }
+                    },
                     onRestoreCancel = { restoreCandidate = null },
-                    lastBackupMs = lastBackupMs,
+                    lastBackupMs = maxOf(lastBackupMs, driveLastMs),
+                    restoreSafety = driveConnected,
+                    driveConnected = driveConnected,
+                    driveEmail = driveEmail,
+                    driveLastMs = driveLastMs,
+                    driveBusy = driveBusy,
+                    driveReconnect = driveReconnect,
+                    onDriveConnect = { driveConnect() },
+                    onDriveDisconnect = { driveDisconnect() },
+                    onDriveBackup = { driveBackupNow() },
+                    onDriveRestore = { driveListCopies() },
+                    driveCopies = driveCopies,
+                    onDriveCopyPick = { drivePick(it) },
+                    onDriveCopiesDismiss = { driveCopies = null },
                     backupRemind = backupRemind,
                     onBackupRemind = { on -> backupRemind = on; Store.setBackupRemind(appContext, on) },
                     soundsOn = soundsOn,

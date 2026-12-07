@@ -170,6 +170,19 @@ fun DaftarScreen(
     onBioOn: (Boolean) -> Unit = {},
     onStatementPdf: (String) -> Unit = {},
     onWhatsApp: (String) -> Unit = {},
+    driveConnected: Boolean = false,
+    driveEmail: String = "",
+    driveLastMs: Long = 0L,
+    driveBusy: Boolean = false,
+    driveReconnect: Boolean = false,
+    onDriveConnect: () -> Unit = {},
+    onDriveDisconnect: () -> Unit = {},
+    onDriveBackup: () -> Unit = {},
+    onDriveRestore: () -> Unit = {},
+    driveCopies: List<DriveCopy>? = null,
+    onDriveCopyPick: (DriveCopy) -> Unit = {},
+    onDriveCopiesDismiss: () -> Unit = {},
+    restoreSafety: Boolean = false,
 ) {
     var route by remember { mutableStateOf(initialRoute) }
     var cur by remember { mutableStateOf(initialCur) }
@@ -301,6 +314,8 @@ fun DaftarScreen(
                             onSetLock = onSetLock, onClearLock = onClearLock, onBioOn = onBioOn,
                             onStatementPdf = onStatementPdf, today = today,
                             onRate = { rateBack = Route.Menu; route = Route.Rate },
+                            driveConnected = driveConnected, driveEmail = driveEmail, driveLastMs = driveLastMs, driveBusy = driveBusy, driveReconnect = driveReconnect,
+                            onDriveConnect = onDriveConnect, onDriveDisconnect = onDriveDisconnect, onDriveBackup = onDriveBackup, onDriveRestore = onDriveRestore,
                         )
                         Route.FinReports -> FinanceReportsScreen(data = data, today = today, onBack = { route = Route.Home })
                         Route.Budgets -> BudgetsScreen(data = data, today = today, newId = newId, onBack = { route = Route.Home }, onSave = onChange)
@@ -321,6 +336,27 @@ fun DaftarScreen(
                         )
                     }
                 }
+                if (driveCopies != null) {
+                    var pick by remember(driveCopies) { mutableStateOf(driveCopies.firstOrNull()?.id ?: "") }
+                    AlertDialog(
+                        onDismissRequest = onDriveCopiesDismiss,
+                        title = { Text("استرجاع من Google Drive") },
+                        text = {
+                            Column(Modifier.verticalScroll(rememberScrollState())) {
+                                Text("اختار النسخة اللي بدك ترجّع منها.", color = Palette.Muted, fontSize = 14.sp)
+                                driveCopies.forEach { c ->
+                                    Row(Modifier.fillMaxWidth().clickable { pick = c.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(20.dp).clip(CircleShape).border(2.dp, D.Ink, CircleShape).background(if (pick == c.id) D.Green else Color.Transparent))
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(DriveLogic.copyTitle(c), color = Palette.Ink, fontSize = 16.sp)
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { driveCopies.firstOrNull { it.id == pick }?.let(onDriveCopyPick) }) { Text("استرجاع") } },
+                        dismissButton = { TextButton(onClick = onDriveCopiesDismiss) { Text("إلغاء") } },
+                    )
+                }
                 if (restorePreview != null) {
                     AlertDialog(
                         onDismissRequest = onRestoreCancel,
@@ -329,7 +365,8 @@ fun DaftarScreen(
                             Text(
                                 "في النسخة " + UiText.count(restorePreview.people.size, "شخص واحد", "أشخاص") + " و" + UiText.count(restorePreview.entries.size, "قيد واحد", "قيود") +
                                     (if (restorePreview.accounts.isNotEmpty()) "، " + UiText.count(restorePreview.accounts.size, "حساب واحد", "حسابات") + " و" + UiText.count(restorePreview.txs.size, "حركة وحدة", "حركات") else "") +
-                                    ". رح تنستبدل بياناتك الحالية فيها. إذا بدك تحتفظ بالحالية، احفظ نسخة احتياطية أول.",
+                                    ". رح تنستبدل بياناتك الحالية فيها. " +
+                                    (if (restoreSafety) "قبل ما نسترجع، رح نحفظ نسخة أمان من بياناتك الحالية على Google Drive." else "إذا بدك تحتفظ بالحالية، احفظ نسخة احتياطية أول."),
                             )
                         },
                         confirmButton = { TextButton(onClick = onRestoreConfirm) { Text("استرجاع") } },
@@ -808,7 +845,10 @@ private fun MenuScreen(
     lockOn: Boolean, bioOn: Boolean, bioAvailable: Boolean,
     onSetLock: (String) -> Unit, onClearLock: (String) -> Boolean, onBioOn: (Boolean) -> Unit,
     onStatementPdf: (String) -> Unit, today: () -> LocalDate, onRate: () -> Unit = {},
+    driveConnected: Boolean = false, driveEmail: String = "", driveLastMs: Long = 0L, driveBusy: Boolean = false, driveReconnect: Boolean = false,
+    onDriveConnect: () -> Unit = {}, onDriveDisconnect: () -> Unit = {}, onDriveBackup: () -> Unit = {}, onDriveRestore: () -> Unit = {},
 ) {
+    var disconnecting by remember { mutableStateOf(false) }
     var settingUp by remember { mutableStateOf(false) }
     var disabling by remember { mutableStateOf(false) }
     var pin1 by remember { mutableStateOf("") }
@@ -844,6 +884,30 @@ private fun MenuScreen(
                 MenuRow("استرجاع نسخة", "استرجاع البيانات من ملف سابق", onRestore)
             }
         }
+        SectionHeader("النسخ الاحتياطي على Google Drive")
+        Paper {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                if (!driveConnected) {
+                    Text("انسخ دفترك على Google Drive تبعك، وارجعه على أي تلفون بتسجيل الدخول. النسخة بتنحفظ بمجلد خاص بالتطبيق، وما حدا غيرك بيوصلها.", color = Palette.Muted, fontSize = 14.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).hard(fill = D.Green, shadow = 3.dp).clickable(enabled = !driveBusy, onClick = onDriveConnect),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(if (driveBusy) "لحظة..." else "ربط Google Drive", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                } else {
+                    Text("متصل" + (if (driveEmail.isNotEmpty()) ": " + driveEmail else ""), color = Palette.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    val driveDays = if (driveLastMs <= 0L) -1 else ((today().toEpochDay() - Instant.ofEpochMilli(driveLastMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()).toInt()).coerceAtLeast(0)
+                    Text(if (driveDays < 0) "ما في نسخة بعد" else "آخر نسخة: " + Ledger.backupAgeText(driveDays), color = Palette.Muted, fontSize = 14.sp)
+                    Text("نسخ تلقائي كل يوم", color = Palette.Muted, fontSize = 14.sp)
+                    if (driveReconnect) Text("لازم تعيد ربط Google Drive: افصل الربط وارجع اربط.", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                    Spacer(Modifier.height(12.dp))
+                    InkButton(if (driveBusy) "لحظة..." else "انسخ هلق", { if (!driveBusy) onDriveBackup() }, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    InkButton("استرجاع من Drive", { if (!driveBusy) onDriveRestore() }, Modifier.fillMaxWidth(), filled = false)
+                    Text("فصل الربط", color = Palette.Red, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { disconnecting = true }.padding(top = 14.dp, bottom = 4.dp))
+                }
+            }
+        }
         SectionHeader("التقارير")
         Paper {
             Column {
@@ -865,6 +929,15 @@ private fun MenuScreen(
         )
     }
 
+    if (disconnecting) {
+        AlertDialog(
+            onDismissRequest = { disconnecting = false },
+            title = { Text("فصل Google Drive؟") },
+            text = { Text("بيوقف النسخ التلقائي. النسخ اللي انحفظت قبل بتبقى على Drive تبعك.") },
+            confirmButton = { TextButton(onClick = { disconnecting = false; onDriveDisconnect() }) { Text("فصل") } },
+            dismissButton = { TextButton(onClick = { disconnecting = false }) { Text("إلغاء") } },
+        )
+    }
     if (settingUp) {
         AlertDialog(
             onDismissRequest = { settingUp = false },

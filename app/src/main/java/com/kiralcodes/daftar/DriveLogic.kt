@@ -1,0 +1,64 @@
+package com.kiralcodes.daftar
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** The three kinds of copy kept in the app's private Drive folder. Each kind keeps only its newest few. */
+enum class CopyKind(val id: String, val keep: Int, val label: String) {
+    AUTO("auto", 14, "تلقائية"),
+    MANUAL("manual", 14, "يدوية"),
+    SAFETY("safety", 3, "نسخة أمان"),
+}
+
+data class DriveCopy(val id: String, val name: String, val kind: CopyKind, val atMs: Long, val size: Long)
+
+/** Pure parts of the Google Drive backup (names, list reading, what to prune, the upload body), kept apart so they can be tested. */
+object DriveLogic {
+    /** The only Drive permission the app asks for: its own hidden folder, never the user's other files. */
+    const val SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+
+    private val nameTime = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.of("UTC"))
+    private val shownTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+    private val nameRe = Regex("^daftar-(auto|manual|safety)-.*\\.json$")
+
+    fun fileName(kind: CopyKind, atMs: Long): String = "daftar-" + kind.id + "-" + nameTime.format(Instant.ofEpochMilli(atMs)) + ".json"
+
+    fun kindOf(name: String): CopyKind? {
+        val m = nameRe.matchEntire(name) ?: return null
+        return CopyKind.values().firstOrNull { it.id == m.groupValues[1] }
+    }
+
+    /** Reads the Drive "files" answer into copies, newest first. Files that are not ours are ignored. */
+    fun parseList(json: String): List<DriveCopy> {
+        val arr = JSONObject(json).optJSONArray("files") ?: return emptyList()
+        val out = ArrayList<DriveCopy>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val name = o.optString("name")
+            val kind = kindOf(name) ?: continue
+            val at = try { Instant.parse(o.optString("createdTime")).toEpochMilli() } catch (e: Exception) { 0L }
+            out.add(DriveCopy(o.optString("id"), name, kind, at, o.optString("size", "0").toLongOrNull() ?: 0L))
+        }
+        return out.sortedByDescending { it.atMs }
+    }
+
+    /** Ids of the copies to delete: everything past the newest few of each kind. */
+    fun toPrune(copies: List<DriveCopy>): List<String> =
+        CopyKind.values().flatMap { k -> copies.filter { it.kind == k }.sortedByDescending { it.atMs }.drop(k.keep).map { it.id } }
+
+    fun metadata(name: String): String = JSONObject().put("name", name).put("parents", JSONArray().put("appDataFolder")).toString()
+
+    /** The two-part body for a Drive multipart upload: the file's details, then the file itself. */
+    fun multipart(metadata: String, content: String, boundary: String): ByteArray {
+        val text = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + metadata +
+            "\r\n--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + content +
+            "\r\n--" + boundary + "--"
+        return text.toByteArray(Charsets.UTF_8)
+    }
+
+    fun copyTitle(c: DriveCopy, zone: ZoneId = ZoneId.systemDefault()): String =
+        shownTime.format(Instant.ofEpochMilli(c.atMs).atZone(zone)) + " · " + c.kind.label
+}

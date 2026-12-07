@@ -10,6 +10,7 @@ A simple Arabic ledger for tracking who owes you and who you owe. Android app, w
 - Share an account statement as text or save it as a PDF with the running balance after each entry.
 - Remind a person over WhatsApp with a ready polite text of the open balances.
 - Person screen: a balance card per currency, a balance line for that person, entries grouped by month, and a fixed bar with add, settle, WhatsApp reminder and statement.
+- Backup to Google Drive (hidden app folder, one-time link, daily automatic copy, "back up now", restore on a new phone, safety copy before every restore). Privacy policy: https://kira-l-codes.github.io/privacy.html
 - Backup to a JSON file, restore from one (with a preview), export all entries as CSV. The home screen shows a red line when a backup is overdue.
 - Optional app lock: a PIN (4-8 digits, stored as a salted hash) or the fingerprint. Off by default.
 - Single user, all data stays on the phone. No accounts, ads or analytics.

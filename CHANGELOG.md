@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.0 (2026-12-07)
+
+- Backup to Google Drive. In الإعدادات there is a new card "النسخ الاحتياطي على Google Drive". "ربط Google Drive" links your own Google account once; any Google account works
+- After linking, the app saves a copy every day by itself (about once a day when the phone has internet, even if the app is closed), and "انسخ هلق" saves one right away. The first copy is saved when you link
+- The copies live in a hidden app folder in your own Drive (the only permission asked is drive.appdata, so the app cannot see your other files). Nothing goes to any server of ours. The newest 14 daily copies, 14 manual copies and 3 safety copies are kept
+- "استرجاع من Drive" lists your copies (date and kind) and restores the one you pick, after the usual preview. On a new phone: install, link the same account, restore
+- Before any restore, while Drive is linked, the data on the phone is saved to Drive as a safety copy first. If that save fails, nothing is replaced
+- "فصل الربط" stops the daily copies; the copies already in Drive stay there
+- The file backup and restore still work as before. Backups are not encrypted yet (planned later)
+- Privacy policy and home page: https://kira-l-codes.github.io/
+
 ## 1.9.0 (2026-12-07)
 
 - Sounds. A soft tick when you tap, a different short sound when you save an income (three rising notes), an expense (two falling notes) or a transfer (one glide up), a general save sound for other things (a debt, a goal, a budget, an account), and a low falling sound when you delete. No music
