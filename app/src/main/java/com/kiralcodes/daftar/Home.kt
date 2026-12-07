@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
 /** Colors and sizes of the home dashboard, copied from the approved Stitch screen "الرئيسية - لوحة الديون". */
-private object D {
+internal object D {
     val Surface = Color(0xFFFCF9F3)
     val Low = Color(0xFFF6F3ED)
     val Container = Color(0xFFF0EEE8)
@@ -78,31 +78,31 @@ private val OwedColors = listOf(Color(0xFF2B6A4B), Color(0xFF4A4641), Color(0xFF
 private val OweColors = listOf(Color(0xFF83251A), Color(0xFFB5594C))
 private val OthersColor = Color(0xFFCCC5BF)
 
-private fun tone(balance: Long): Color = if (balance > 0) D.Green else if (balance < 0) D.Red else D.OnVariant
+internal fun tone(balance: Long): Color = if (balance > 0) D.Green else if (balance < 0) D.Red else D.OnVariant
 
 /** Always read left to right, like the design's dir="ltr" numbers. */
 @Composable
-private fun LtrText(text: String, color: Color, size: TextUnit, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, maxLines: Int = 1) {
+internal fun LtrText(text: String, color: Color, size: TextUnit, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, maxLines: Int = 1) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Text(text, color = color, fontFamily = Display, fontSize = size, fontWeight = weight, maxLines = maxLines, softWrap = false, overflow = TextOverflow.Clip, modifier = modifier)
     }
 }
 
 @Composable
-private fun Label(text: String, color: Color, size: TextUnit, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) {
+internal fun Label(text: String, color: Color, size: TextUnit, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) {
     Text(text, color = color, fontFamily = Display, fontSize = size, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
 }
 
 /** "+$120" / "-$210" / "$0". */
-private fun signedAmount(net: Long, cur: Cur): String = (if (net < 0) "-" else if (net > 0) "+" else "") + UiText.amount(Math.abs(net), cur)
+internal fun signedAmount(net: Long, cur: Cur): String = (if (net < 0) "-" else if (net > 0) "+" else "") + UiText.amount(Math.abs(net), cur)
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable () -> Unit) {
+internal fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable () -> Unit) {
     Box(modifier.fillMaxWidth().clip(D.Cell).background(D.Low).border(1.dp, D.Outline, D.Cell).padding(padding)) { content() }
 }
 
 @Composable
-private fun Rule(modifier: Modifier = Modifier) {
+internal fun Rule(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(D.Outline))
 }
 
@@ -260,12 +260,24 @@ private fun TotalRow(label: String, value: String, color: Color, c: Cur) {
 }
 
 @Composable
-private fun CardHeader(title: String, trailing: @Composable () -> Unit) {
+internal fun CardHeader(title: String, trailing: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Label(title, D.OnSurface, 18.sp, FontWeight.SemiBold, Modifier.weight(1f))
         trailing()
     }
     Rule()
+}
+
+@Composable
+internal fun CurToggle(cur: Cur, onCur: (Cur) -> Unit) {
+    Row(Modifier.clip(D.Cell).background(D.Surface).border(1.dp, D.Outline, D.Cell).padding(2.dp)) {
+        listOf(Cur.USD to "$", Cur.LBP to "ل.ل").forEach { (c, label) ->
+            val on = c == cur
+            Box(Modifier.clip(D.Cell).background(if (on) D.Ink else Color.Transparent).clickable { onCur(c) }.padding(horizontal = 10.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
+                Label(label, if (on) Color.White else D.OnVariant, 12.sp, FontWeight.Medium)
+            }
+        }
+    }
 }
 
 private class Slice(val pid: String?, val name: String, val amount: Long, val color: Color)
@@ -286,14 +298,7 @@ private fun DonutCard(data: LedgerData, cur: Cur, onCur: (Cur) -> Unit, selected
     Card {
         Column {
             CardHeader("توزيع الديون على الأشخاص") {
-                Row(Modifier.clip(D.Cell).background(D.Surface).border(1.dp, D.Outline, D.Cell).padding(2.dp)) {
-                    listOf(Cur.USD to "$", Cur.LBP to "ل.ل").forEach { (c, label) ->
-                        val on = c == cur
-                        Box(Modifier.clip(D.Cell).background(if (on) D.Ink else Color.Transparent).clickable { onCur(c) }.padding(horizontal = 10.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
-                            Label(label, if (on) Color.White else D.OnVariant, 12.sp, FontWeight.Medium)
-                        }
-                    }
-                }
+                CurToggle(cur, onCur)
             }
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -341,7 +346,7 @@ private fun DonutCard(data: LedgerData, cur: Cur, onCur: (Cur) -> Unit, selected
 }
 
 @Composable
-private fun ChartCard(data: LedgerData, cur: Cur, selected: String?, range: ChartRange, onRange: (ChartRange) -> Unit, today: () -> LocalDate) {
+internal fun ChartCard(data: LedgerData, cur: Cur, selected: String?, range: ChartRange, onRange: (ChartRange) -> Unit, today: () -> LocalDate, onCur: ((Cur) -> Unit)? = null) {
     val series = Ledger.balanceSeries(data.entries, selected?.let { setOf(it) }, cur, today(), range)
     val labels = when (range) {
         ChartRange.MONTH -> listOf("الأسبوع 1", "الأسبوع 2", "الأسبوع 3", "الأسبوع 4")
@@ -352,7 +357,7 @@ private fun ChartCard(data: LedgerData, cur: Cur, selected: String?, range: Char
     val lastColor = if (last < 0) D.Red else D.Green
     Card {
         Column {
-            CardHeader("تطور الرصيد (" + cur.symbol + ")") {
+            val chips: @Composable () -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     listOf(ChartRange.MONTH to "شهر", ChartRange.THREE_MONTHS to "3 أشهر", ChartRange.YEAR to "سنة").forEach { (r, label) ->
                         val on = r == range
@@ -362,6 +367,13 @@ private fun ChartCard(data: LedgerData, cur: Cur, selected: String?, range: Char
                         ) { Label(label, if (on) Color.White else D.OnVariant, 11.sp, FontWeight.Medium) }
                     }
                 }
+            }
+            if (onCur == null) CardHeader("تطور الرصيد (" + cur.symbol + ")") { chips() }
+            else {
+                // Person screen: the title row carries the currency toggle, the period chips sit under it.
+                CardHeader("تطور الرصيد") { CurToggle(cur, onCur) }
+                Spacer(Modifier.height(12.dp))
+                chips()
             }
             Spacer(Modifier.height(16.dp))
             Canvas(Modifier.fillMaxWidth().height(128.dp)) {

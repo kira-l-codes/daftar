@@ -359,8 +359,7 @@ private fun PersonScreen(
 ) {
     val person = data.people.firstOrNull { it.id == personId }
     if (person == null) { onBack(); return }
-    var filter by remember { mutableStateOf<Cur?>(null) }
-    var undoEntry by remember { mutableStateOf<Entry?>(null) }
+    var personMenu by remember { mutableStateOf(false) }
     var deletePerson by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf<Cur?>(null) }
@@ -368,110 +367,26 @@ private fun PersonScreen(
     var choosingStatement by remember { mutableStateOf(false) }
     val mine = data.entries.filter { it.p == personId }
     val has = Cur.entries.filter { c -> mine.any { it.c == c } }
-    val list = mine.filter { filter == null || it.c == filter }.sortedWith(compareBy<Entry>({ it.d }, { it.id }).reversed())
 
-    Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
-        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("\u2192  رجوع", color = Palette.Ink, fontSize = 16.sp, modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp).clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp))
-            Text("تعديل الاسم", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.clickable { renaming = true }.padding(10.dp))
-            Text("حذف", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.clickable { deletePerson = true }.padding(10.dp))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)) {
-            Text(person.name, color = Palette.Ink, fontFamily = Display, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            if (mine.isNotEmpty() && Cur.entries.all { Ledger.balance(data.entries, personId, it) == 0L }) {
-                Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Palette.GreenSoft).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text("مسدّد ✓", color = Palette.Green, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
-        if (has.isEmpty()) {
-            Paper { Text("ما في قيود لهالشخص بعد.", color = Palette.Muted, fontSize = 15.sp, modifier = Modifier.padding(16.dp)) }
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                has.forEach { c ->
-                    val b = Ledger.balance(data.entries, personId, c)
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(if (b > 0) Palette.GreenSoft else if (b < 0) Palette.RedSoft else Palette.Chip).padding(14.dp)) {
-                        Column {
-                            Text(c.label + " (" + c.symbol + ")", color = Palette.Muted, fontSize = 12.sp)
-                            val shown = if (b == 0L) "0" else UiText.amount(Math.abs(b), c)
-                            Text(shown, color = UiText.color(b), fontFamily = Display, fontSize = if (shown.length <= 8) 24.sp else if (shown.length <= 10) 20.sp else if (shown.length <= 13) 16.sp else 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                            Text(UiText.sideLong(b), color = UiText.color(b), fontSize = 13.sp)
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            InkButton("لي عنده +", { onAdd(1) }, Modifier.weight(1f))
-            InkButton("له عندي +", { onAdd(-1) }, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InkButton("تسديد", onSettle, Modifier.weight(1f), filled = false)
-            InkButton("تذكير واتساب", onWhatsApp, Modifier.weight(1f), filled = false)
-            InkButton("كشف حساب", { choosingStatement = true }, Modifier.weight(1f), filled = false)
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            InkButton("إغلاق الحساب", { if (has.size > 1) choosingClose = true else if (has.size == 1) closing = has[0] }, Modifier.weight(1f), filled = false)
-        }
-        Spacer(Modifier.height(22.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("العمليات", color = Palette.Ink, fontFamily = Display, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (has.size > 1) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip("الكل", filter == null) { filter = null }
-                    Chip("$", filter == Cur.USD) { filter = Cur.USD }
-                    Chip("ل.ل", filter == Cur.LBP) { filter = Cur.LBP }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        if (list.isNotEmpty()) {
-            Paper {
+    PersonView(
+        data = data, person = person,
+        onBack = onBack, onMenu = { personMenu = true }, onAdd = onAdd, onSettle = onSettle, onEdit = onEdit,
+        onChange = onChange, today = today, onWhatsApp = onWhatsApp, onStatement = { choosingStatement = true },
+    )
+    if (personMenu) {
+        AlertDialog(
+            onDismissRequest = { personMenu = false },
+            title = { Text(person.name) },
+            text = {
                 Column {
-                    list.forEachIndexed { i, e ->
-                        if (i > 0) Hairline()
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(UiText.amount(e.a, e.c), color = if (e.s > 0) Palette.Green else Palette.Red, fontFamily = Display, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                                Text((if (e.s > 0) "لي عنده" else "له عندي") + " \u00B7 " + e.d, color = Palette.Muted, fontSize = 13.sp)
-                                if (e.due.isNotEmpty()) Text("الاستحقاق: " + e.due, color = if (e.due < today().toString()) Palette.Red else Palette.Muted, fontSize = 13.sp)
-                                if (e.n.isNotEmpty()) Text(e.n, color = Palette.Ink, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
-                            }
-                            Text("تعديل", color = Palette.Ink, fontSize = 14.sp, modifier = Modifier.clickable { onEdit(e.id) }.padding(10.dp))
-                            Text("حذف", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.clickable {
-                                onChange(data.copy(entries = data.entries.filterNot { it.id == e.id }))
-                                undoEntry = e
-                            }.padding(10.dp))
-                        }
-                    }
+                    TextButton(onClick = { personMenu = false; renaming = true }) { Text("تعديل الاسم") }
+                    TextButton(onClick = { personMenu = false; if (has.size > 1) choosingClose = true else if (has.size == 1) closing = has[0] }) { Text("إغلاق الحساب") }
+                    TextButton(onClick = { personMenu = false; deletePerson = true }) { Text("حذف الشخص", color = Palette.Red) }
                 }
-            }
-        }
-    }
-
-    undoEntry?.let { e ->
-        androidx.compose.runtime.LaunchedEffect(e) {
-            kotlinx.coroutines.delay(6000)
-            undoEntry = null
-        }
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(18.dp)) {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Palette.Ink).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("تم حذف القيد", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Text("تراجع", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                    onChange(data.copy(entries = data.entries + e))
-                    undoEntry = null
-                }.padding(6.dp))
-                Text("✕", color = Color(0xFFB9B2A6), fontSize = 15.sp, modifier = Modifier.clickable { undoEntry = null }.padding(6.dp))
-            }
-        }
-    }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { personMenu = false }) { Text("إلغاء") } },
+        )
     }
     if (choosingStatement) {
         AlertDialog(

@@ -89,6 +89,18 @@ class ScreenshotTest {
         ),
     )
     @Test fun homeDesign() { show(designData); shoot("20-home-design") }
+    // One person with both currencies, notes and a due date, like the approved Stitch person screen.
+    private val personDesignData = LedgerData(
+        listOf(Person("t", "طارق")),
+        listOf(
+            Entry("t1", "t", Cur.USD, 20000, 1, "2026-11-24", "قرض"), Entry("t2", "t", Cur.USD, 12000, -1, "2026-11-12", "سلفة"),
+            Entry("t3", "t", Cur.USD, 30000, 1, "2026-10-19", "قرض", "2026-11-20"),
+            Entry("t4", "t", Cur.LBP, 5_200_000, 1, "2026-11-04", "دفعة"), Entry("t5", "t", Cur.LBP, 1_500_000, 1, "2026-10-20"),
+            Entry("t6", "t", Cur.LBP, 1_500_000, -1, "2026-10-03", "سلفة"),
+        ),
+    )
+    @Test fun personDesign() { show(personDesignData, route = Route.PersonPage("t")); shoot("22-person-design") }
+    @Test fun personDesignLira() { show(personDesignData, route = Route.PersonPage("t")); shoot("23-person-design-chart") }
     @Test fun homeDesignLira() { show(designData, cur = Cur.LBP); shoot("21-home-design-lira") }
 
     private val phoneData = LedgerData(
