@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0 (2026-12-07)
+
+- Search and filter in the movements screen (الحركات). A search box at the top finds a movement by its note, category (a sub-category also matches its group, so "طعام" finds "بقالة"), account, the person of a debt, the amount or the date. Several words all have to match. أحمد and احمد, ة and ه, Arabic and Western digits count as the same. The words found are marked in yellow
+- A filter button opens a sheet with: type (الكل / دخل / مصروف / تحويل / دين), currency, account, category, period (from / to dates from a calendar, plus اليوم / هذا الأسبوع / هذا الشهر / آخر 3 شهور) and an amount range (once a currency is chosen). Account and category take several choices. The apply button shows how many movements match before you tap it
+- The active filters show as chips under the search box; tap a chip to remove it, or "مسح الكل". The filter button shows how many filters are on
+- While searching, a strip shows the income and expense of the results (in each currency, never merged) and the number of movements. Transfers, debts and goal money are not counted as income or expense, like everywhere else
+- Debts tied to an account are searchable with the rest, and "دين" shows only them. A transfer appears under both of its accounts
+- When nothing matches there is an empty state with "مسح الفلاتر"
+- Filters are not saved: the screen starts clean each time. Nothing changes in your data or backups
+
 ## 1.7.1 (2026-12-07)
 
 - The people tab now follows the approved design ("الأشخاص والديون"): a totals strip with لي عند الناس (green) and عليّ للناس (red) in both currencies, a filter الكل / لي / عليّ, a currency switch ($ / ل.ل), and one coloured card per person: green for what he owes you, red for what you owe, amber for lira, plain for a settled person with a "مسدّد" badge and "حساب مغلق". A person with an open due date shows a chip such as "بعد 3 أيام" ("متأخر" in red when late). The round + button adds an entry

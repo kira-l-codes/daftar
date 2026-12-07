@@ -60,11 +60,12 @@ class ScreenshotTest {
         d: LedgerData = data, route: Route = Route.Debts, cur: Cur? = null,
         restore: LedgerData? = null, updates: UpdateUiState = UpdateUiState(), opens: Int = 0,
         day: LocalDate = LocalDate.of(2026, 12, 1), sheet: Boolean = false, drawer: Boolean = false,
+        filter: TxFilter = TxFilter(), filterSheet: Boolean = false,
     ) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             DaftarScreen(
-                data = d, onChange = {}, today = { day }, initialRoute = route, initialSheet = sheet, initialDrawer = drawer, initialCur = cur,
+                data = d, onChange = {}, today = { day }, initialRoute = route, initialSheet = sheet, initialDrawer = drawer, initialCur = cur, initialFilter = filter, initialFilterSheet = filterSheet,
                 restorePreview = restore, updates = updates, currentVersion = "1.0.0", opens = opens,
             )
         }
@@ -216,4 +217,22 @@ class ScreenshotTest {
         shoot("65-home-debts-card")
     }
     @Test fun peopleLira() { show(debtLinked, route = Route.Debts, cur = Cur.LBP, day = finDay); shoot("66-people-lira") }
+    // ---------- search and filter (1.8.0) ----------
+    @Test fun searchResults() {
+        show(debtLinked, route = Route.TxList, day = finDay, filter = TxFilter(q = "كاش", type = "e", from = "2026-12-01", to = "2026-12-03"))
+        shoot("71-search-results")
+    }
+    @Test fun searchFilterSheet() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h900dp-xxhdpi")
+        show(debtLinked, route = Route.TxList, day = finDay, filter = TxFilter(type = "e", cur = Cur.USD, accs = setOf("a2")), filterSheet = true)
+        shoot("72-search-filter-sheet")
+    }
+    @Test fun searchNoResults() {
+        show(debtLinked, route = Route.TxList, day = finDay, filter = TxFilter(q = "سفر"))
+        shoot("73-search-no-results")
+    }
+    @Test fun searchDebtsOnly() {
+        show(debtLinked, route = Route.TxList, day = finDay, filter = TxFilter(type = "d"))
+        shoot("74-search-debts")
+    }
 }

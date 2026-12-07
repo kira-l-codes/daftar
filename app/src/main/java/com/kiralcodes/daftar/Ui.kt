@@ -153,6 +153,8 @@ fun DaftarScreen(
     initialSheet: Boolean = false,
     initialDrawer: Boolean = false,
     initialCur: Cur? = null,
+    initialFilter: TxFilter = TxFilter(),
+    initialFilterSheet: Boolean = false,
     lastBackupMs: Long = 0L,
     backupRemind: Boolean = true,
     onBackupRemind: (Boolean) -> Unit = {},
@@ -266,6 +268,7 @@ fun DaftarScreen(
                         Route.TxList -> TxListScreen(
                             data = data, today = today, onBack = { route = Route.Home },
                             onTx = { txBack = Route.TxList; route = openTx(it) },
+                            initialFilter = initialFilter, initialSheet = initialFilterSheet,
                         )
                         is Route.PersonPage -> PersonScreen(
                             data = data, personId = r.id,

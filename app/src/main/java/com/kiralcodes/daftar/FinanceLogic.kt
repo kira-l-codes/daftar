@@ -28,6 +28,22 @@ data class Tx(
     val cat: String, val d: String, val n: String = "", val tm: String = "",
 )
 
+/**
+ * What the all-movements screen shows (1.8.0). Nothing here is saved: it starts empty each time the screen opens.
+ * [type] is "" (all), "i" income, "e" expense, "t" transfer or "d" debt. [accs] and [cats] match any of the chosen ones
+ * (a category is a top-level group and takes its sub-categories). [from] and [to] are ISO dates, either may be empty.
+ * [min] and [max] are minor units of [cur], so they only count when a currency is chosen. 0 means no limit.
+ */
+data class TxFilter(
+    val q: String = "", val type: String = "", val cur: Cur? = null,
+    val accs: Set<String> = emptySet(), val cats: Set<String> = emptySet(),
+    val from: String = "", val to: String = "", val min: Long = 0L, val max: Long = 0L,
+) {
+    /** How many of the sheet's filters are on (the text search is not counted). */
+    val count: Int get() = listOf(type.isNotEmpty(), cur != null, accs.isNotEmpty(), cats.isNotEmpty(), from.isNotEmpty() || to.isNotEmpty(), (min > 0 || max > 0) && cur != null).count { it }
+    val active: Boolean get() = count > 0 || q.isNotBlank()
+}
+
 /** A category the user added. [parent] is the id of a top-level category (built in or custom), empty for a top-level one. */
 data class Category(val id: String, val name: String, val parent: String = "", val income: Boolean = false, val ic: String = "")
 
@@ -229,6 +245,78 @@ object Finance {
         return data.entries.filter { it.acc.isNotEmpty() && it.acc in ids }
             .map { e -> Tx(DEBT_PREFIX + e.id, if (e.s < 0) TxKind.INCOME else TxKind.EXPENSE, e.acc, "", e.c, e.a, "", e.d, e.n, e.tm) }
     }
+
+    /** The text a movement is searched by and shown with: category, "تحويل", the goal, or the debt action and the person. */
+    fun titleOf(t: Tx, data: LedgerData): String {
+        val debt = if (t.id.startsWith(DEBT_PREFIX)) data.entries.firstOrNull { it.id == t.id.removePrefix(DEBT_PREFIX) } else null
+        if (debt != null) {
+            val person = data.people.firstOrNull { it.id == debt.p }?.name ?: ""
+            return (DebtKind.label(debt.k) ?: (if (debt.s > 0) "لي عنده" else "له عندي")) + " " + person
+        }
+        return when (t.kind) {
+            TxKind.TRANSFER -> "تحويل"
+            TxKind.GOAL -> "مساهمة في هدف: " + (data.goals.firstOrNull { it.id == t.to }?.name ?: "هدف محذوف")
+            else -> Cats.name(t.cat, data.cats)
+        }
+    }
+
+    fun isDebt(t: Tx): Boolean = t.id.startsWith(DEBT_PREFIX)
+
+    /** Lower case, no diacritics, one form of alef, ya and ta marbuta, Western digits: so typing "احمد" finds "أحمد". */
+    fun norm(s: String): String {
+        val b = StringBuilder()
+        for (ch in s) if (ch !in '\u064B'..'\u065F' && ch != '\u0640' && ch != '\u0670') b.append(normCh(ch))
+        return b.toString().trim()
+    }
+
+    /** One character to one character, so a position in the normalised text is a position in the original. */
+    fun normCh(ch: Char): Char = when (ch) {
+        'أ', 'إ', 'آ', 'ٱ' -> 'ا'
+        'ى' -> 'ي'
+        'ة' -> 'ه'
+        in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
+        in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
+        else -> ch.lowercaseChar()
+    }
+
+    private fun searchText(t: Tx, data: LedgerData): String {
+        val acc = data.accounts.firstOrNull { it.id == t.acc }?.name ?: ""
+        val to = if (t.kind == TxKind.TRANSFER) data.accounts.firstOrNull { it.id == t.to }?.name ?: "" else ""
+        val kind = when { isDebt(t) -> "دين"; t.kind == TxKind.INCOME -> "دخل"; t.kind == TxKind.EXPENSE -> "مصروف"; t.kind == TxKind.TRANSFER -> "تحويل"; else -> "هدف" }
+        val group = if (t.cat.isNotEmpty() && !isDebt(t)) Cats.name(Cats.top(t.cat, data.cats), data.cats) else ""
+        return norm(listOf(titleOf(t, data), group, acc, to, t.n, kind, Ledger.formatAmount(t.a, t.c), Plans.dmy(t.d)).joinToString(" "))
+    }
+
+    fun matches(t: Tx, data: LedgerData, f: TxFilter): Boolean {
+        val debt = isDebt(t)
+        when (f.type) {
+            "i" -> if (debt || t.kind != TxKind.INCOME) return false
+            "e" -> if (debt || t.kind != TxKind.EXPENSE) return false
+            "t" -> if (t.kind != TxKind.TRANSFER) return false
+            "d" -> if (!debt) return false
+        }
+        if (f.cur != null && t.c != f.cur) return false
+        if (f.accs.isNotEmpty() && t.acc !in f.accs && !(t.kind == TxKind.TRANSFER && t.to in f.accs)) return false
+        if (f.cats.isNotEmpty() && (debt || t.cat.isEmpty() || Cats.top(t.cat, data.cats) !in f.cats)) return false
+        if (f.from.isNotEmpty() && t.d < f.from) return false
+        if (f.to.isNotEmpty() && t.d > f.to) return false
+        if (f.cur != null) {
+            if (f.min > 0 && t.a < f.min) return false
+            if (f.max > 0 && t.a > f.max) return false
+        }
+        val words = norm(f.q).split(' ', '\u00A0').filter { it.isNotEmpty() }
+        if (words.isNotEmpty()) {
+            val hay = searchText(t, data)
+            if (!words.all { hay.contains(it) }) return false
+        }
+        return true
+    }
+
+    /** Every movement (money movements and linked debts), newest first, that passes the filter. */
+    fun search(data: LedgerData, f: TxFilter): List<Tx> = newestFirst(data.txs + debtTxs(data)).filter { matches(it, data, f) }
+
+    /** Income and expense of the shown movements in one currency. Transfers, debts and goal money are neither. */
+    fun resultTotals(list: List<Tx>, c: Cur): Pair<Long, Long> = monthTotals(list.filter { !isDebt(it) }, "", c)
 
     /** Income and expense in one month ("2026-12") and currency. Transfers are neither. */
     fun monthTotals(txs: List<Tx>, month: String, c: Cur): Pair<Long, Long> {

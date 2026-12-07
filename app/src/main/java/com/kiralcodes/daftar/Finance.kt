@@ -379,24 +379,46 @@ private fun amountColor(t: Tx): Color = when (t.kind) {
 }
 
 @Composable
-internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, onClick: () -> Unit) {
+internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String = "", onClick: () -> Unit) {
     val accName = data.accounts.firstOrNull { it.id == t.acc }?.name ?: "؟"
     val goal = if (t.kind == TxKind.GOAL) data.goals.firstOrNull { it.id == t.to } else null
-    val debt = if (t.id.startsWith(Finance.DEBT_PREFIX)) data.entries.firstOrNull { it.id == t.id.removePrefix(Finance.DEBT_PREFIX) } else null
-    val debtPerson = debt?.let { e -> data.people.firstOrNull { it.id == e.p }?.name ?: "" } ?: ""
-    val title = if (debt != null) (DebtKind.label(debt.k) ?: (if (debt.s > 0) "لي عنده" else "له عندي")) + " " + debtPerson
-        else when (t.kind) { TxKind.TRANSFER -> "تحويل"; TxKind.GOAL -> "مساهمة في هدف: " + (goal?.name ?: "هدف محذوف"); else -> Cats.name(t.cat, data.cats) }
-    val icon = if (debt != null) "money" else when (t.kind) { TxKind.TRANSFER -> "transfer"; TxKind.GOAL -> goal?.icon ?: "flag"; else -> Cats.icon(t.cat, data.cats) }
+    val isDebt = Finance.isDebt(t)
+    val title = Finance.titleOf(t, data)
+    val icon = if (isDebt) "money" else when (t.kind) { TxKind.TRANSFER -> "transfer"; TxKind.GOAL -> goal?.icon ?: "flag"; else -> Cats.icon(t.cat, data.cats) }
     val where = if (t.kind == TxKind.TRANSFER) accName + " ← " + (data.accounts.firstOrNull { it.id == t.to }?.name ?: "؟") else accName
     val sub = where + " · " + Finance.dayText(t.d, today) + (if (t.tm.isNotEmpty()) " " + t.tm else "") + (if (t.n.isNotEmpty()) " · " + t.n else "")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RoundIcon(icon)
         Column(Modifier.weight(1f)) {
-            Label(title, D.OnSurface, 16.sp, FontWeight.Bold)
-            Label(sub, D.OnVariant, 12.sp)
+            Highlighted(title, highlight, D.OnSurface, 16.sp, FontWeight.Bold)
+            Highlighted(sub, highlight, D.OnVariant, 12.sp, FontWeight.Normal)
         }
         LtrText(amountText(t), amountColor(t), 17.sp, FontWeight.Bold)
     }
+}
+
+/** Text with the searched words marked on a soft yellow, found on the plain text (same length, so the marks line up). */
+@Composable
+private fun Highlighted(text: String, q: String, color: Color, size: androidx.compose.ui.unit.TextUnit, weight: FontWeight) {
+    val words = Finance.norm(q).split(' ').filter { it.isNotEmpty() }
+    if (words.isEmpty()) { Label(text, color, size, weight); return }
+    val flat = String(CharArray(text.length) { Finance.normCh(text[it]) })
+    val mark = BooleanArray(text.length)
+    // Marks are found on the one-to-one normalised text, so أحمد is marked when you type احمد.
+    for (w in words) { var i = flat.indexOf(w); while (i >= 0) { for (k in i until i + w.length) mark[k] = true; i = flat.indexOf(w, i + w.length) } }
+    if (mark.none { it }) { Label(text, color, size, weight); return }
+    val str = androidx.compose.ui.text.buildAnnotatedString {
+        var i = 0
+        while (i < text.length) {
+            var j = i
+            while (j < text.length && mark[j] == mark[i]) j++
+            if (mark[i]) pushStyle(androidx.compose.ui.text.SpanStyle(background = Color(0xFFF5DF9B))) 
+            append(text.substring(i, j))
+            if (mark[i]) pop()
+            i = j
+        }
+    }
+    Text(str, color = color, fontFamily = Display, fontSize = size, fontWeight = weight, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 }
 
 // ---------- new home ----------
@@ -744,20 +766,251 @@ private fun ScreenHeader(title: String, onBack: () -> Unit, trailing: @Composabl
 }
 
 @Composable
-internal fun TxListScreen(data: LedgerData, today: () -> LocalDate, onBack: () -> Unit, onTx: (String) -> Unit) {
-    val list = Finance.newestFirst(data.txs + Finance.debtTxs(data))
-    Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding().navigationBarsPadding()) {
-        ScreenHeader("الحركات", onBack)
-        if (list.isEmpty()) {
-            Label("ما في حركات بعد.", D.OnVariant, 15.sp, modifier = Modifier.padding(16.dp))
-        } else {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 24.dp)) {
-                item {
-                    Box(Modifier.fillMaxWidth().hard(D.Low)) {
-                        Column { list.forEachIndexed { i, t -> if (i > 0) Rule(); TxRow(t, data, today()) { onTx(t.id) } } }
+private fun FilterIcon() = Glyph(22.dp, D.OnSurface) { u, c, w ->
+    line(c, w, u, 4f, 7f, 20f, 7f); line(c, w, u, 4f, 17f, 20f, 17f)
+    drawCircle(Color.White, 2.6f * u, Offset(15f * u, 7f * u)); drawCircle(c, 2.6f * u, Offset(15f * u, 7f * u), style = Stroke(width = w))
+    drawCircle(Color.White, 2.6f * u, Offset(9f * u, 17f * u)); drawCircle(c, 2.6f * u, Offset(9f * u, 17f * u), style = Stroke(width = w))
+}
+
+@Composable
+private fun BigSearchIcon() = Glyph(52.dp, D.OnSurface) { u, c, w ->
+    drawCircle(c, 6.5f * u, Offset(10.5f * u, 10.5f * u), style = Stroke(width = w)); line(c, w, u, 15.5f, 15.5f, 20f, 20f)
+}
+
+/** A removable chip for an active filter. */
+@Composable
+private fun ActiveChip(text: String, tag: String, onRemove: () -> Unit) {
+    Row(
+        Modifier.testTag(tag).hard(D.Ink, shadow = 0.dp, radius = 18.dp, thick = 1.5.dp).clickable(onClick = onRemove).padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(14.dp)) { Glyph(14.dp, Color.White) { u, c, w -> line(c, w * 1.4f, u, 5f, 5f, 19f, 19f); line(c, w * 1.4f, u, 19f, 5f, 5f, 19f) } }
+        Label(text, Color.White, 13.sp, FontWeight.Bold)
+    }
+}
+
+@Composable
+internal fun TxListScreen(
+    data: LedgerData, today: () -> LocalDate, onBack: () -> Unit, onTx: (String) -> Unit,
+    initialFilter: TxFilter = TxFilter(), initialSheet: Boolean = false,
+) {
+    var f by remember { mutableStateOf(initialFilter) }
+    var sheet by remember { mutableStateOf(initialSheet) }
+    val now = today()
+    val all = Finance.newestFirst(data.txs + Finance.debtTxs(data))
+    val list = all.filter { Finance.matches(it, data, f) }
+    BackHandler(enabled = sheet) { sheet = false }
+    Box(Modifier.fillMaxSize().background(D.Surface)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            ScreenHeader("الحركات", onBack)
+            if (all.isEmpty()) {
+                Label("ما في حركات بعد.", D.OnVariant, 15.sp, modifier = Modifier.padding(16.dp))
+            } else {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 19.dp, top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.weight(1f).height(48.dp).hard(Color.White, shadow = 2.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SearchIcon()
+                                TextBox(f.q, { f = f.copy(q = it.take(60)) }, "ابحث بالملاحظة أو الشخص أو الفئة", Modifier.weight(1f).testTag("search-field"), size = 15)
+                                if (f.q.isNotEmpty()) Box(Modifier.testTag("clear-search").size(28.dp).clip(CircleShape).clickable { f = f.copy(q = "") }, contentAlignment = Alignment.Center) {
+                                    Glyph(14.dp, D.OnVariant) { u, c, w -> line(c, w * 1.4f, u, 5f, 5f, 19f, 19f); line(c, w * 1.4f, u, 19f, 5f, 5f, 19f) }
+                                }
+                            }
+                            Box(Modifier.testTag("open-filter").size(48.dp).hard(if (f.count > 0) D.Container else Color.White, shadow = 2.dp).clickable { sheet = true }, contentAlignment = Alignment.Center) {
+                                FilterIcon()
+                                if (f.count > 0) Box(Modifier.align(Alignment.TopStart).padding(2.dp).size(18.dp).clip(CircleShape).background(D.Red), contentAlignment = Alignment.Center) { Label(f.count.toString(), Color.White, 11.sp, FontWeight.ExtraBold) }
+                            }
+                        }
+                    }
+                    if (f.count > 0) item {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (f.type.isNotEmpty()) ActiveChip(typeName(f.type), "chip-type") { f = f.copy(type = "") }
+                            f.cur?.let { c -> ActiveChip(if (c == Cur.USD) "$" else "ل.ل", "chip-cur") { f = f.copy(cur = null, min = 0L, max = 0L) } }
+                            data.accounts.filter { it.id in f.accs }.forEach { a -> ActiveChip(a.name, "chip-acc") { f = f.copy(accs = f.accs - a.id) } }
+                            catGroups(data).filter { it.id in f.cats }.forEach { g -> ActiveChip(catLabel(g), "chip-cat") { f = f.copy(cats = f.cats - g.id) } }
+                            if (f.from.isNotEmpty() || f.to.isNotEmpty()) ActiveChip(rangeText(f.from, f.to), "chip-date") { f = f.copy(from = "", to = "") }
+                            if (f.cur != null && (f.min > 0 || f.max > 0)) ActiveChip(amountRangeText(f), "chip-amount") { f = f.copy(min = 0L, max = 0L) }
+                            Label("مسح الكل", D.Red, 13.sp, FontWeight.Bold, Modifier.testTag("clear-all").clickable { f = TxFilter(q = f.q) }.padding(8.dp))
+                        }
+                    }
+                    if (f.active) item {
+                        val (usdIn, usdOut) = Finance.resultTotals(list, Cur.USD)
+                        val (lbpIn, lbpOut) = Finance.resultTotals(list, Cur.LBP)
+                        val cs = if (f.cur != null) listOf(f.cur!!) else Cur.entries.toList()
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f).hard(D.Green, shadow = 2.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Label("الدخل", Color(0xFFD9E8CC), 12.sp, FontWeight.SemiBold)
+                                    cs.forEachIndexed { i, c -> LtrText("+" + UiText.amount(if (c == Cur.USD) usdIn else lbpIn, c), Color.White, if (i == 0) 20.sp else 13.sp, FontWeight.ExtraBold) }
+                                }
+                                Column(Modifier.weight(1f).hard(D.Red, shadow = 2.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Label("المصروف", Color(0xFFF2C9BE), 12.sp, FontWeight.SemiBold)
+                                    cs.forEachIndexed { i, c -> LtrText("-" + UiText.amount(if (c == Cur.USD) usdOut else lbpOut, c), Color.White, if (i == 0) 20.sp else 13.sp, FontWeight.ExtraBold) }
+                                }
+                            }
+                            Label(list.size.toString() + " حركة", D.OnVariant, 12.sp, FontWeight.SemiBold, Modifier.testTag("result-count"))
+                        }
+                    }
+                    if (list.isEmpty()) item {
+                        Column(Modifier.fillMaxWidth().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.size(84.dp).hard(Color.White, shadow = 3.dp), contentAlignment = Alignment.Center) { BigSearchIcon() }
+                            Label("ما في حركات مطابقة", D.OnSurface, 18.sp, FontWeight.ExtraBold)
+                            Text("جرّب كلمة أخرى أو امسح الفلاتر.", color = D.OnVariant, fontFamily = Display, fontSize = 13.sp)
+                            Box(Modifier.testTag("clear-filters").hard(D.Green, shadow = 2.dp).clickable { f = TxFilter() }.padding(horizontal = 22.dp, vertical = 11.dp)) { Label("مسح الفلاتر", Color.White, 15.sp, FontWeight.ExtraBold) }
+                        }
+                    } else {
+                        var lastDay = ""
+                        val groups = list.groupBy { it.d }
+                        groups.forEach { (day, rows) ->
+                            if (day != lastDay) { lastDay = day; item(key = "h" + day) { Label(Finance.dayText(day, now), D.OnVariant, 13.sp, FontWeight.Bold) } }
+                            item(key = "g" + day) {
+                                Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 2.dp)) {
+                                    Column { rows.forEachIndexed { i, t -> if (i > 0) Rule(); TxRow(t, data, now, highlight = f.q) { onTx(t.id) } } }
+                                }
+                            }
+                        }
                     }
                 }
             }
+        }
+        if (sheet) FilterSheet(data, f, now, onClose = { sheet = false }, onApply = { f = it; sheet = false })
+    }
+}
+
+private fun typeName(t: String) = when (t) { "i" -> "دخل"; "e" -> "مصروف"; "t" -> "تحويل"; "d" -> "دين"; else -> "الكل" }
+
+private fun catGroups(data: LedgerData): List<CatNode> = (Cats.groups(TxKind.EXPENSE, data.cats) + Cats.groups(TxKind.INCOME, data.cats)).distinctBy { it.id }
+
+private fun catLabel(g: CatNode) = if (g.id == "in.other") "أخرى (دخل)" else g.name
+
+private fun rangeText(from: String, to: String): String =
+    (if (from.isNotEmpty()) Plans.dmy(from) else "...") + " - " + (if (to.isNotEmpty()) Plans.dmy(to) else "...")
+
+private fun amountRangeText(f: TxFilter): String {
+    val c = f.cur ?: return ""
+    val lo = if (f.min > 0) Ledger.formatAmount(f.min, c) else "..."
+    val hi = if (f.max > 0) Ledger.formatAmount(f.max, c) else "..."
+    return lo + " - " + hi + " " + (if (c == Cur.USD) "$" else "ل.ل")
+}
+
+@Composable
+private fun FilterSheet(data: LedgerData, applied: TxFilter, now: LocalDate, onClose: () -> Unit, onApply: (TxFilter) -> Unit) {
+    var d by remember { mutableStateOf(applied) }
+    var minS by remember { mutableStateOf(applied.min.takeIf { it > 0 && applied.cur != null }?.let { Calc.fromMinor(it, applied.cur!!) } ?: "") }
+    var maxS by remember { mutableStateOf(applied.max.takeIf { it > 0 && applied.cur != null }?.let { Calc.fromMinor(it, applied.cur!!) } ?: "") }
+    var pick by remember { mutableStateOf(0) }
+    fun withAmounts(x: TxFilter): TxFilter {
+        val c = x.cur ?: return x.copy(min = 0L, max = 0L)
+        return x.copy(min = if (minS.isBlank()) 0L else Ledger.parseAmount(minS, c) ?: 0L, max = if (maxS.isBlank()) 0L else Ledger.parseAmount(maxS, c) ?: 0L)
+    }
+    val draft = withAmounts(d)
+    val matching = Finance.search(data, draft).size
+    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClick = onClose))
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(Modifier.testTag("filter-sheet").fillMaxWidth().heightIn(max = 640.dp).background(D.Surface).navigationBarsPadding().clickable(enabled = false) {}) {
+            Box(Modifier.fillMaxWidth().height(2.dp).background(D.Ink))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconBox(onClose, tag = "close-filter") { CloseIcon() }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Label("تصفية الحركات", D.OnSurface, 19.sp, FontWeight.ExtraBold) }
+                Spacer(Modifier.size(44.dp))
+            }
+            Rule()
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Section("النوع") {
+                    listOf("" to "الكل", "i" to "دخل", "e" to "مصروف", "t" to "تحويل", "d" to "دين").forEach { (k, t) -> SmallChip(t, d.type == k) { d = d.copy(type = k) } }
+                }
+                Section("العملة") {
+                    listOf<Pair<Cur?, String>>(null to "الكل", Cur.USD to "$", Cur.LBP to "ل.ل").forEach { (c, t) -> SmallChip(t, d.cur == c) { d = d.copy(cur = c) } }
+                }
+                if (data.accounts.isNotEmpty()) Section("الحساب") {
+                    data.accounts.forEach { a -> SmallChip(a.name, a.id in d.accs) { d = d.copy(accs = if (a.id in d.accs) d.accs - a.id else d.accs + a.id) } }
+                }
+                Section("الفئة") {
+                    catGroups(data).forEach { g ->
+                        val on = g.id in d.cats
+                        Row(
+                            Modifier.hard(if (on) D.Ink else D.Low, shadow = 0.dp, radius = 18.dp, thick = 1.5.dp).clickable { d = d.copy(cats = if (on) d.cats - g.id else d.cats + g.id) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(catColor(g.icon)))
+                            Label(catLabel(g), if (on) Color.White else D.OnSurface, 13.sp, FontWeight.Bold)
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Label("الفترة", D.OnVariant, 13.sp, FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DateBox("من", d.from, Modifier.weight(1f).testTag("date-from"), { pick = 1 }) { d = d.copy(from = "") }
+                        DateBox("إلى", d.to, Modifier.weight(1f).testTag("date-to"), { pick = 2 }) { d = d.copy(to = "") }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val today = now.toString()
+                        val weekStart = now.minusDays((now.dayOfWeek.value - 1).toLong()).toString()
+                        val monthStart = now.withDayOfMonth(1).toString()
+                        val threeStart = now.minusMonths(2).withDayOfMonth(1).toString()
+                        SmallChip("اليوم", d.from == today && d.to == today) { d = d.copy(from = today, to = today) }
+                        SmallChip("هذا الأسبوع", d.from == weekStart && d.to == today) { d = d.copy(from = weekStart, to = today) }
+                        SmallChip("هذا الشهر", d.from == monthStart && d.to == today) { d = d.copy(from = monthStart, to = today) }
+                        SmallChip("آخر 3 شهور", d.from == threeStart && d.to == today) { d = d.copy(from = threeStart, to = today) }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Label("المبلغ", D.OnVariant, 13.sp, FontWeight.Bold)
+                    val c = d.cur
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.weight(1f).height(46.dp).hard(Color.White, shadow = 0.dp, thick = 1.5.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                            if (c != null) TextBox(minS, { minS = Ledger.cleanTyping(it, c) }, "من", Modifier.fillMaxWidth().testTag("amount-min"), keyboard = KeyboardType.Decimal, size = 15, transform = ThousandsTransform)
+                            else Label("من", Color(0xFFB0A89C), 15.sp)
+                        }
+                        Box(Modifier.weight(1f).height(46.dp).hard(Color.White, shadow = 0.dp, thick = 1.5.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                            if (c != null) TextBox(maxS, { maxS = Ledger.cleanTyping(it, c) }, "إلى", Modifier.fillMaxWidth().testTag("amount-max"), keyboard = KeyboardType.Decimal, size = 15, transform = ThousandsTransform)
+                            else Label("إلى", Color(0xFFB0A89C), 15.sp)
+                        }
+                    }
+                    if (c == null) Label("اختر دولار أو ليرة لتحديد المبلغ.", D.OnVariant, 12.sp)
+                }
+            }
+            Rule()
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.weight(1f).height(50.dp).hard(D.Ink, shadow = 0.dp).clickable { onApply(draft) }.testTag("apply-filter"), contentAlignment = Alignment.Center) { Label("تطبيق ($matching)", Color.White, 16.sp, FontWeight.ExtraBold) }
+                Box(Modifier.width(120.dp).height(50.dp).hard(D.Low).clickable { d = TxFilter(q = applied.q); minS = ""; maxS = "" }.testTag("reset-filter"), contentAlignment = Alignment.Center) { Label("إعادة ضبط", D.OnSurface, 15.sp, FontWeight.ExtraBold) }
+            }
+        }
+    }
+    if (pick != 0) {
+        val start = (if (pick == 1) d.from else d.to).takeIf { Ledger.validDate(it) }?.let { LocalDate.parse(it) } ?: now
+        val state = rememberDatePickerState(initialSelectedDateMillis = start.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), yearRange = 2000..2100)
+        DatePickerDialog(
+            onDismissRequest = { pick = 0 },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let {
+                        val iso = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                        d = if (pick == 1) d.copy(from = iso, to = if (d.to.isNotEmpty() && d.to < iso) iso else d.to) else d.copy(to = iso, from = if (d.from.isNotEmpty() && d.from > iso) iso else d.from)
+                    }
+                    pick = 0
+                }) { Text("تم") }
+            },
+            dismissButton = { TextButton(onClick = { pick = 0 }) { Text("إلغاء") } },
+        ) { DatePicker(state = state) }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(title, D.OnVariant, 13.sp, FontWeight.Bold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+}
+
+@Composable
+private fun DateBox(label: String, iso: String, modifier: Modifier, onPick: () -> Unit, onClear: () -> Unit) {
+    Row(modifier.height(46.dp).hard(Color.White, shadow = 0.dp, thick = 1.5.dp).clickable(onClick = onPick).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Label(label, D.OnVariant, 12.sp)
+        Box(Modifier.weight(1f)) { if (iso.isNotEmpty()) LtrText(Plans.dmy(iso), D.OnSurface, 15.sp, FontWeight.Bold) else Label("--/--/----", Color(0xFFB0A89C), 15.sp) }
+        if (iso.isNotEmpty()) Box(Modifier.size(24.dp).clip(CircleShape).clickable(onClick = onClear), contentAlignment = Alignment.Center) {
+            Glyph(12.dp, D.OnVariant) { u, c, w -> line(c, w * 1.4f, u, 5f, 5f, 19f, 19f); line(c, w * 1.4f, u, 19f, 5f, 5f, 19f) }
         }
     }
 }
