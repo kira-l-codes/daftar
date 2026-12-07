@@ -43,5 +43,9 @@ object Store {
     fun bioOn(context: Context): Boolean = prefs(context).getBoolean("lock.bio", true)
     fun setBioOn(context: Context, on: Boolean) = prefs(context).edit().putBoolean("lock.bio", on).apply()
 
+    /** Interaction sounds (1.9.0): on by default, off with one switch in settings. Not part of the backup. */
+    fun soundsOn(context: Context): Boolean = prefs(context).getBoolean("sounds.on", true)
+    fun setSoundsOn(context: Context, on: Boolean) = prefs(context).edit().putBoolean("sounds.on", on).apply()
+
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

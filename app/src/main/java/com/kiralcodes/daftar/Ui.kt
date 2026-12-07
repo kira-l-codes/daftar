@@ -158,6 +158,8 @@ fun DaftarScreen(
     lastBackupMs: Long = 0L,
     backupRemind: Boolean = true,
     onBackupRemind: (Boolean) -> Unit = {},
+    soundsOn: Boolean = true,
+    onSoundsOn: (Boolean) -> Unit = {},
     lastCur: Cur? = null,
     onLastCur: (Cur) -> Unit = {},
     lockOn: Boolean = false,
@@ -294,6 +296,7 @@ fun DaftarScreen(
                             onReports = { reportsBack = Route.Menu; route = Route.Reports }, onBackup = onBackup, onRestore = onRestore, onExport = onExport,
                             onUpdates = { route = Route.Updates },
                             lastBackupMs = lastBackupMs, backupRemind = backupRemind, onBackupRemind = onBackupRemind,
+                            soundsOn = soundsOn, onSoundsOn = onSoundsOn,
                             lockOn = lockOn, bioOn = bioOn, bioAvailable = bioAvailable,
                             onSetLock = onSetLock, onClearLock = onClearLock, onBioOn = onBioOn,
                             onStatementPdf = onStatementPdf, today = today,
@@ -801,6 +804,7 @@ private fun MenuScreen(
     data: LedgerData, version: String, hasUpdate: Boolean, onBack: () -> Unit,
     onReports: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onExport: () -> Unit, onUpdates: () -> Unit,
     lastBackupMs: Long, backupRemind: Boolean, onBackupRemind: (Boolean) -> Unit,
+    soundsOn: Boolean = true, onSoundsOn: (Boolean) -> Unit = {},
     lockOn: Boolean, bioOn: Boolean, bioAvailable: Boolean,
     onSetLock: (String) -> Unit, onClearLock: (String) -> Boolean, onBioOn: (Boolean) -> Unit,
     onStatementPdf: (String) -> Unit, today: () -> LocalDate, onRate: () -> Unit = {},
@@ -851,6 +855,7 @@ private fun MenuScreen(
         SectionHeader("التطبيق")
         Paper {
             Column {
+                ToggleRow("الأصوات", "نقرة خفيفة وصوت للحفظ والحذف، بتسكت مع وضع الصامت", soundsOn, onSoundsOn); Hairline()
                 MenuRow("تحديث التطبيق", if (hasUpdate) "في نسخة جديدة" else "الإصدار $version", onUpdates)
             }
         }

@@ -111,6 +111,22 @@ class MainActivity : FragmentActivity() {
         prompt.authenticate(info)
     }
 
+    private var downX = 0f
+    private var downY = 0f
+    private var downAt = 0L
+
+    /** A short, still tap anywhere gives the soft tick (when sounds are on). Scrolls and long presses stay silent. */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { downX = ev.x; downY = ev.y; downAt = ev.eventTime }
+            android.view.MotionEvent.ACTION_UP -> {
+                val d = resources.displayMetrics.density
+                if (ev.eventTime - downAt < 300 && Math.abs(ev.x - downX) < 12 * d && Math.abs(ev.y - downY) < 12 * d) Sounds.tap(this)
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onResume() {
         super.onResume()
         UpdateController.resumed(this)
@@ -142,9 +158,11 @@ class MainActivity : FragmentActivity() {
             var data by remember { mutableStateOf(Store.load(appContext)) }
             var updateAuto by remember { mutableStateOf(UpdateStore.auto(appContext)) }
             var backupRemind by remember { mutableStateOf(Store.backupRemind(appContext)) }
+            var soundsOn by remember { mutableStateOf(Store.soundsOn(appContext)) }
             var lastCur by remember { mutableStateOf(Store.lastCur(appContext)) }
             current = data
             fun apply(next: LedgerData) {
+                SoundLogic.forChange(data, next)?.let { Sounds.event(appContext, it) }
                 data = next
                 current = next
                 Store.save(appContext, next)
@@ -184,6 +202,8 @@ class MainActivity : FragmentActivity() {
                     lastBackupMs = lastBackupMs,
                     backupRemind = backupRemind,
                     onBackupRemind = { on -> backupRemind = on; Store.setBackupRemind(appContext, on) },
+                    soundsOn = soundsOn,
+                    onSoundsOn = { on -> soundsOn = on; Store.setSoundsOn(appContext, on); if (on) Sounds.event(appContext, Sfx.SAVE) },
                     lastCur = lastCur,
                     onLastCur = { cur -> lastCur = cur; Store.setLastCur(appContext, cur) },
                     lockOn = lockOn,

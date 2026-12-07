@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 (2026-12-07)
+
+- Sounds. A soft tick when you tap, a different short sound when you save an income (three rising notes), an expense (two falling notes) or a transfer (one glide up), a general save sound for other things (a debt, a goal, a budget, an account), and a low falling sound when you delete. No music
+- The sounds are made by the app itself while it runs, so the app does not grow: there are no audio files
+- One switch in the settings (الإعدادات ← الأصوات) turns them all off. It is on by default. They stay quiet when the phone is on silent or vibrate, and follow the phone's volume
+- Nothing changes in your data or backups (the switch is a setting on the phone, not part of the backup)
+
 ## 1.8.0 (2026-12-07)
 
 - Search and filter in the movements screen (الحركات). A search box at the top finds a movement by its note, category (a sub-category also matches its group, so "طعام" finds "بقالة"), account, the person of a debt, the amount or the date. Several words all have to match. أحمد and احمد, ة and ه, Arabic and Western digits count as the same. The words found are marked in yellow

@@ -235,4 +235,10 @@ class ScreenshotTest {
         show(debtLinked, route = Route.TxList, day = finDay, filter = TxFilter(type = "d"))
         shoot("74-search-debts")
     }
+    // ---------- sounds (1.9.0) ----------
+    @Test fun settingsSounds() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1300dp-xxhdpi")
+        show(route = Route.Menu)
+        shoot("75-settings-sounds")
+    }
 }
