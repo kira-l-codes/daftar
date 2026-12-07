@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -75,10 +76,6 @@ internal object D {
     val Avatar = RoundedCornerShape(14.dp)
 }
 
-/** Donut colors. Owed to me: green first, then neutrals. I owe: reds. Everyone after the fourth person is one grey "others" slice. */
-private val OwedColors = listOf(Color(0xFF2B6A4B), Color(0xFF4A4641), Color(0xFF7D766E), Color(0xFFA8A199))
-private val OweColors = listOf(Color(0xFF83251A), Color(0xFFB5594C))
-private val OthersColor = Color(0xFFCCC5BF)
 
 /** The look: flat colour, a 2dp ink outline and a small hard offset shadow, like a paper cut-out. */
 internal fun Modifier.hard(fill: Color = D.Low, shadow: Dp = 3.dp, radius: Dp = 10.dp, thick: Dp = 2.dp): Modifier {
@@ -150,6 +147,19 @@ internal fun GearIcon() {
 
 // ---------- home ----------
 
+private enum class PeopleFilter { ALL, OWED, OWE }
+
+private val CardGreen = Color(0xFFD6E8C4)
+private val CardRed = Color(0xFFFFD9D4)
+private val CardAmber = Color(0xFFFFDFA0)
+private val CardPlain = Color(0xFFFFF9F5)
+private val TagGreen = Color(0xFF5B7048)
+private val TagRed = Color(0xFF9E3B2B)
+private val TagAmber = Color(0xFF7A5200)
+private val TagPlain = Color(0xFFE8E2DC)
+
+internal fun dueText(days: Int): String = when { days < 0 -> "متأخر " + (-days) + " يوم"; days == 0 -> "اليوم"; days == 1 -> "بكرا"; else -> "بعد " + days + " أيام" }
+
 @Composable
 internal fun HomeScreen(
     data: LedgerData, cur: Cur?, onCur: (Cur) -> Unit,
@@ -158,51 +168,132 @@ internal fun HomeScreen(
     lastBackupMs: Long, backupRemind: Boolean, today: () -> LocalDate,
 ) {
     val shownCur = cur ?: Cur.USD
-    var selectedId by remember { mutableStateOf<String?>(null) }
-    var range by remember { mutableStateOf(ChartRange.MONTH) }
+    var filter by remember { mutableStateOf(PeopleFilter.ALL) }
     val ids = Ledger.order(data.people, data.entries, "", null, SortBy.DATE)
     val byId = data.people.associateBy { it.id }
-    val selected = selectedId?.takeIf { it in byId }
-    val listIds = if (selected != null) listOf(selected) else ids
+    val rows = ids.mapNotNull { byId[it] }.filter { p ->
+        val mine = data.entries.filter { it.p == p.id && it.c == shownCur }
+        val b = Ledger.balance(data.entries, p.id, shownCur)
+        mine.isNotEmpty() && when (filter) { PeopleFilter.ALL -> true; PeopleFilter.OWED -> b > 0; PeopleFilter.OWE -> b < 0 }
+    }
 
     Box(Modifier.fillMaxSize().background(D.Surface)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            // 1) Header: back to the new home, the title, then reports and settings
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { ArrowIcon() }
                 }
-                Text("الديون", color = D.OnSurface, fontFamily = Display, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("الأشخاص والديون", color = D.OnSurface, fontFamily = Display, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onReports), contentAlignment = Alignment.Center) { BookIcon() }
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) { GearIcon() }
                 }
             }
+            Box(Modifier.fillMaxWidth().height(2.dp).background(D.Ink))
             LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 110.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                Modifier.fillMaxSize().testTag("people-list"),
+                contentPadding = PaddingValues(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 120.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (banner != null) item { UpdateBanner(banner, onUpdate, onLater) }
                 backupWarning(lastBackupMs, backupRemind, data.entries.isNotEmpty(), today)?.let { text -> item { Label(text, D.Red, 12.sp) } }
-                // 2) People strip
-                item { PeopleStrip(ids.mapNotNull { byId[it] }, data.entries, selected, onSelect = { selectedId = it }) }
-                // 3) Currency cards
-                item { CurrencyCards(data) }
-                // 4) Donut
-                item { DonutCard(data, shownCur, onCur, selected) }
-                // 5) Balance chart
-                item { ChartCard(data, shownCur, selected, range, { range = it }, today) }
-                // 6) People list
-                item { PeopleList(listIds.mapNotNull { byId[it] }, data, today, onOpen) }
+                item { TotalsStrip(data) }
+                item {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).hard(CardPlain, shadow = 2.dp).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf(PeopleFilter.ALL to "الكل", PeopleFilter.OWED to "لي", PeopleFilter.OWE to "عليّ").forEach { (f, label) ->
+                                val on = f == filter
+                                Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (on) D.Ink else Color.Transparent).clickable { filter = f }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                    Label(label, if (on) Color.White else D.OnVariant, 14.sp, FontWeight.Bold)
+                                }
+                            }
+                        }
+                        Row(Modifier.hard(CardPlain, shadow = 2.dp).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            listOf(Cur.USD to "$", Cur.LBP to "ل.ل").forEach { (c, label) ->
+                                val on = c == shownCur
+                                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) CardAmber else Color.Transparent).then(if (on) Modifier.border(1.5.dp, D.Ink, RoundedCornerShape(8.dp)) else Modifier).clickable { onCur(c) }.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                    Label(label, D.Ink, 14.sp, FontWeight.ExtraBold)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (rows.isEmpty()) item {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Label(if (data.people.isEmpty()) "الدفتر فاضي" else "ما في نتائج", D.OnSurface, 20.sp, FontWeight.Bold)
+                        Text(if (data.people.isEmpty()) "اضغط + لتسجل أول مبلغ." else "جرّب فلتر تاني أو العملة التانية.", color = D.OnVariant, fontFamily = Display, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+                items(rows.size) { i -> PersonCard(rows[i], data.entries, shownCur, today()) { onOpen(rows[i].id) } }
             }
         }
         Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp)) {
             Box(
-                Modifier.defaultMinSize(minHeight = 48.dp).clip(D.Cell).background(D.Ink).border(1.dp, D.Ink, D.Cell).clickable(onClick = onAdd).padding(horizontal = 24.dp),
+                Modifier.testTag("add-debt-fab").size(68.dp).clip(RoundedCornerShape(34.dp)).background(D.Ink).clickable(onClick = onAdd),
                 contentAlignment = Alignment.Center,
-            ) { Label("+ قيد جديد", Color.White, 14.sp, FontWeight.SemiBold) }
+            ) { Text("+", color = Color.White, fontFamily = Display, fontSize = 36.sp, fontWeight = FontWeight.Light) }
         }
+    }
+}
+
+@Composable
+private fun TotalsStrip(data: LedgerData) {
+    val tot = Cur.entries.associateWith { Ledger.totals(data.entries, it) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        TotalBox("لي عند الناس", Cur.entries.associateWith { tot.getValue(it).owed }, CardGreen, D.Green, down = true, Modifier.weight(1f))
+        TotalBox("عليّ للناس", Cur.entries.associateWith { tot.getValue(it).owe }, CardRed, D.Red, down = false, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun TotalBox(title: String, amounts: Map<Cur, Long>, fill: Color, ink: Color, down: Boolean, modifier: Modifier) {
+    Column(modifier.hard(fill).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Label(title, ink, 13.sp, FontWeight.Medium)
+            Canvas(Modifier.size(16.dp)) {
+                val u = size.width / 16f
+                val st = 1.8f * u
+                drawLine(ink, Offset(8f * u, 2f * u), Offset(8f * u, 14f * u), strokeWidth = st, cap = StrokeCap.Round)
+                val tip = if (down) 14f else 2f
+                val back = if (down) 9f else 7f
+                drawLine(ink, Offset(8f * u, tip * u), Offset(3.5f * u, back * u), strokeWidth = st, cap = StrokeCap.Round)
+                drawLine(ink, Offset(8f * u, tip * u), Offset(12.5f * u, back * u), strokeWidth = st, cap = StrokeCap.Round)
+            }
+        }
+        LtrText(UiText.amount(amounts.getValue(Cur.USD), Cur.USD), D.Ink, 22.sp, FontWeight.ExtraBold)
+        LtrText(UiText.amount(amounts.getValue(Cur.LBP), Cur.LBP), ink, 13.sp, FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun PersonCard(p: Person, entries: List<Entry>, cur: Cur, now: LocalDate, onClick: () -> Unit) {
+    val b = Ledger.balance(entries, p.id, cur)
+    val settled = b == 0L
+    val fill = when { settled -> CardPlain; b < 0 -> CardRed; cur == Cur.LBP -> CardAmber; else -> CardGreen }
+    val tag = when { settled -> TagPlain; b < 0 -> TagRed; cur == Cur.LBP -> TagAmber; else -> TagGreen }
+    val text = when { settled -> D.Ink; b < 0 -> D.Red; cur == Cur.LBP -> TagAmber; else -> D.Green }
+    val due = entries.filter { it.p == p.id && it.due.isNotEmpty() && Ledger.validDate(it.due) && Ledger.balance(entries, p.id, it.c) != 0L }.minOfOrNull { it.due }
+    Row(Modifier.fillMaxWidth().hard(fill).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(tag).border(2.dp, D.Ink, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+            Label(p.name.trim().take(1), if (settled) D.Ink else Color.White, 22.sp, FontWeight.ExtraBold)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Label(p.name, D.Ink, 19.sp, FontWeight.ExtraBold, Modifier.weight(1f, fill = false))
+                if (due != null && !settled) {
+                    val days = (LocalDate.parse(due).toEpochDay() - now.toEpochDay()).toInt()
+                    Box(Modifier.clip(RoundedCornerShape(4.dp)).background(CardAmber).border(1.5.dp, D.Ink, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                        Label(dueText(days), if (days < 0) D.Red else D.Ink, 12.sp, FontWeight.Bold)
+                    }
+                }
+            }
+            Label(if (settled) "حساب مغلق" else if (b > 0) "له عندي" else "عليّ", text, 14.sp, FontWeight.Medium)
+        }
+        Spacer(Modifier.width(8.dp))
+        if (settled) Box(Modifier.clip(RoundedCornerShape(6.dp)).background(TagPlain).border(1.5.dp, D.Ink, RoundedCornerShape(6.dp)).padding(horizontal = 12.dp, vertical = 5.dp)) {
+            Label("مسدّد", D.Ink, 14.sp, FontWeight.ExtraBold)
+        } else LtrText(UiText.amount(Math.abs(b), cur), text, if (cur == Cur.USD) 22.sp else 18.sp, FontWeight.ExtraBold)
     }
 }
 
@@ -212,66 +303,6 @@ internal fun backupWarning(lastBackupMs: Long, remind: Boolean, hasEntries: Bool
     val days = if (lastBackupMs <= 0L) -1 else ((today().toEpochDay() - java.time.Instant.ofEpochMilli(lastBackupMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()).toInt()).coerceAtLeast(0)
     if (days in 0..7) return null
     return if (days < 0) "ما في نسخة احتياطية بعد" else "آخر نسخة احتياطية: " + Ledger.backupAgeText(days)
-}
-
-@Composable
-private fun PeopleStrip(people: List<Person>, entries: List<Entry>, selected: String?, onSelect: (String?) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        StripItem("الكل", "الكل", on = selected == null, onClick = { onSelect(null) }) {
-            Label(UiText.count(people.size, "حساب واحد", "حسابات"), D.OnVariant, 11.sp)
-        }
-        people.forEach { p ->
-            val lines = Cur.entries.mapNotNull { c ->
-                val b = Ledger.balance(entries, p.id, c)
-                if (b == 0L && entries.none { it.p == p.id && it.c == c }) null else c to b
-            }
-            StripItem(p.name.trim().take(1), p.name, on = selected == p.id, onClick = { onSelect(if (selected == p.id) null else p.id) }) {
-                lines.forEach { (c, b) -> LtrText(signedAmount(b, c), tone(b), 11.sp, FontWeight.SemiBold) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StripItem(initial: String, name: String, on: Boolean, onClick: () -> Unit, below: @Composable () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick).defaultMinSize(minWidth = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(
-            Modifier.size(48.dp).clip(D.Avatar).background(if (on) D.Ink else D.Low).border(1.dp, if (on) D.Ink else D.Outline, D.Avatar),
-            contentAlignment = Alignment.Center,
-        ) { Label(initial, if (on) Color.White else D.OnSurface, if (initial == "الكل") 14.sp else 18.sp, FontWeight.SemiBold) }
-        Text(name, color = D.OnSurface, fontFamily = Display, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 76.dp))
-        below()
-    }
-}
-
-@Composable
-private fun CurrencyCards(data: LedgerData) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Cur.entries.forEach { c ->
-            val t = Ledger.totals(data.entries, c)
-            Column(Modifier.weight(1f).hard(D.Low).padding(14.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Label(if (c == Cur.USD) "الدولار الأمريكي" else "الليرة اللبنانية", D.OnVariant, 12.sp, FontWeight.Medium)
-                    if (c == Cur.USD) Label("$", D.OnSurface, 18.sp, FontWeight.SemiBold) else Label("ل.ل", D.OnSurface, 14.sp, FontWeight.SemiBold)
-                }
-                Spacer(Modifier.height(8.dp)); Rule(); Spacer(Modifier.height(10.dp))
-                TotalRow("لي", signedAmount(t.owed, c), D.Green, c)
-                Spacer(Modifier.height(8.dp))
-                TotalRow("عليّ", signedAmount(-t.owe, c), D.Red, c)
-            }
-        }
-    }
-}
-
-@Composable
-private fun TotalRow(label: String, value: String, color: Color, c: Cur) {
-    val tint = if (value.none { it in '1'..'9' }) D.OnVariant else color
-    val size = if (c == Cur.USD) (if (value.length <= 8) 18.sp else 15.sp) else (if (value.length <= 15) 15.sp else if (value.length <= 18) 13.sp else 11.sp)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-        Label(label, D.OnVariant, 11.sp, FontWeight.Medium)
-        Spacer(Modifier.width(4.dp))
-        LtrText(value, tint, size, FontWeight.SemiBold)
-    }
 }
 
 @Composable
@@ -290,71 +321,6 @@ internal fun CurToggle(cur: Cur, onCur: (Cur) -> Unit) {
             val on = c == cur
             Box(Modifier.clip(D.Cell).background(if (on) D.Ink else Color.Transparent).clickable { onCur(c) }.padding(horizontal = 10.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
                 Label(label, if (on) Color.White else D.OnVariant, 12.sp, FontWeight.Medium)
-            }
-        }
-    }
-}
-
-private class Slice(val pid: String?, val name: String, val amount: Long, val color: Color)
-
-@Composable
-private fun DonutCard(data: LedgerData, cur: Cur, onCur: (Cur) -> Unit, selected: String?) {
-    val shares = Ledger.debtShares(data.people, data.entries, cur)
-    val names = data.people.associate { it.id to it.name }
-    val total = shares.sumOf { it.amount }
-    var owedN = 0
-    var oweN = 0
-    val top = shares.take(4).map { s ->
-        val col = if (s.owed) OwedColors[(owedN++) % OwedColors.size] else OweColors[(oweN++) % OweColors.size]
-        Slice(s.pid, (names[s.pid] ?: "").trim(), s.amount, col)
-    }
-    val rest = shares.drop(4).sumOf { it.amount }
-    val slices = if (rest > 0) top + Slice(null, "آخرون", rest, OthersColor) else top
-    Card {
-        Column {
-            CardHeader("توزيع الديون على الأشخاص") {
-                CurToggle(cur, onCur)
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val k = size.width / 120f
-                        val r = 44f * k
-                        val stroke = 14f * k
-                        val tl = Offset(size.width / 2 - r, size.height / 2 - r)
-                        drawCircle(D.Track, radius = r, style = Stroke(width = stroke))
-                        var start = -90f
-                        slices.forEach { s ->
-                            val sweep = 360f * s.amount / total
-                            val dim = selected != null && s.pid != selected
-                            drawArc(if (dim) s.color.copy(alpha = 0.35f) else s.color, startAngle = start, sweepAngle = sweep, useCenter = false, topLeft = tl, size = Size(2 * r, 2 * r), style = Stroke(width = stroke))
-                            start += sweep
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Label("الإجمالي", D.OnVariant, 11.sp, FontWeight.Medium)
-                        val centre = UiText.amount(total, cur)
-                        if (cur == Cur.LBP) {
-                            // the lira total is too wide for the ring hole with its symbol, so the symbol sits on its own line
-                            LtrText(centre.replace("ل.ل", "").trim(), D.OnSurface, 10.sp, FontWeight.SemiBold)
-                            Label("ل.ل", D.OnVariant, 10.sp, FontWeight.Medium)
-                        } else LtrText(centre, D.OnSurface, if (centre.length <= 8) 14.sp else 11.sp, FontWeight.SemiBold)
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (slices.isEmpty()) Label("ما في أرصدة مفتوحة", D.OnVariant, 13.sp)
-                    slices.forEach { s ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(s.color))
-                                Label(s.name, D.OnSurface, 13.sp)
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            LtrText(UiText.amount(s.amount, cur), D.OnSurface, 12.sp, FontWeight.Medium)
-                        }
-                    }
-                }
             }
         }
     }
@@ -419,55 +385,3 @@ internal fun ChartCard(data: LedgerData, cur: Cur, selected: String?, range: Cha
     }
 }
 
-@Composable
-private fun PeopleList(people: List<Person>, data: LedgerData, today: () -> LocalDate, onOpen: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().hard(D.Low)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Label("سجل الحسابات", D.OnSurface, 18.sp, FontWeight.SemiBold)
-            Label(UiText.count(people.size, "شخص واحد", "أشخاص"), D.OnVariant, 11.sp, FontWeight.Medium)
-        }
-        Rule()
-        if (people.isEmpty()) {
-            Column(Modifier.fillMaxWidth().background(D.Surface).padding(vertical = 28.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Label(if (data.people.isEmpty()) "الدفتر فاضي" else "ما في نتائج", D.OnSurface, 20.sp, FontWeight.Bold)
-                Text(
-                    if (data.people.isEmpty()) "اضغط «+ قيد جديد» لتسجل أول مبلغ." else "جرّب كلمة تانية.",
-                    color = D.OnVariant, fontFamily = Display, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-        }
-        people.forEachIndexed { i, p ->
-            if (i > 0) Rule()
-            PersonLine(p, data.entries, today) { onOpen(p.id) }
-        }
-    }
-}
-
-@Composable
-private fun PersonLine(p: Person, entries: List<Entry>, today: () -> LocalDate, onClick: () -> Unit) {
-    val mine = entries.filter { it.p == p.id }
-    val last = mine.maxOfOrNull { it.d }
-    val days = last?.let { if (Ledger.validDate(it)) (today().toEpochDay() - LocalDate.parse(it).toEpochDay()).toInt().coerceAtLeast(0) else null }
-    val shown = Cur.entries.filter { c -> mine.any { it.c == c } }
-    val settled = mine.isNotEmpty() && Cur.entries.all { Ledger.balance(entries, p.id, it) == 0L }
-    Row(Modifier.fillMaxWidth().background(D.Surface).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(D.Avatar).background(D.Container).border(1.dp, D.Outline, D.Avatar), contentAlignment = Alignment.Center) {
-            Label(p.name.trim().take(1), D.OnSurface, 18.sp, FontWeight.SemiBold)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Label(p.name, D.OnSurface, 17.sp, FontWeight.SemiBold)
-            Label(if (days == null) "ما في قيود" else "آخر قيد: " + Ledger.agoText(days), D.OnVariant, 13.sp)
-            val due = mine.filter { it.due.isNotEmpty() && Ledger.balance(entries, p.id, it.c) != 0L }.minOfOrNull { it.due }
-            if (due != null) Label("الاستحقاق: " + arabicDate(due), if (due < today().toString()) D.Red else D.OnVariant, 12.sp, FontWeight.SemiBold)
-        }
-        Spacer(Modifier.width(8.dp))
-        if (settled) Label("مسدّد ✓", D.Green, 14.sp, FontWeight.SemiBold)
-        else Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            shown.forEach { c ->
-                val b = Ledger.balance(entries, p.id, c)
-                LtrText(signedAmount(b, c), tone(b), if (c == Cur.USD) 14.sp else 12.sp, if (c == Cur.USD) FontWeight.SemiBold else FontWeight.Medium)
-            }
-        }
-    }
-}

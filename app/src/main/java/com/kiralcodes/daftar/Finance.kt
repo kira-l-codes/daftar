@@ -688,8 +688,6 @@ private fun AddAccountCard(modifier: Modifier, onClick: () -> Unit) {
 @Composable
 private fun DebtsCard(data: LedgerData, now: LocalDate, onClick: () -> Unit) {
     val tot = Cur.entries.associateWith { Ledger.totals(data.entries, it) }
-    val owedCurs = Cur.entries.filter { tot.getValue(it).owed > 0 }
-    val oweCurs = Cur.entries.filter { tot.getValue(it).owe > 0 }
     val netCurs = Cur.entries.filter { tot.getValue(it).owed > 0 || tot.getValue(it).owe > 0 }
     val due = Ledger.nextDue(data.people, data.entries)
     Column(Modifier.testTag("debts-card").fillMaxWidth().hard(D.Low).clickable(onClick = onClick).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -701,26 +699,33 @@ private fun DebtsCard(data: LedgerData, now: LocalDate, onClick: () -> Unit) {
             Label("ما في ديون مفتوحة", D.OnVariant, 14.sp)
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DebtBlock("لي عند الناس", owedCurs.map { UiText.amount(tot.getValue(it).owed, it) }, D.Green, Modifier.weight(1f))
-                DebtBlock("عليّ للناس", oweCurs.map { UiText.amount(tot.getValue(it).owe, it) }, D.Red, Modifier.weight(1f))
+                DebtBlock("لي عند الناس", Cur.entries.map { UiText.amount(tot.getValue(it).owed, it) }, D.Green, Modifier.weight(1f))
+                DebtBlock("عليّ للناس", Cur.entries.map { UiText.amount(tot.getValue(it).owe, it) }, Color(0xFF9E3B2B), Modifier.weight(1f))
             }
-            Label("الصافي: " + netCurs.joinToString(" · ") { signedAmount(tot.getValue(it).net, it) }, D.OnSurface, 14.sp, FontWeight.Bold)
+            Rule()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Label("الصافي:", D.OnSurface, 14.sp, FontWeight.Bold)
+                LtrText(netCurs.joinToString(" · ") { signedAmount(tot.getValue(it).net, it) }, if (netCurs.sumOf { tot.getValue(it).net.coerceIn(-1, 1) } >= 0) D.Green else D.Red, 14.sp, FontWeight.ExtraBold)
+            }
         }
         if (due != null) {
             val days = (LocalDate.parse(due.date).toEpochDay() - now.toEpochDay()).toInt()
-            val whenText = when { days < 0 -> "متأخر " + (-days) + " يوم"; days == 0 -> "اليوم"; days == 1 -> "بكرا"; else -> "بعد " + days + " أيام" }
             val who = data.people.firstOrNull { it.id == due.pid }?.name ?: ""
-            Label("أقرب استحقاق: " + who + " · " + whenText + " (" + arabicDate(due.date) + ")", if (days < 0) D.Red else D.OnVariant, 13.sp, FontWeight.SemiBold)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(D.Surface).border(1.5.dp, D.Ink, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Label("أقرب استحقاق: " + who + " " + dueText(days), if (days < 0) D.Red else D.OnSurface, 13.sp, FontWeight.SemiBold, Modifier.weight(1f))
+            }
         }
     }
 }
 
 @Composable
 private fun DebtBlock(title: String, lines: List<String>, fill: Color, modifier: Modifier) {
-    Column(modifier.hard(fill).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.hard(fill, shadow = 2.dp).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Label(title, Color(0xFFEFE5D7), 12.sp, FontWeight.SemiBold)
-        if (lines.isEmpty()) LtrText("0", Color.White, 18.sp, FontWeight.ExtraBold)
-        lines.forEach { LtrText(it, Color.White, 18.sp, FontWeight.ExtraBold) }
+        lines.forEachIndexed { i, t -> LtrText(t, Color.White, if (i == 0) 20.sp else 13.sp, if (i == 0) FontWeight.ExtraBold else FontWeight.Bold) }
     }
 }
 

@@ -57,7 +57,7 @@ class FlowTest {
 
     @Test fun addingAnEntryCreatesPersonAndBalance() {
         launch()
-        compose.onNodeWithText("+ قيد جديد").performClick()
+        compose.onNodeWithTag("add-debt-fab").performClick()
         typeName("سارة")
         typeAmount("120.5")
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
@@ -74,7 +74,7 @@ class FlowTest {
 
     @Test fun missingAmountShowsAMessageAndSavesNothing() {
         launch()
-        compose.onNodeWithText("+ قيد جديد").performClick()
+        compose.onNodeWithTag("add-debt-fab").performClick()
         typeName("سارة")
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
         compose.onNode(hasText("اكتب مبلغ", substring = true)).assertExists()
@@ -83,7 +83,7 @@ class FlowTest {
 
     @Test fun directionIsPresetForANewEntry() {
         launch()
-        compose.onNodeWithText("+ قيد جديد").performClick()
+        compose.onNodeWithTag("add-debt-fab").performClick()
         typeName("سارة")
         typeAmount("50")
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
@@ -94,7 +94,7 @@ class FlowTest {
     @Test fun existingNameReusesThePerson() {
         val start = LedgerData(listOf(Person("p1", "Sara")), emptyList())
         launch(start)
-        compose.onNodeWithText("+ قيد جديد").performClick()
+        compose.onNodeWithTag("add-debt-fab").performClick()
         typeName("sara ")
         compose.onNode(hasText("استلفت", substring = true)).performClick()
         typeAmount("5000")
@@ -111,7 +111,7 @@ class FlowTest {
 
     @Test fun amountShowsThousandsWhileTypingAndSavesThePlainNumber() {
         launch()
-        compose.onNodeWithText("+ قيد جديد").performClick()
+        compose.onNodeWithTag("add-debt-fab").performClick()
         typeName("سارة")
         compose.onNodeWithText("ل.ل").performClick()
         typeAmount("900000")
@@ -174,13 +174,13 @@ class FlowTest {
         compose.onNodeWithTag("home-list").performScrollToNode(androidx.compose.ui.test.hasTestTag("debts-card"))
         compose.onNodeWithTag("debts-card").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("+ قيد جديد").assertExists()
+        compose.onNodeWithTag("add-debt-fab").assertExists()
     }
 
     @Test fun addingADebtKeepsTheAccountsAndMovements() {
         val start = twoAccounts.copy(txs = listOf(Tx("t1", TxKind.EXPENSE, "a1", "", Cur.USD, 100, "food", "2026-12-01")))
         launch(start, Route.Debts)
-        compose.onNodeWithText("+ قيد جديد").performClick()
+        compose.onNodeWithTag("add-debt-fab").performClick()
         typeName("سارة")
         typeAmount("120")
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()

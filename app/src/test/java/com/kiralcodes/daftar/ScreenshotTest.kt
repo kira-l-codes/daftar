@@ -210,4 +210,10 @@ class ScreenshotTest {
     @Test fun debtAddIntegrated() { show(debtLinked, route = Route.Editor("t", null, 0, kind = DebtKind.LEND), day = finDay); shoot("62-add-debt") }
     @Test fun debtPersonIntegrated() { show(debtLinked, route = Route.PersonPage("t"), day = finDay); shoot("63-person-debts") }
     @Test fun debtMovements() { show(debtLinked, route = Route.TxList, day = finDay); shoot("64-movements-with-debts") }
+    @Test fun debtsCardTall() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1700dp-xxhdpi")
+        show(debtLinked, route = Route.Home, day = finDay)
+        shoot("65-home-debts-card")
+    }
+    @Test fun peopleLira() { show(debtLinked, route = Route.Debts, cur = Cur.LBP, day = finDay); shoot("66-people-lira") }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.1 (2026-12-07)
+
+- The people tab now follows the approved design ("الأشخاص والديون"): a totals strip with لي عند الناس (green) and عليّ للناس (red) in both currencies, a filter الكل / لي / عليّ, a currency switch ($ / ل.ل), and one coloured card per person: green for what he owes you, red for what you owe, amber for lira, plain for a settled person with a "مسدّد" badge and "حساب مغلق". A person with an open due date shows a chip such as "بعد 3 أيام" ("متأخر" in red when late). The round + button adds an entry
+- The donut, the balance chart and the people strip are gone from this tab (reports still has them under the book icon)
+- The debts card on the home screen follows the design: both currencies in each block, a line, the net, and the nearest due date in a boxed row
+- Nothing changes in your data or backups
+
 ## 1.7.0 (2026-12-07)
 
 - Debts and accounts are one: lending or borrowing can now move money in an account. A debt has four actions: سلّفت (I lent), استلفت (I borrowed), رجّعلي (he paid me back), رجّعت (I paid him back). The debt form picks the account ("من حساب" when money goes out, "إلى حساب" when it comes in) or "كاش بدون حساب" when no account is touched. The account is the one you used last, or the first one

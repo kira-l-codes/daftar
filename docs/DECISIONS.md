@@ -50,4 +50,5 @@
 - **Deleting an account unlinks its debts (1.7).** Its movements are deleted as before, but debts belong to a person, so they stay with no account.
 - **Backup compatibility (1.7).** `acc`, `tm` and `k` are optional and written only when set, `v` stays 1. An older app reading a new backup ignores them and shows the debts without their account effect. The web build and `docs/vectors.json` are not changed.
 - **Reminder switch not built (1.7).** The approved Stitch screen had a due-date reminder switch. The app has no notifications, so a switch that does nothing would promise too much. The due date shows on the debts card and the people list.
+- **People tab matches the design (1.7.1).** Kira asked for the Stitch "الأشخاص والديون" screen exactly. The tab shows one currency at a time (the $ / ل.ل switch, default dollars): a person appears if they have entries in that currency, coloured by the sign of that balance. The totals strip always shows both currencies. The old donut, balance chart and people strip were removed from this tab, since the design has none of them. The add button is a round "+" (test tag `add-debt-fab`).
 
