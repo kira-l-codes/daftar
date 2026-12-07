@@ -309,7 +309,7 @@ internal fun FinanceHome(
                 IconBox(onMenu) { GearIcon() }
             }
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().testTag("home-list"),
                 contentPadding = PaddingValues(start = 16.dp, end = 19.dp, top = 8.dp, bottom = 120.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
             ) {

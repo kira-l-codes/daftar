@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 (not released)
+
+- New look, "دفتر الألوان" (the approved Stitch option B): flat earthy account cards (olive, mustard, dark green, teal, blue), 2px ink outlines with a hard offset shadow, round coloured category icons, bold rounded Arabic type (Cairo, bundled, SIL OFL), no gradients. It covers every screen: home, add, categories, accounts, movements, settings, reports and the debts screens
+- Tap an account to open it: its two balances, a month in / out line, a period and currency filter, its own movements, a pencil to edit and a + that opens a new movement already on this account
+- Side drawer (the menu button on the home): الرئيسية, الحركات, الديون, التقارير, سعر الصرف, الإعدادات. "الأهداف والميزانيات" is shown as "قريباً" and does nothing
+- Exchange rate: one typed rate (lira per dollar), set from the pencil on the total card, the drawer or the settings. With a rate the home shows one combined total "≈ $X" with the rate written under it, and the month summary and the expenses donut count lira at the same rate. Without a rate nothing is combined. The switch "اعرض المجموع المحوّل" turns the combined total off. Balances always stay in their own currency
+- The rate is not fetched from the internet and not taken from the currency app: you type it
+- The backup file adds `rate` and `showTotal`. Older backups restore with no rate
+
 ## 1.4.0 (2026-12-07)
 
 - Daftar now keeps your money too, not only debts. The first screen is a new home, built to match the approved Stitch designs: "حساباتي" account cards (cash, Whish, a bank, each with its own dollar and lira balance), a month summary of income and expense with a $ / ل.ل switch, the last four movements, and a "الديون" card that opens the debts dashboard (the old home, now titled "الديون" with a back arrow)

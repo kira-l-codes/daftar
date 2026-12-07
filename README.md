@@ -2,7 +2,7 @@
 
 A simple Arabic ledger for tracking who owes you and who you owe. Android app, written in Kotlin with Jetpack Compose. Right-to-left, paper-like look, Western digits.
 
-- Accounts and money: cash, wallets and bank accounts with a balance per currency, income and expense with categories and sub-categories, transfers between accounts, a month summary and a calculator keypad. Debts stay one tap away on the home screen.
+- Accounts and money: cash, wallets and bank accounts with a balance per currency, income and expense with categories and sub-categories, transfers between accounts, a month summary, an optional combined total at one typed exchange rate, an expenses donut, an account page and a side drawer. Debts stay one tap away on the home screen.
 - Two currencies: US dollars and Lebanese lira. Each person has a separate balance per currency. Nothing is ever converted.
 - Add entries as "لي عنده" (he owes me) or "له عندي" (I owe him), edit them, delete with undo, close a balance.
 - Quick add: amount focused, direction preset, last currency remembered, one-tap settle ("تسديد سريع") that prefills from the person's balance, recent-people chips, optional due dates.

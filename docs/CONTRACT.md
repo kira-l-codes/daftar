@@ -20,4 +20,6 @@ Shared by the Android app and the web build. `docs/vectors.json` checks it.
 - The month summary adds income and expense of the movements dated in that month in one currency. Transfers count as neither.
 - Backup file: the `v:1` keys above plus `accounts`, `txs` and `cats`. A file without them restores with no accounts, and every debt row is read exactly as before.
 - The keypad expression: digits, one dot per number (two decimals), + - × ÷, × and ÷ first, a trailing operator ignored, division by zero is not an amount, the result is rounded half up to cents or whole lira and must be above zero.
+- (Android, 1.5) `rate` is whole Lebanese lira per one US dollar, 0 = not set, clamped to 0..100,000,000. `showTotal` (default true) turns the combined total off. Both are in the backup file next to `accounts`, `txs` and `cats`; a file without them reads as rate 0 and showTotal true.
+- Conversion: lira to US cents = lira x 100 / rate, rounded half up. The combined total is dollars plus converted lira. It is shown only when rate > 0 and showTotal is true. Month income and expense and the expenses donut (top-level categories, biggest first) use the same rule; without a rate the donut counts dollars only.
 

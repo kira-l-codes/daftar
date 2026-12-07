@@ -26,4 +26,11 @@
 - **Keypad keeps the Wallet-style layout the design showed.** The amount is an expression: × and ÷ before + and -, result rounded half up to cents or whole lira. The check key shows the result first when there is an operator.
 - **Month summary leaves transfers out.** A transfer is neither income nor expense.
 - **Web build not updated for accounts.** Same reason as the dashboard: review happens in Stitch and in the CI screenshots.
+- **Option B look for the whole app (1.5).** Kira chose "دفتر الألوان" from two Stitch options. One set of tokens (colours, 2px ink outline, 3dp hard shadow, 10dp corners) is applied through a single `hard()` modifier so every screen, including the older debts ones, shares it. No gradients and no premium banners.
+- **Cairo font, bundled (1.5).** The look needs bold rounded Arabic type that does not depend on the phone. Cairo is a variable font under the SIL Open Font License (`docs/FONT-Cairo-OFL.txt`), about 0.5 MB.
+- **One typed exchange rate, no auto-fetch (1.5).** Kira picks USD or LBP per amount, so there is no conversion per movement. A single rate (lira per dollar, whole number) is used only for the optional combined total, the month summary and the donut. It is typed because the currency app has no safe way to be read from here, and a wrong silent rate would show wrong money. It is shown wherever it is used. This replaces the 1.4 rule "no merged totals": totals are merged only when a rate is set, they are labelled "≈", and the per-currency balances are always shown too.
+- **Rate is kept in the backup (1.5).** `rate` and `showTotal` are two extra keys. `v` stays 1. A missing rate means 0, which means "not set".
+- **Transfers still never convert (1.5).** Same currency only, as in 1.4.
+- **The drawer lists only what exists (1.5).** The Wallet reference had more entries. Goals and budgets are shown as "قريباً" and do nothing, so the drawer does not promise features.
+- **Debts untouched (1.5).** The debts data, keys and wording ("لي عنده / له عندي") did not change, only the paint.
 

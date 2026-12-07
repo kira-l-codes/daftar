@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -169,7 +170,8 @@ class FlowTest {
 
     @Test fun theDebtsCardOpensTheDebtsList() {
         launch(twoAccounts, Route.Home)
-        compose.onNodeWithTag("debts-card").performScrollTo().performClick()
+        compose.onNodeWithTag("home-list").performScrollToNode(androidx.compose.ui.test.hasTestTag("debts-card"))
+        compose.onNodeWithTag("debts-card").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("+ قيد جديد").assertExists()
     }
