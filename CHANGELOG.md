@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0 (2026-12-07)
+
+- Debts and accounts are one: lending or borrowing can now move money in an account. A debt has four actions: سلّفت (I lent), استلفت (I borrowed), رجّعلي (he paid me back), رجّعت (I paid him back). The debt form picks the account ("من حساب" when money goes out, "إلى حساب" when it comes in) or "كاش بدون حساب" when no account is touched. The account is the one you used last, or the first one
+- A debt tied to an account changes that account's balance and shows in its movements, in all movements and in the last movements on the home screen (for example "سلّفت أحمد", red when money went out, green when it came in). It is not counted as an income or an expense, so budgets and reports do not change
+- The person page shows the account of each entry. An entry with no account has a "ربط بحساب" button that ties it to one (the account balance changes by that amount, and you are told so before you choose)
+- The debts card on the home screen shows لي عند الناس (green) and عليّ للناس (red) per currency, the net, and the nearest due date ("أقرب استحقاق"). The people list shows each person's due date
+- Debts you already have stay as they were: no account, dollars and lira apart, nothing moves when you update. The entry time (24 hours) is saved with new debts
+- Deleting an account no longer deletes the debts tied to it. They stay, with no account. Closing a person's balance only carries entries that have no account, so an account balance never changes by closing
+- The backup file adds optional `acc`, `tm` and `k` to a debt. `v` stays 1. Older backups load as before, with the debts unlinked
+- Not in this version: a reminder switch for a due date (the app has no notifications yet)
+
 ## 1.6.2 (2026-12-07)
 
 - New app icon: a cream notebook with an ink spine on a green and red diagonal (green for لي, red for عليّ). It is an adaptive icon, so it fits round and rounded-square launchers and takes the phone's colour when themed icons are on (Android 13 and later)

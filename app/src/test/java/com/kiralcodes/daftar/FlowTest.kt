@@ -96,7 +96,7 @@ class FlowTest {
         launch(start)
         compose.onNodeWithText("+ قيد جديد").performClick()
         typeName("sara ")
-        compose.onNode(hasText("له عندي", substring = true)).performClick()
+        compose.onNode(hasText("استلفت", substring = true)).performClick()
         typeAmount("5000")
         compose.onNodeWithText("ل.ل").performClick()
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
