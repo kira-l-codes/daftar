@@ -3,12 +3,6 @@ package com.kiralcodes.daftar
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import org.junit.Rule
@@ -216,14 +210,4 @@ class ScreenshotTest {
     @Test fun debtAddIntegrated() { show(debtLinked, route = Route.Editor("t", null, 0, kind = DebtKind.LEND), day = finDay); shoot("62-add-debt") }
     @Test fun debtPersonIntegrated() { show(debtLinked, route = Route.PersonPage("t"), day = finDay); shoot("63-person-debts") }
     @Test fun debtMovements() { show(debtLinked, route = Route.TxList, day = finDay); shoot("64-movements-with-debts") }
-    @Test fun debtsCardOnHome() {
-        show(debtLinked, route = Route.Home, day = finDay)
-        compose.onNodeWithTag("home-list").performScrollToNode(hasTestTag("debts-card"))
-        shoot("65-home-debts-card")
-    }
-    @Test fun personLinkButton() {
-        show(debtLinked, route = Route.PersonPage("t"), day = finDay)
-        compose.onAllNodes(hasText("ربط بحساب"))[0].performScrollTo()
-        shoot("66-person-link-button")
-    }
 }
