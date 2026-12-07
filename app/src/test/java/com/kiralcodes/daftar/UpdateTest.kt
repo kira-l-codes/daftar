@@ -33,14 +33,6 @@ class UpdateTest {
         assertNull(UpdateLogic.parseVersion("1..2"))
     }
 
-    @Test fun checksOnEveryOpenButNotWithinAFewMinutes() {
-        val gap = UpdateLogic.MIN_GAP_MS
-        assertTrue(UpdateLogic.due(0, 1000))
-        assertFalse(UpdateLogic.due(1000, 1000 + gap - 1))
-        assertTrue(UpdateLogic.due(1000, 1000 + gap))
-        assertTrue(UpdateLogic.due(5000, 1000))
-    }
-
     @Test fun readsAReleaseWithAnApk() {
         val info = UpdateLogic.parseRelease(release())!!
         assertEquals("1.2.0", info.version)

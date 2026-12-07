@@ -90,7 +90,13 @@ object Palette {
 }
 
 sealed interface Route {
+    /** The new home: accounts, month summary, last movements, debts card. */
     data object Home : Route
+    /** The debts dashboard (the home screen before 1.4). */
+    data object Debts : Route
+    data class TxEdit(val txId: String?, val kind: TxKind, val categories: Boolean = false) : Route
+    data class AccountEdit(val id: String?) : Route
+    data object TxList : Route
     data class PersonPage(val id: String) : Route
     data class Editor(val personId: String?, val entryId: String?, val dir: Int = 0, val settle: Boolean = false) : Route
     data object Menu : Route
@@ -130,6 +136,7 @@ fun DaftarScreen(
     onRestoreConfirm: () -> Unit = {},
     onRestoreCancel: () -> Unit = {},
     initialRoute: Route = Route.Home,
+    initialSheet: Boolean = false,
     initialCur: Cur? = null,
     lastBackupMs: Long = 0L,
     backupRemind: Boolean = true,
@@ -149,12 +156,17 @@ fun DaftarScreen(
     var cur by remember { mutableStateOf(initialCur) }
     var dismissedOpen by remember { mutableStateOf(-1) }
     var reportsBack by remember { mutableStateOf<Route>(Route.Menu) }
+    var menuBack by remember { mutableStateOf<Route>(Route.Home) }
+    var txBack by remember { mutableStateOf<Route>(Route.Home) }
 
     fun back() {
         route = when (val r = route) {
-            is Route.Editor -> if (r.personId != null) Route.PersonPage(r.personId) else Route.Home
+            is Route.Editor -> if (r.personId != null) Route.PersonPage(r.personId) else Route.Debts
+            is Route.PersonPage -> Route.Debts
             Route.Reports -> reportsBack
             Route.Updates -> Route.Menu
+            Route.Menu -> menuBack
+            is Route.TxEdit -> txBack
             else -> Route.Home
         }
     }
@@ -169,20 +181,52 @@ fun DaftarScreen(
                     label = "route",
                 ) { r ->
                     when (r) {
-                        Route.Home -> HomeScreen(
+                        Route.Home -> FinanceHome(
+                            data = data, today = today,
+                            onAccount = { route = Route.AccountEdit(it) },
+                            onTx = { txBack = Route.Home; route = Route.TxEdit(it, TxKind.EXPENSE) },
+                            onAllTx = { route = Route.TxList },
+                            onDebts = { route = Route.Debts },
+                            onAdd = { k -> txBack = Route.Home; route = Route.TxEdit(null, k) },
+                            onMenu = { menuBack = Route.Home; route = Route.Menu },
+                            onReports = { reportsBack = Route.Home; route = Route.Reports },
+                            banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
+                            onUpdate = { route = Route.Updates },
+                            onLater = { dismissedOpen = opens },
+                            lastBackupMs = lastBackupMs, backupRemind = backupRemind, initialSheet = initialSheet,
+                        )
+                        Route.Debts -> HomeScreen(
                             data = data, cur = cur, onCur = { cur = it },
                             onOpen = { route = Route.PersonPage(it) },
                             onAdd = { route = Route.Editor(null, null, 1) },
-                            onMenu = { route = Route.Menu },
-                            onReports = { reportsBack = Route.Home; route = Route.Reports },
+                            onMenu = { menuBack = Route.Debts; route = Route.Menu },
+                            onReports = { reportsBack = Route.Debts; route = Route.Reports },
+                            onBack = { route = Route.Home },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
                             onUpdate = { route = Route.Updates },
                             onLater = { dismissedOpen = opens },
                             lastBackupMs = lastBackupMs, backupRemind = backupRemind, today = today,
                         )
+                        is Route.TxEdit -> TxEditor(
+                            data = data, txId = r.txId, kind0 = r.kind, lastCur = lastCur, onLastCur = onLastCur, startInCategories = r.categories,
+                            today = today, newId = newId,
+                            onClose = { route = txBack },
+                            onSave = { next -> onChange(next); route = txBack },
+                            onChangeData = onChange,
+                            onNewAccount = { route = Route.AccountEdit(null) },
+                        )
+                        is Route.AccountEdit -> AccountForm(
+                            data = data, accId = r.id, newId = newId,
+                            onBack = { route = Route.Home },
+                            onSave = { next -> onChange(next); route = Route.Home },
+                        )
+                        Route.TxList -> TxListScreen(
+                            data = data, today = today, onBack = { route = Route.Home },
+                            onTx = { txBack = Route.TxList; route = Route.TxEdit(it, TxKind.EXPENSE) },
+                        )
                         is Route.PersonPage -> PersonScreen(
                             data = data, personId = r.id,
-                            onBack = { route = Route.Home },
+                            onBack = { route = Route.Debts },
                             onAdd = { dir -> route = Route.Editor(r.id, null, dir) },
                             onSettle = { route = Route.Editor(r.id, null, 0, settle = true) },
                             onEdit = { id -> route = Route.Editor(r.id, id, 0) },
@@ -200,7 +244,7 @@ fun DaftarScreen(
                         )
                         Route.Menu -> MenuScreen(
                             data = data, version = currentVersion, hasUpdate = updates.phase == UpdatePhase.AVAILABLE,
-                            onBack = { route = Route.Home },
+                            onBack = { route = menuBack },
                             onReports = { reportsBack = Route.Menu; route = Route.Reports }, onBackup = onBackup, onRestore = onRestore, onExport = onExport,
                             onUpdates = { route = Route.Updates },
                             lastBackupMs = lastBackupMs, backupRemind = backupRemind, onBackupRemind = onBackupRemind,
@@ -222,6 +266,7 @@ fun DaftarScreen(
                         text = {
                             Text(
                                 "في النسخة " + UiText.count(restorePreview.people.size, "شخص واحد", "أشخاص") + " و" + UiText.count(restorePreview.entries.size, "قيد واحد", "قيود") +
+                                    (if (restorePreview.accounts.isNotEmpty()) "، " + UiText.count(restorePreview.accounts.size, "حساب واحد", "حسابات") + " و" + UiText.count(restorePreview.txs.size, "حركة وحدة", "حركات") else "") +
                                     ". رح تنستبدل بياناتك الحالية فيها. إذا بدك تحتفظ بالحالية، احفظ نسخة احتياطية أول.",
                             )
                         },
@@ -247,7 +292,7 @@ private fun Paper(modifier: Modifier = Modifier, content: @Composable () -> Unit
 }
 
 @Composable
-private fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true) {
+internal fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true) {
     val shape = RoundedCornerShape(12.dp)
     val base = modifier.height(48.dp).clip(shape)
     val styled = if (filled) base.background(Palette.Ink) else base.background(Palette.Chip)
@@ -257,7 +302,7 @@ private fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier = Mo
 }
 
 @Composable
-private fun Segment(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun Segment(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.clip(RoundedCornerShape(10.dp)).background(Palette.Chip).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         options.forEachIndexed { i, label ->
             val on = i == selected
@@ -270,7 +315,7 @@ private fun Segment(options: List<String>, selected: Int, onSelect: (Int) -> Uni
 }
 
 @Composable
-private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+internal fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) Palette.Ink else Palette.Chip).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
@@ -278,7 +323,7 @@ private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TopBar(title: String, onBack: () -> Unit) {
+internal fun TopBar(title: String, onBack: () -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("\u2192  رجوع", color = Palette.Ink, fontSize = 16.sp, modifier = Modifier.defaultMinSize(minHeight = 44.dp).clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 4.dp))
@@ -310,7 +355,7 @@ object ThousandsTransform : androidx.compose.ui.text.input.VisualTransformation 
 }
 
 @Composable
-private fun TextBox(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text, singleLine: Boolean = true, size: Int = 17, transform: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None) {
+internal fun TextBox(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text, singleLine: Boolean = true, size: Int = 17, transform: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None) {
     BasicTextField(
         value = value, onValueChange = onChange, singleLine = singleLine, visualTransformation = transform,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
@@ -327,7 +372,7 @@ private fun TextBox(value: String, onChange: (String) -> Unit, placeholder: Stri
 }
 
 @Composable
-private fun Labeled(label: String, content: @Composable () -> Unit) {
+internal fun Labeled(label: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Text(label, color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp, start = 2.dp))
         content()
@@ -335,7 +380,7 @@ private fun Labeled(label: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Boxed(content: @Composable () -> Unit) {
+internal fun Boxed(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Card).border(1.dp, Palette.Line, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) { content() }
 }
 
@@ -404,7 +449,7 @@ private fun PersonScreen(
             text = { Text("رح تنحذف كل قيوده (" + UiText.count(mine.size, "قيد واحد", "قيود") + "). ما بتقدر ترجّعها إلا من نسخة احتياطية.") },
             confirmButton = {
                 TextButton(onClick = {
-                    onChange(LedgerData(data.people.filterNot { it.id == personId }, data.entries.filterNot { it.p == personId }))
+                    onChange(data.copy(people = data.people.filterNot { it.id == personId }, entries = data.entries.filterNot { it.p == personId }))
                     deletePerson = false
                     onBack()
                 }) { Text("حذف", color = Palette.Red) }
@@ -515,7 +560,7 @@ private fun EditorScreen(
         val entry = Entry(existing?.id ?: newId(), pid, cur, minor, dir, iso, note.trim().take(200), due?.toString() ?: "")
         val entries = if (existing != null) data.entries.map { if (it.id == existing.id) entry else it } else data.entries + entry
         if (existing == null) onLastCur(cur)
-        onSave(LedgerData(people, entries), pid)
+        onSave(data.copy(people = people, entries = entries), pid)
     }
 
     if (existing == null) {

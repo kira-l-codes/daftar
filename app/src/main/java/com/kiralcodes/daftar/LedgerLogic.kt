@@ -20,7 +20,14 @@ data class Person(val id: String, val name: String)
 /** s = 1: he owes me ("لي عنده"). s = -1: I owe him ("له عندي"). a is always positive. */
 data class Entry(val id: String, val p: String, val c: Cur, val a: Long, val s: Int, val d: String, val n: String = "", val due: String = "")
 
-data class LedgerData(val people: List<Person> = emptyList(), val entries: List<Entry> = emptyList())
+/** Everything the app keeps. The debts part (people, entries) is unchanged since 1.0; accounts, txs and cats arrived in 1.4. */
+data class LedgerData(
+    val people: List<Person> = emptyList(),
+    val entries: List<Entry> = emptyList(),
+    val accounts: List<Account> = emptyList(),
+    val txs: List<Tx> = emptyList(),
+    val cats: List<Category> = emptyList(),
+)
 
 data class Totals(val owed: Long, val owe: Long, val net: Long)
 
@@ -304,7 +311,16 @@ object Ledger {
         data.entries.forEach { e ->
             entries.put(JSONObject().put("id", e.id).put("p", e.p).put("c", e.c.id).put("a", e.a).put("s", e.s).put("d", e.d).put("n", e.n).put("due", e.due))
         }
-        return JSONObject().put("v", 1).put("people", people).put("entries", entries).toString()
+        val accounts = JSONArray()
+        data.accounts.forEach { a -> accounts.put(JSONObject().put("id", a.id).put("name", a.name).put("ou", a.openUsd).put("ol", a.openLbp)) }
+        val txs = JSONArray()
+        data.txs.forEach { t ->
+            txs.put(JSONObject().put("id", t.id).put("k", t.kind.id).put("acc", t.acc).put("to", t.to).put("c", t.c.id).put("a", t.a).put("cat", t.cat).put("d", t.d).put("n", t.n))
+        }
+        val cats = JSONArray()
+        data.cats.forEach { c -> cats.put(JSONObject().put("id", c.id).put("name", c.name).put("parent", c.parent).put("inc", c.income)) }
+        // "v" stays 1: the debts part is read the same way by every version, and older apps ignore the extra lists.
+        return JSONObject().put("v", 1).put("people", people).put("entries", entries).put("accounts", accounts).put("txs", txs).put("cats", cats).toString()
     }
 
     /** Null when the text cannot be read at all. Bad rows are dropped. */
@@ -335,7 +351,44 @@ object Ledger {
                 if (due.isNotEmpty() && !validDate(due)) continue
                 entries.add(Entry(id, o.getString("p"), cur, a, s, d, o.optString("n", "").take(200), due))
             }
-            LedgerData(people, entries)
+            val accounts = ArrayList<Account>()
+            val accIds = HashSet<String>()
+            val aa = root.optJSONArray("accounts") ?: JSONArray()
+            for (i in 0 until aa.length()) {
+                val o = aa.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                val name = o.optString("name", "").trim()
+                if (id.isEmpty() || name.isEmpty() || !accIds.add(id)) continue
+                accounts.add(Account(id, name.take(40), o.optLong("ou", 0L).coerceAtLeast(0L), o.optLong("ol", 0L).coerceAtLeast(0L)))
+            }
+            val txs = ArrayList<Tx>()
+            val txIds = HashSet<String>()
+            val ta = root.optJSONArray("txs") ?: JSONArray()
+            for (i in 0 until ta.length()) {
+                val o = ta.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                val kind = TxKind.of(o.optString("k", "")) ?: continue
+                val cur = Cur.of(o.optString("c", "")) ?: continue
+                val acc = o.optString("acc", "")
+                val to = o.optString("to", "")
+                val a = o.optLong("a", 0L)
+                val d = o.optString("d", "")
+                if (id.isEmpty() || id in txIds || acc !in accIds || a <= 0 || !validDate(d)) continue
+                if (kind == TxKind.TRANSFER && (to !in accIds || to == acc)) continue
+                txIds.add(id)
+                txs.add(Tx(id, kind, acc, if (kind == TxKind.TRANSFER) to else "", cur, a, if (kind == TxKind.TRANSFER) "" else o.optString("cat", "").take(60), d, o.optString("n", "").take(200)))
+            }
+            val cats = ArrayList<Category>()
+            val catIds = HashSet<String>()
+            val ca = root.optJSONArray("cats") ?: JSONArray()
+            for (i in 0 until ca.length()) {
+                val o = ca.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                val name = o.optString("name", "").trim()
+                if (id.isEmpty() || name.isEmpty() || !catIds.add(id)) continue
+                cats.add(Category(id, name.take(40), o.optString("parent", ""), o.optBoolean("inc", false)))
+            }
+            LedgerData(people, entries, accounts, txs, cats)
         } catch (e: Exception) {
             null
         }

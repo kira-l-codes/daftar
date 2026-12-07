@@ -50,7 +50,7 @@ private val AddGreenBg = Color(0xFFADEEC7)
 private val AddGreenText = Color(0xFF002112)
 private val AddRedBg = Color(0xFFFFDAD6)
 private val AddRedText = Color(0xFF410002)
-private val Months = listOf("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")
+internal val Months = listOf("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")
 
 /** "24 أيار 2024": day, Arabic month name, year, Western digits. Falls back to the stored text for a bad date. */
 internal fun arabicDate(iso: String): String {
@@ -230,7 +230,7 @@ private fun ActionButton(mark: String?, text: String, bg: Color, border: Color, 
 // ---------- icons, drawn so no icon library is needed ----------
 
 @Composable
-private fun ArrowIcon() {
+internal fun ArrowIcon() {
     Canvas(Modifier.size(24.dp)) {
         val u = size.width / 24f
         val c = D.OnSurface

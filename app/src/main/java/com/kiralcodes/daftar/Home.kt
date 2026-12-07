@@ -109,7 +109,7 @@ internal fun Rule(modifier: Modifier = Modifier) {
 // ---------- header icons: an open book and a gear, drawn here so no icon library is needed ----------
 
 @Composable
-private fun BookIcon() {
+internal fun BookIcon() {
     Canvas(Modifier.size(24.dp)) {
         val u = size.width / 24f
         val st = Stroke(width = 1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -122,7 +122,7 @@ private fun BookIcon() {
 }
 
 @Composable
-private fun GearIcon() {
+internal fun GearIcon() {
     Canvas(Modifier.size(24.dp)) {
         val u = size.width / 24f
         val c = D.OnVariant
@@ -143,7 +143,7 @@ private fun GearIcon() {
 @Composable
 internal fun HomeScreen(
     data: LedgerData, cur: Cur?, onCur: (Cur) -> Unit,
-    onOpen: (String) -> Unit, onAdd: () -> Unit, onMenu: () -> Unit, onReports: () -> Unit,
+    onOpen: (String) -> Unit, onAdd: () -> Unit, onMenu: () -> Unit, onReports: () -> Unit, onBack: () -> Unit,
     banner: ReleaseInfo?, onUpdate: () -> Unit, onLater: () -> Unit,
     lastBackupMs: Long, backupRemind: Boolean, today: () -> LocalDate,
 ) {
@@ -157,11 +157,16 @@ internal fun HomeScreen(
 
     Box(Modifier.fillMaxSize().background(D.Surface)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            // 1) Header
-            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onReports), contentAlignment = Alignment.Center) { BookIcon() }
-                Text("دفتر", color = D.OnSurface, fontFamily = Display, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) { GearIcon() }
+            // 1) Header: back to the new home, the title, then reports and settings
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { ArrowIcon() }
+                }
+                Text("الديون", color = D.OnSurface, fontFamily = Display, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onReports), contentAlignment = Alignment.Center) { BookIcon() }
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) { GearIcon() }
+                }
             }
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -192,7 +197,7 @@ internal fun HomeScreen(
 }
 
 /** The design has no backup line. A red line shows only when a backup is overdue, so the reminder setting in the menu keeps working. */
-private fun backupWarning(lastBackupMs: Long, remind: Boolean, hasEntries: Boolean, today: () -> LocalDate): String? {
+internal fun backupWarning(lastBackupMs: Long, remind: Boolean, hasEntries: Boolean, today: () -> LocalDate): String? {
     if (!remind || !hasEntries) return null
     val days = if (lastBackupMs <= 0L) -1 else ((today().toEpochDay() - java.time.Instant.ofEpochMilli(lastBackupMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()).toInt()).coerceAtLeast(0)
     if (days in 0..7) return null

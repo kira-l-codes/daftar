@@ -57,13 +57,14 @@ class ScreenshotTest {
     private val today = { LocalDate.of(2026, 12, 1) }
 
     private fun show(
-        d: LedgerData = data, route: Route = Route.Home, cur: Cur? = null,
+        d: LedgerData = data, route: Route = Route.Debts, cur: Cur? = null,
         restore: LedgerData? = null, updates: UpdateUiState = UpdateUiState(), opens: Int = 0,
+        day: LocalDate = LocalDate.of(2026, 12, 1), sheet: Boolean = false,
     ) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             DaftarScreen(
-                data = d, onChange = {}, today = today, initialRoute = route, initialCur = cur,
+                data = d, onChange = {}, today = { day }, initialRoute = route, initialSheet = sheet, initialCur = cur,
                 restorePreview = restore, updates = updates, currentVersion = "1.0.0", opens = opens,
             )
         }
@@ -129,4 +130,37 @@ class ScreenshotTest {
         compose.setContent { LockScreen(onUnlock = { false }, onFingerprint = {}) }
         shoot("19-lock")
     }
+
+    // ---------- accounts and expenses (1.4), made-up data in the spirit of the approved Stitch screens ----------
+
+    private val financeData = LedgerData(
+        designData.people, designData.entries,
+        accounts = listOf(
+            Account("a1", "كاش", openUsd = 47_500, openLbp = 3_650_000),
+            Account("a2", "Whish", openUsd = 132_000),
+            Account("a3", "حساب البنك", openUsd = 164_500),
+        ),
+        txs = listOf(
+            Tx("t1", TxKind.EXPENSE, "a3", "", Cur.USD, 59_500, "home", "2026-12-01", "إيجار"),
+            Tx("t2", TxKind.INCOME, "a3", "", Cur.USD, 125_000, "freelance", "2026-12-01"),
+            Tx("t3", TxKind.INCOME, "a3", "", Cur.USD, 60_000, "salary", "2026-12-01"),
+            Tx("t4", TxKind.EXPENSE, "a2", "", Cur.USD, 4_000, "net", "2026-11-30"),
+            Tx("t5", TxKind.EXPENSE, "a1", "", Cur.LBP, 450_000, "transport", "2026-12-02"),
+            Tx("t6", TxKind.EXPENSE, "a1", "", Cur.USD, 2_500, "food.grocery", "2026-12-03"),
+        ),
+    )
+    private val finDay = LocalDate.of(2026, 12, 3)
+
+    @Test fun financeHome() { show(financeData, route = Route.Home, day = finDay); shoot("30-finance-home") }
+    @Test fun financeHomeSheet() { show(financeData, route = Route.Home, day = finDay, sheet = true); shoot("31-finance-home-sheet") }
+    @Test fun financeHomeEmpty() { show(LedgerData(), route = Route.Home, day = finDay); shoot("32-finance-home-empty") }
+    @Test fun addExpense() { show(financeData, route = Route.TxEdit(null, TxKind.EXPENSE), day = finDay); shoot("33-add-expense") }
+    @Test fun addIncome() { show(financeData, route = Route.TxEdit(null, TxKind.INCOME), day = finDay); shoot("34-add-income") }
+    @Test fun addTransfer() { show(financeData, route = Route.TxEdit(null, TxKind.TRANSFER), day = finDay); shoot("35-add-transfer") }
+    @Test fun editExpense() { show(financeData, route = Route.TxEdit("t6", TxKind.EXPENSE), day = finDay); shoot("36-edit-expense") }
+    @Test fun categories() { show(financeData, route = Route.TxEdit(null, TxKind.EXPENSE, categories = true), day = finDay); shoot("37-categories") }
+    @Test fun accountNew() { show(financeData, route = Route.AccountEdit(null), day = finDay); shoot("38-account-new") }
+    @Test fun accountEdit() { show(financeData, route = Route.AccountEdit("a1"), day = finDay); shoot("39-account-edit") }
+    @Test fun allMovements() { show(financeData, route = Route.TxList, day = finDay); shoot("40-all-movements") }
+    @Test fun debtsFromHome() { show(financeData, route = Route.Debts, day = finDay); shoot("41-debts") }
 }

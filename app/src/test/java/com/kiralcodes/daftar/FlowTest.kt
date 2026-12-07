@@ -1,6 +1,10 @@
 package com.kiralcodes.daftar
 
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -28,7 +32,7 @@ class FlowTest {
     private var saved: LedgerData? = null
     private var ids = 0
 
-    private fun launch(start: LedgerData = LedgerData()) {
+    private fun launch(start: LedgerData = LedgerData(), initial: Route = Route.Debts) {
         compose.setContent {
             val d = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(start) }
             DaftarScreen(
@@ -37,6 +41,7 @@ class FlowTest {
                 today = { LocalDate.of(2026, 12, 1) },
                 newId = { "id" + (++ids) },
                 currentVersion = "1.0.0",
+                initialRoute = initial,
             )
         }
     }
@@ -114,5 +119,73 @@ class FlowTest {
         compose.waitForIdle()
         assertEquals(900000L, saved!!.entries[0].a)
         assertEquals(Cur.LBP, saved!!.entries[0].c)
+    }
+
+    // ---------- accounts and expenses (1.4) ----------
+
+    private val twoAccounts = LedgerData(accounts = listOf(Account("a1", "كاش", 10000, 0), Account("a2", "Whish", 5000, 0)))
+
+    @Test fun addingAnExpenseFromTheNewHomeMovesTheAccountBalance() {
+        launch(twoAccounts, Route.Home)
+        compose.onNodeWithTag("add-record").performClick()
+        compose.onAllNodesWithText("مصروف").onLast().performClick()
+        compose.onNodeWithText("2").performClick()
+        compose.onNodeWithText("5").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        val tx = saved!!.txs.single()
+        assertEquals(TxKind.EXPENSE, tx.kind)
+        assertEquals(2500L, tx.a)
+        assertEquals("a1", tx.acc)
+        assertEquals("2026-12-01", tx.d)
+        assertEquals(10000 - 2500L, Finance.balance(saved!!, "a1", Cur.USD))
+        assertEquals(5000L, Finance.balance(saved!!, "a2", Cur.USD))
+    }
+
+    @Test fun aTransferMovesMoneyBetweenTwoAccounts() {
+        launch(twoAccounts, Route.Home)
+        compose.onNodeWithTag("add-record").performClick()
+        compose.onNodeWithText("تحويل بين الحسابات").performClick()
+        compose.onNodeWithText("5").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        val tx = saved!!.txs.single()
+        assertEquals(TxKind.TRANSFER, tx.kind)
+        assertEquals("a1", tx.acc)
+        assertEquals("a2", tx.to)
+        assertEquals(500L, tx.a)
+        assertEquals(10000 - 500L, Finance.balance(saved!!, "a1", Cur.USD))
+        assertEquals(5000 + 500L, Finance.balance(saved!!, "a2", Cur.USD))
+    }
+
+    @Test fun nothingIsSavedWithoutAnAmount() {
+        launch(twoAccounts, Route.Home)
+        compose.onNodeWithTag("add-record").performClick()
+        compose.onAllNodesWithText("مصروف").onLast().performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        assertEquals(null, saved)
+        compose.onNodeWithText("اكتب مبلغاً صحيحاً.").assertExists()
+    }
+
+    @Test fun theDebtsCardOpensTheDebtsList() {
+        launch(twoAccounts, Route.Home)
+        compose.onNodeWithText("الديون").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("+ قيد جديد").assertExists()
+    }
+
+    @Test fun addingADebtKeepsTheAccountsAndMovements() {
+        val start = twoAccounts.copy(txs = listOf(Tx("t1", TxKind.EXPENSE, "a1", "", Cur.USD, 100, "food", "2026-12-01")))
+        launch(start, Route.Debts)
+        compose.onNodeWithText("+ قيد جديد").performClick()
+        typeName("سارة")
+        typeAmount("120")
+        compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
+        compose.waitForIdle()
+        val d = saved!!
+        assertEquals(listOf("سارة"), d.people.map { it.name })
+        assertEquals(start.accounts, d.accounts)
+        assertEquals(start.txs, d.txs)
     }
 }
