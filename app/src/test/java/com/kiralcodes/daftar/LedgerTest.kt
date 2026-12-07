@@ -151,4 +151,44 @@ class TypingTest {
         for (t in listOf("100000", "900000", "1234567")) assertEquals(t.toLong(), Ledger.parseAmount(Ledger.groupTyping(t), Cur.LBP))
         assertEquals(123456789L, Ledger.parseAmount(Ledger.groupTyping("1234567.89"), Cur.USD))
     }
+
+    // ----- home dashboard: donut shares and balance chart -----
+
+    private val b = Person("b", "بسام")
+    private val c = Person("c", "جميل")
+
+    @Test fun debtSharesListOpenBalancesBiggestFirstAndKeepDirection() {
+        val es = listOf(
+            Entry("1", "a", Cur.USD, 12000, 1, "2026-05-01"), Entry("2", "b", Cur.USD, 30000, -1, "2026-05-01"),
+            Entry("3", "c", Cur.USD, 5000, 1, "2026-05-01"), Entry("4", "c", Cur.USD, 5000, -1, "2026-05-02"),
+            Entry("5", "a", Cur.LBP, 900_000, 1, "2026-05-01"),
+        )
+        val usd = Ledger.debtShares(listOf(a, b, c), es, Cur.USD)
+        assertEquals(listOf("b", "a"), usd.map { it.pid })
+        assertEquals(listOf(30000L, 12000L), usd.map { it.amount })
+        assertEquals(listOf(false, true), usd.map { it.owed })
+        assertEquals(listOf("a"), Ledger.debtShares(listOf(a, b, c), es, Cur.LBP).map { it.pid })
+        assertTrue(Ledger.debtShares(listOf(a), emptyList(), Cur.USD).isEmpty())
+    }
+
+    @Test fun balanceSeriesIsTheRunningBalanceEndingToday() {
+        val today = java.time.LocalDate.of(2026, 12, 1)
+        val es = listOf(
+            Entry("1", "a", Cur.USD, 10000, 1, "2026-10-20"), Entry("2", "a", Cur.USD, 4000, -1, "2026-11-25"),
+            Entry("3", "b", Cur.USD, 7000, 1, "2026-12-01"), Entry("4", "a", Cur.LBP, 500, 1, "2026-11-01"),
+        )
+        val all = Ledger.balanceSeries(es, null, Cur.USD, today, ChartRange.MONTH)
+        assertEquals(Ledger.CHART_POINTS, all.size)
+        assertEquals(listOf(10000L, 10000L, 10000L, 10000L, 6000L, 13000L), all)
+        assertEquals(listOf(10000L, 10000L, 10000L, 10000L, 6000L, 6000L), Ledger.balanceSeries(es, setOf("a"), Cur.USD, today, ChartRange.MONTH))
+        assertEquals(List(6) { 0L }, Ledger.balanceSeries(emptyList(), null, Cur.LBP, today, ChartRange.YEAR))
+        assertEquals(500L, Ledger.balanceSeries(es, null, Cur.LBP, today, ChartRange.THREE_MONTHS).last())
+    }
+
+    @Test fun agoTextReadsAWholeWeekAsOneWeek() {
+        assertEquals("منذ يومين", Ledger.agoText(2))
+        assertEquals("منذ أسبوع", Ledger.agoText(7))
+        assertEquals("منذ 10 أيام", Ledger.agoText(10))
+        assertEquals("منذ 12 يوم", Ledger.agoText(12))
+    }
 }

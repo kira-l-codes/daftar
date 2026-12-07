@@ -57,27 +57,40 @@ class ScreenshotTest {
     private val today = { LocalDate.of(2026, 12, 1) }
 
     private fun show(
-        d: LedgerData = data, route: Route = Route.Home, cur: Cur? = null, sort: SortBy = SortBy.DATE, query: String = "",
+        d: LedgerData = data, route: Route = Route.Home, cur: Cur? = null,
         restore: LedgerData? = null, updates: UpdateUiState = UpdateUiState(), opens: Int = 0,
     ) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             DaftarScreen(
-                data = d, onChange = {}, today = today, initialRoute = route, initialCur = cur, initialSort = sort, initialQuery = query,
+                data = d, onChange = {}, today = today, initialRoute = route, initialCur = cur,
                 restorePreview = restore, updates = updates, currentVersion = "1.0.0", opens = opens,
             )
         }
     }
 
     @Test fun home() { show(); shoot("01-home") }
-    @Test fun homeDollarsOnly() { show(cur = Cur.USD, sort = SortBy.BALANCE); shoot("02-home-dollars") }
-    @Test fun homeSearch() { show(query = "قرض"); shoot("03-home-search") }
+    @Test fun homeLira() { show(cur = Cur.LBP); shoot("02-home-lira") }
     @Test fun homeEmpty() { show(LedgerData()); shoot("04-home-empty") }
     @Test fun person() { show(route = Route.PersonPage("p1")); shoot("05-person") }
     @Test fun personOneCurrency() { show(route = Route.PersonPage("p2")); shoot("06-person-single") }
     @Test fun addEntry() { show(route = Route.Editor(null, null, 0)); shoot("07-add-entry") }
     @Test fun addEntryForPerson() { show(route = Route.Editor("p1", null, -1), cur = Cur.LBP); shoot("08-add-entry-person") }
     @Test fun editEntry() { show(route = Route.Editor("p1", "e1", 0)); shoot("09-edit-entry") }
+    // The made-up people from the approved Stitch screen, for a side-by-side check of the home dashboard.
+    private val designData = LedgerData(
+        listOf(Person("t", "طارق"), Person("a", "عبد الرحمن"), Person("k", "خالد"), Person("f", "فهد")),
+        listOf(
+            Entry("d1", "t", Cur.USD, 10000, 1, "2026-10-20"), Entry("d2", "a", Cur.USD, 12000, 1, "2026-11-05"),
+            Entry("d3", "f", Cur.USD, 35000, 1, "2026-11-21"), Entry("d4", "k", Cur.USD, 21000, -1, "2026-11-24"),
+            Entry("d5", "t", Cur.USD, 28000, 1, "2026-11-29"),
+            Entry("d6", "t", Cur.LBP, 5_200_000, 1, "2026-11-29"), Entry("d7", "a", Cur.LBP, 9_300_000, 1, "2026-11-27"),
+            Entry("d8", "k", Cur.LBP, 1_500_000, -1, "2026-11-24"), Entry("d9", "f", Cur.LBP, 4_700_000, -1, "2026-11-21"),
+        ),
+    )
+    @Test fun homeDesign() { show(designData); shoot("20-home-design") }
+    @Test fun homeDesignLira() { show(designData, cur = Cur.LBP); shoot("21-home-design-lira") }
+
     private val phoneData = LedgerData(
         listOf(Person("a", "محمد خالد"), Person("b", "حسن عبدالله")),
         listOf(Entry("1", "a", Cur.USD, 5000, 1, "2026-12-01", "قرض"), Entry("2", "a", Cur.LBP, 1_000_000, 1, "2026-12-01", "فاتورة"), Entry("3", "b", Cur.USD, 10000, -1, "2026-12-01")),

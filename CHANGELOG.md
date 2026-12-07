@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 
+
+- New home screen, built to match the approved Stitch design: a strip of people (tap one to focus the whole screen on them), a dollar card and a lira card side by side, a donut of how the debts split between people, a balance-over-time line (month, 3 months, year) and the list of accounts
+- The donut and the line follow the $ / ل.ل switch on the donut card, so the two currencies are never mixed. The line title shows which currency it is
+- Header icons: the book opens the reports, the gear opens the settings
+- Removed from the home screen to match the design: the search box, the sort chips, the currency filter and the quick-add chips. The backup line now shows only when a backup is overdue
+- Total cards no longer show a net figure
+
 ## 1.1.1 
 
 - The home list scrolls fully clear of the quick-add chips, so the last person is no longer hidden behind them

@@ -51,7 +51,7 @@ class FlowTest {
 
     @Test fun addingAnEntryCreatesPersonAndBalance() {
         launch()
-        compose.onNodeWithText("+  قيد جديد").performClick()
+        compose.onNodeWithText("+ قيد جديد").performClick()
         typeName("سارة")
         typeAmount("120.5")
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
@@ -68,7 +68,7 @@ class FlowTest {
 
     @Test fun missingAmountShowsAMessageAndSavesNothing() {
         launch()
-        compose.onNodeWithText("+  قيد جديد").performClick()
+        compose.onNodeWithText("+ قيد جديد").performClick()
         typeName("سارة")
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
         compose.onNode(hasText("اكتب مبلغ", substring = true)).assertExists()
@@ -77,7 +77,7 @@ class FlowTest {
 
     @Test fun directionIsPresetForANewEntry() {
         launch()
-        compose.onNodeWithText("+  قيد جديد").performClick()
+        compose.onNodeWithText("+ قيد جديد").performClick()
         typeName("سارة")
         typeAmount("50")
         compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
@@ -88,7 +88,7 @@ class FlowTest {
     @Test fun existingNameReusesThePerson() {
         val start = LedgerData(listOf(Person("p1", "Sara")), emptyList())
         launch(start)
-        compose.onNodeWithText("+  قيد جديد").performClick()
+        compose.onNodeWithText("+ قيد جديد").performClick()
         typeName("sara ")
         compose.onNode(hasText("له عندي", substring = true)).performClick()
         typeAmount("5000")
@@ -105,7 +105,7 @@ class FlowTest {
 
     @Test fun amountShowsThousandsWhileTypingAndSavesThePlainNumber() {
         launch()
-        compose.onNodeWithText("+  قيد جديد").performClick()
+        compose.onNodeWithText("+ قيد جديد").performClick()
         typeName("سارة")
         compose.onNodeWithText("ل.ل").performClick()
         typeAmount("900000")

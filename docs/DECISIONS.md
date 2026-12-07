@@ -13,3 +13,5 @@
 - **Public repository.** Needed for the in-app update check, which reads GitHub Releases without a token.
 - **Shared test vectors.** One JSON file runs in Kotlin and JavaScript so the two implementations cannot drift.
 - **Design.** Made in Google Stitch, then simplified: Stitch's extra screens and widgets were removed.
+- **Home dashboard follows the Stitch screen exactly (1.2).** People strip, two currency cards, debts donut, balance line, accounts list, one add button. Search, sort chips and quick-add chips left the home screen because the design has none of them. The donut and line share one $ / ل.ل switch so currencies never mix. The donut ranks people by the size of their open balance; green or red shows the side. The line starts from what was already owed before the period.
+- **Web build not updated for the dashboard.** The web build only exists to review designs and the design review now happens in Stitch and in the CI screenshots.

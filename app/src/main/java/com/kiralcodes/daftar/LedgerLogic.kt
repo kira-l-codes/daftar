@@ -26,6 +26,12 @@ data class Totals(val owed: Long, val owe: Long, val net: Long)
 
 enum class SortBy { NAME, BALANCE, DATE }
 
+/** The span the home balance chart covers, counted back from today. */
+enum class ChartRange(val days: Int) { MONTH(28), THREE_MONTHS(91), YEAR(365) }
+
+/** One person's open balance in one currency, for the debts donut. [owed] is true when he owes me. */
+data class DebtShare(val pid: String, val amount: Long, val owed: Boolean)
+
 /** Pure rules, no Android: the same as web/logic.js, both run docs/vectors.json. */
 object Ledger {
     const val CARRY = "رصيد مُغلق"
@@ -161,6 +167,36 @@ object Ledger {
         }
         return sorted.map { it.id }
     }
+
+    /** Everyone with an open balance in [cur], biggest first (ties by name, then id). Sizes ignore direction: the donut shows who the money is with. */
+    fun debtShares(people: List<Person>, entries: List<Entry>, cur: Cur): List<DebtShare> =
+        people.mapNotNull { p ->
+            val b = balance(entries, p.id, cur)
+            if (b == 0L) null else Triple(p, Math.abs(b), b > 0)
+        }
+            .sortedWith(compareBy<Triple<Person, Long, Boolean>>({ -it.second }, { it.first.name.lowercase() }, { it.first.id }))
+            .map { DebtShare(it.first.id, it.second, it.third) }
+
+    const val CHART_POINTS = 6
+
+    /**
+     * The running balance in [cur] at [CHART_POINTS] evenly spaced days, the last one being [today]. Entries before the window count,
+     * so the line starts from what was already owed. [pids] null means everyone. Net sign: positive = owed to me.
+     */
+    fun balanceSeries(entries: List<Entry>, pids: Set<String>?, cur: Cur, today: LocalDate, range: ChartRange): List<Long> {
+        val mine = entries.filter { it.c == cur && (pids == null || it.p in pids) && validDate(it.d) }
+            .map { LocalDate.parse(it.d) to it.s * it.a }
+        val out = ArrayList<Long>(CHART_POINTS)
+        for (i in 0 until CHART_POINTS) {
+            val back = Math.round(range.days.toDouble() * (CHART_POINTS - 1 - i) / (CHART_POINTS - 1)).toInt()
+            val day = today.minusDays(back.toLong())
+            out.add(mine.filter { !it.first.isAfter(day) }.sumOf { it.second })
+        }
+        return out
+    }
+
+    /** "آخر قيد" age: like the backup text, but a whole week reads "منذ أسبوع". */
+    fun agoText(days: Int): String = if (days == 7) "منذ أسبوع" else backupAgeText(days)
 
     /** Replaces one person's entries in one currency with a single carried balance (or nothing when it is zero). */
     fun closeBalance(entries: List<Entry>, pid: String, cur: Cur, date: String, newId: String): List<Entry> {

@@ -3,12 +3,12 @@
 A simple Arabic ledger for tracking who owes you and who you owe. Android app, written in Kotlin with Jetpack Compose. Right-to-left, paper-like look, Western digits.
 
 - Two currencies: US dollars and Lebanese lira. Each person has a separate balance per currency. Nothing is ever converted.
-- Add entries as "لي عنده" (he owes me) or "له عندي" (I owe him), edit them, delete with undo, close a balance, search and sort.
+- Add entries as "لي عنده" (he owes me) or "له عندي" (I owe him), edit them, delete with undo, close a balance.
 - Quick add: amount focused, direction preset, last currency remembered, one-tap settle ("تسديد سريع") that prefills from the person's balance, recent-people chips, optional due dates.
 - Settled people show a green "مسدّد ✓" badge.
 - Share an account statement as text or save it as a PDF with the running balance after each entry.
 - Remind a person over WhatsApp with a ready polite text of the open balances.
-- Backup to a JSON file, restore from one (with a preview), export all entries as CSV. The home screen shows how old the last backup is and turns red when it is overdue.
+- Backup to a JSON file, restore from one (with a preview), export all entries as CSV. The home screen shows a red line when a backup is overdue.
 - Optional app lock: a PIN (4-8 digits, stored as a salted hash) or the fingerprint. Off by default.
 - Single user, all data stays on the phone. No accounts, ads or analytics.
 - Checks GitHub Releases for a newer version every time the app opens and installs it in place.

@@ -131,8 +131,6 @@ fun DaftarScreen(
     onRestoreCancel: () -> Unit = {},
     initialRoute: Route = Route.Home,
     initialCur: Cur? = null,
-    initialSort: SortBy = SortBy.DATE,
-    initialQuery: String = "",
     lastBackupMs: Long = 0L,
     backupRemind: Boolean = true,
     onBackupRemind: (Boolean) -> Unit = {},
@@ -149,14 +147,14 @@ fun DaftarScreen(
 ) {
     var route by remember { mutableStateOf(initialRoute) }
     var cur by remember { mutableStateOf(initialCur) }
-    var sort by remember { mutableStateOf(initialSort) }
-    var query by remember { mutableStateOf(initialQuery) }
     var dismissedOpen by remember { mutableStateOf(-1) }
+    var reportsBack by remember { mutableStateOf<Route>(Route.Menu) }
 
     fun back() {
         route = when (val r = route) {
             is Route.Editor -> if (r.personId != null) Route.PersonPage(r.personId) else Route.Home
-            Route.Reports, Route.Updates -> Route.Menu
+            Route.Reports -> reportsBack
+            Route.Updates -> Route.Menu
             else -> Route.Home
         }
     }
@@ -172,12 +170,11 @@ fun DaftarScreen(
                 ) { r ->
                     when (r) {
                         Route.Home -> HomeScreen(
-                            data = data, cur = cur, sort = sort, query = query,
-                            onCur = { cur = it }, onSort = { sort = it }, onQuery = { query = it },
+                            data = data, cur = cur, onCur = { cur = it },
                             onOpen = { route = Route.PersonPage(it) },
                             onAdd = { route = Route.Editor(null, null, 1) },
-                            onQuickAdd = { pid -> route = Route.Editor(pid, null, 1) },
                             onMenu = { route = Route.Menu },
+                            onReports = { reportsBack = Route.Home; route = Route.Reports },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
                             onUpdate = { route = Route.Updates },
                             onLater = { dismissedOpen = opens },
@@ -204,14 +201,14 @@ fun DaftarScreen(
                         Route.Menu -> MenuScreen(
                             data = data, version = currentVersion, hasUpdate = updates.phase == UpdatePhase.AVAILABLE,
                             onBack = { route = Route.Home },
-                            onReports = { route = Route.Reports }, onBackup = onBackup, onRestore = onRestore, onExport = onExport,
+                            onReports = { reportsBack = Route.Menu; route = Route.Reports }, onBackup = onBackup, onRestore = onRestore, onExport = onExport,
                             onUpdates = { route = Route.Updates },
                             lastBackupMs = lastBackupMs, backupRemind = backupRemind, onBackupRemind = onBackupRemind,
                             lockOn = lockOn, bioOn = bioOn, bioAvailable = bioAvailable,
                             onSetLock = onSetLock, onClearLock = onClearLock, onBioOn = onBioOn,
                             onStatementPdf = onStatementPdf, today = today,
                         )
-                        Route.Reports -> ReportsScreen(data = data, onBack = { route = Route.Menu }, onOpen = { route = Route.PersonPage(it) })
+                        Route.Reports -> ReportsScreen(data = data, onBack = { route = reportsBack }, onOpen = { route = Route.PersonPage(it) })
                         Route.Updates -> UpdatesScreen(
                             state = updates, auto = updateAuto, currentVersion = currentVersion, onAuto = onUpdateAuto,
                             onCheck = onCheckUpdate, onInstall = onInstallUpdate, onCancel = onCancelUpdate, onBack = { route = Route.Menu },
@@ -342,164 +339,13 @@ private fun Boxed(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Card).border(1.dp, Palette.Line, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) { content() }
 }
 
-// ---------- home ----------
-
-@Composable
-private fun HomeScreen(
-    data: LedgerData, cur: Cur?, sort: SortBy, query: String,
-    onCur: (Cur?) -> Unit, onSort: (SortBy) -> Unit, onQuery: (String) -> Unit,
-    onOpen: (String) -> Unit, onAdd: () -> Unit, onQuickAdd: (String) -> Unit, onMenu: () -> Unit,
-    banner: ReleaseInfo?, onUpdate: () -> Unit, onLater: () -> Unit,
-    lastBackupMs: Long, backupRemind: Boolean, today: () -> LocalDate,
-) {
-    val ids = Ledger.order(data.people, data.entries, query, cur, sort)
-    val byId = data.people.associateBy { it.id }
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 170.dp),
-        ) {
-            item {
-                Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("دفتر", color = Palette.Ink, fontFamily = Display, fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onMenu), contentAlignment = Alignment.Center) {
-                        Text("\u2261", color = Palette.Ink, fontSize = 28.sp)
-                    }
-                }
-            }
-            if (banner != null) item { UpdateBanner(banner, onUpdate, onLater) }
-            item { TotalsCard(data) }
-            item {
-                Spacer(Modifier.height(10.dp))
-                BackupLine(lastBackupMs, backupRemind, data.entries.isNotEmpty(), today)
-                Spacer(Modifier.height(14.dp))
-                Segment(listOf("الكل", "$", "ل.ل"), when (cur) { null -> 0; Cur.USD -> 1; Cur.LBP -> 2 }, { onCur(when (it) { 1 -> Cur.USD; 2 -> Cur.LBP; else -> null }) })
-                Spacer(Modifier.height(12.dp))
-                Boxed { TextBox(query, onQuery, "بحث بالاسم أو المبلغ أو التاريخ", Modifier.fillMaxWidth(), size = 16) }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("ترتيب", color = Palette.Muted, fontSize = 14.sp)
-                    Chip("التاريخ", sort == SortBy.DATE) { onSort(SortBy.DATE) }
-                    Chip("الرصيد", sort == SortBy.BALANCE) { onSort(SortBy.BALANCE) }
-                    Chip("الاسم", sort == SortBy.NAME) { onSort(SortBy.NAME) }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            if (ids.isEmpty()) {
-                item {
-                    Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (data.people.isEmpty()) "الدفتر فاضي" else "ما في نتائج", color = Palette.Ink, fontFamily = Display, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (data.people.isEmpty()) "اضغط «قيد جديد» لتسجل أول مبلغ." else "جرّب كلمة تانية أو غيّر فلتر العملة.",
-                            color = Palette.Muted, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
-                }
-            } else {
-                item {
-                    Paper {
-                        Column {
-                            ids.forEachIndexed { i, id ->
-                                val p = byId[id] ?: return@forEachIndexed
-                                if (i > 0) Hairline()
-                                PersonRow(p, data.entries, cur, onClick = { onOpen(id) })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val recentIds = Ledger.recentPeople(data.people, data.entries, 3)
-            if (recentIds.isNotEmpty()) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(24.dp)).background(Palette.Card).border(1.dp, Palette.Line, RoundedCornerShape(24.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text("إضافة سريعة:", color = Palette.Muted, fontSize = 12.sp)
-                    recentIds.forEach { rid ->
-                        val p = data.people.firstOrNull { it.id == rid } ?: return@forEach
-                        Box(Modifier.clip(RoundedCornerShape(16.dp)).background(Palette.Chip).clickable { onQuickAdd(rid) }.padding(horizontal = 10.dp, vertical = 5.dp)) {
-                            Text(p.name, color = Palette.Ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            InkButton("+  قيد جديد", onAdd, Modifier.height(54.dp))
-        }
-    }
-}
-
-@Composable
-private fun BackupLine(lastBackupMs: Long, remind: Boolean, hasEntries: Boolean, today: () -> LocalDate) {
-    if (!remind) return
-    val days = if (lastBackupMs <= 0L) -1 else ((today().toEpochDay() - Instant.ofEpochMilli(lastBackupMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()).toInt()).coerceAtLeast(0)
-    val stale = hasEntries && (days < 0 || days > 7)
-    val text = if (days < 0) "ما في نسخة احتياطية بعد" else "آخر نسخة احتياطية: " + Ledger.backupAgeText(days)
-    Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("☁", color = if (stale) Palette.Red else Palette.Muted, fontSize = 13.sp)
-        Text(text, color = if (stale) Palette.Red else Palette.Muted, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun TotalsCard(data: LedgerData) {
-    Paper {
-        Column(Modifier.padding(16.dp)) {
-            Cur.entries.forEachIndexed { i, c ->
-                if (i > 0) { Spacer(Modifier.height(12.dp)); Hairline(); Spacer(Modifier.height(12.dp)) }
-                val t = Ledger.totals(data.entries, c)
-                Text(c.label + " (" + c.symbol + ")", color = Palette.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth()) {
-                    TotalCell("لي", UiText.amount(t.owed, c), Palette.Green, Modifier.weight(1f))
-                    TotalCell("عليّ", UiText.amount(t.owe, c), Palette.Red, Modifier.weight(1f))
-                    TotalCell("الصافي", UiText.signed(t.net, c), UiText.color(t.net), Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
+// ---------- home: see Home.kt ----------
 
 @Composable
 private fun TotalCell(label: String, value: String, color: Color, modifier: Modifier) {
     Column(modifier) {
         Text(label, color = Palette.Muted, fontSize = 12.sp)
         Text(value, color = color, fontFamily = Display, fontSize = if (value.length <= 9) 19.sp else if (value.length <= 11) 15.sp else 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun PersonRow(p: Person, entries: List<Entry>, cur: Cur?, onClick: () -> Unit) {
-    val mine = entries.filter { it.p == p.id }
-    val shown = Cur.entries.filter { c -> (cur == null || cur == c) && mine.any { it.c == c } }
-    val last = mine.filter { cur == null || it.c == cur }.maxOfOrNull { it.d }
-    val settled = mine.isNotEmpty() && Cur.entries.all { Ledger.balance(entries, p.id, it) == 0L }
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).clip(CircleShape).background(Palette.Chip), contentAlignment = Alignment.Center) {
-            Text(p.name.trim().take(1), color = Palette.Ink, fontFamily = Display, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(p.name, color = if (settled) Palette.Muted else Palette.Ink, fontFamily = Display, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (settled) "خالص الحساب" else if (last == null) "ما في قيود" else last + " \u00B7 " + UiText.count(mine.size, "قيد واحد", "قيود"), color = Palette.Muted, fontSize = 13.sp)
-        }
-        if (settled) {
-            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Palette.GreenSoft).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                Text("مسدّد ✓", color = Palette.Green, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
-        } else {
-            Column(horizontalAlignment = Alignment.End) {
-                shown.forEach { c ->
-                    val b = Ledger.balance(entries, p.id, c)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(UiText.side(b), color = Palette.Muted, fontSize = 11.sp)
-                        if (b != 0L) Text(UiText.amount(Math.abs(b), c), color = UiText.color(b), fontFamily = Display, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -1060,7 +906,7 @@ private fun RankList(rows: List<Pair<Person, Long>>, c: Cur, onOpen: (String) ->
 }
 
 @Composable
-private fun UpdateBanner(info: ReleaseInfo, onUpdate: () -> Unit, onLater: () -> Unit) {
+internal fun UpdateBanner(info: ReleaseInfo, onUpdate: () -> Unit, onLater: () -> Unit) {
     val line = UpdateLogic.notesLines(info.notes).firstOrNull()
     Column(Modifier.padding(bottom = 12.dp)) {
         Paper {
