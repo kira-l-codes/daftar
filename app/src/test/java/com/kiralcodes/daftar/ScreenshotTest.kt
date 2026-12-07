@@ -181,11 +181,15 @@ class ScreenshotTest {
     @Test fun statsSpending() {
         show(financeData, route = Route.Stats, day = finDay)
         compose.onNodeWithTag("stats-tab-1").performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
         shoot("81-stats-spending")
     }
     @Test fun statsReports() {
         show(financeData, route = Route.Stats, day = finDay)
         compose.onNodeWithTag("stats-tab-2").performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
         shoot("82-stats-reports")
     }
 
