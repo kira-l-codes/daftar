@@ -1420,20 +1420,6 @@ private object TimeTransform : androidx.compose.ui.text.input.VisualTransformati
     }
 }
 
-/** Shows typed digits as DD/MM/YYYY. */
-private object DateTransform : androidx.compose.ui.text.input.VisualTransformation {
-    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
-        val d = text.text
-        val out = StringBuilder()
-        d.forEachIndexed { i, ch -> if (i == 2 || i == 4) out.append('/'); out.append(ch) }
-        val map = object : androidx.compose.ui.text.input.OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int = offset + (if (offset > 2) 1 else 0) + (if (offset > 4) 1 else 0)
-            override fun transformedToOriginal(offset: Int): Int = (offset - (if (offset > 2) 1 else 0) - (if (offset > 5) 1 else 0)).coerceIn(0, d.length)
-        }
-        return androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(out.toString()), map)
-    }
-}
-
 @Composable
 internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate, newId: () -> String, onBack: () -> Unit, onSave: (LedgerData) -> Unit) {
     val existing = data.goals.firstOrNull { it.id == goalId }
@@ -1441,7 +1427,8 @@ internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate,
     var icon by remember { mutableStateOf(existing?.icon ?: "star") }
     var cur by remember { mutableStateOf(existing?.c ?: Cur.USD) }
     var amount by remember { mutableStateOf(existing?.let { Calc.fromMinor(it.target, it.c) } ?: "") }
-    var dateText by remember { mutableStateOf((existing?.date?.takeIf { Ledger.validDate(it) }?.let { LocalDate.parse(it) } ?: today().plusMonths(12).withDayOfMonth(1)).let { "%02d%02d%04d".format(it.dayOfMonth, it.monthValue, it.year) }) }
+    var gdate by remember { mutableStateOf(existing?.date?.takeIf { Ledger.validDate(it) }?.let { LocalDate.parse(it) } ?: today().plusMonths(12).withDayOfMonth(1)) }
+    var pickGDate by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
@@ -1457,15 +1444,12 @@ internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate,
                 TextBox(amount, { amount = Ledger.cleanTyping(it, cur); error = "" }, "0", Modifier.weight(1f).testTag("goal-amount"), keyboard = KeyboardType.Decimal, size = 28, transform = ThousandsTransform)
             }
             Label("تاريخ الهدف", D.OnVariant, 14.sp, FontWeight.Bold)
-            Box(Modifier.fillMaxWidth().hard(D.Low).padding(horizontal = 14.dp)) {
-                TextBox(dateText, { dateText = it.filter { ch -> ch in '0'..'9' }.take(8); error = "" }, "DD/MM/YYYY", Modifier.fillMaxWidth().padding(vertical = 14.dp).testTag("goal-date"), keyboard = KeyboardType.Number, size = 22, transform = DateTransform)
-            }
-            Label("يوم/شهر/سنة، مثلاً 01/01/2027", D.OnVariant, 12.sp)
+            Box(Modifier.fillMaxWidth().hard(D.Low).clickable { pickGDate = true }.padding(horizontal = 14.dp, vertical = 14.dp).testTag("goal-date")) { Label(Plans.dmy(gdate.toString()), D.OnSurface, 22.sp, FontWeight.Bold) }
             if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.testTag("save-goal").weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
                     val v = Ledger.parseAmount(amount, cur)
-                    val date = Plans.parseDmy(dateText)
+                    val date: LocalDate? = gdate
                     if (name.isBlank()) error = "اكتب اسم الهدف."
                     else if (date == null) error = "اكتب التاريخ كامل: يوم/شهر/سنة."
                     else if (v == null || v <= 0L) error = "اكتب المبلغ المطلوب."
@@ -1478,6 +1462,19 @@ internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate,
             }
             if (existing != null) Label("حذف الهدف", D.Red, 15.sp, FontWeight.Bold, Modifier.clickable { confirmDelete = true }.padding(8.dp))
         }
+    }
+    if (pickGDate) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = gdate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), yearRange = 2000..2100)
+        DatePickerDialog(
+            onDismissRequest = { pickGDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { gdate = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                    pickGDate = false
+                }) { Text("تم") }
+            },
+            dismissButton = { TextButton(onClick = { pickGDate = false }) { Text("إلغاء") } },
+        ) { DatePicker(state = state) }
     }
     if (confirmDelete && existing != null) {
         AlertDialog(

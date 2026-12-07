@@ -229,14 +229,17 @@ class FlowTest {
         assertEquals("star", saved!!.goals[0].icon)
     }
 
-    @Test fun aGoalDateIsTypedAsDayMonthYear() {
+    @Test fun aGoalDateIsPickedFromTheCalendar() {
         launch(twoAccounts, Route.GoalEdit(null))
         compose.onNodeWithTag("goal-name").performTextInput("سفر")
         compose.onNodeWithTag("goal-amount").performTextInput("1000")
-        compose.onNodeWithTag("goal-date").performTextReplacement("15032027")
+        compose.onNodeWithTag("goal-date").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("تم").performClick()
+        compose.waitForIdle()
         compose.onNodeWithTag("save-goal").performClick()
         compose.waitForIdle()
-        assertEquals("2027-03-15", saved!!.goals[0].date)
+        assertTrue(Ledger.validDate(saved!!.goals[0].date) && saved!!.goals[0].date.endsWith("-01"))
     }
 
     @Test fun aGoalIconCanBePicked() {
