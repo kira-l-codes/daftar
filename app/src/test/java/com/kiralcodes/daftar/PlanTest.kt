@@ -125,6 +125,13 @@ class PlanTest {
         assertEquals(listOf("c2"), after.goals[0].contribs.map { it.id })
     }
 
+    @Test fun goalDatesAreDayMonthYear() {
+        assertEquals(LocalDate.of(2027, 1, 1), Plans.parseDmy("01012027"))
+        assertNull(Plans.parseDmy("31022027")); assertNull(Plans.parseDmy("0101")); assertNull(Plans.parseDmy("01011999"))
+        assertEquals("01/01/2027", Plans.dmy("2027-01-01"))
+        assertEquals("15/03/2027", Plans.dmy("2027-03-15"))
+    }
+
     private fun linked(): LedgerData {
         val c = Contribution("k9", "a1", Cur.USD, 25000, "2026-12-20", 25000, 0, false)
         return Plans.contribute(base.copy(goals = listOf(goal.copy(contribs = emptyList()))), "g1", c)

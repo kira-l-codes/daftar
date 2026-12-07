@@ -1388,7 +1388,7 @@ internal fun GoalsScreen(data: LedgerData, onBack: () -> Unit, onOpen: (String) 
                         PlanBar(Plans.goalPercent(g), accent, Modifier.weight(1f))
                     }
                     Row {
-                        Label("الهدف: " + arabicMonthOf(g.date), fg, 13.sp, modifier = Modifier.weight(1f))
+                        Label("الهدف: " + Plans.dmy(g.date), fg, 13.sp, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -1401,6 +1401,20 @@ internal fun GoalsScreen(data: LedgerData, onBack: () -> Unit, onOpen: (String) 
 
 private fun arabicMonthOf(iso: String): String = if (Ledger.validDate(iso)) monthLabelOf(LocalDate.parse(iso)) else iso
 
+/** Shows typed digits as DD/MM/YYYY. */
+private object DateTransform : androidx.compose.ui.text.input.VisualTransformation {
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val d = text.text
+        val out = StringBuilder()
+        d.forEachIndexed { i, ch -> if (i == 2 || i == 4) out.append('/'); out.append(ch) }
+        val map = object : androidx.compose.ui.text.input.OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = offset + (if (offset > 2) 1 else 0) + (if (offset > 4) 1 else 0)
+            override fun transformedToOriginal(offset: Int): Int = (offset - (if (offset > 2) 1 else 0) - (if (offset > 5) 1 else 0)).coerceIn(0, d.length)
+        }
+        return androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(out.toString()), map)
+    }
+}
+
 @Composable
 internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate, newId: () -> String, onBack: () -> Unit, onSave: (LedgerData) -> Unit) {
     val existing = data.goals.firstOrNull { it.id == goalId }
@@ -1408,7 +1422,7 @@ internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate,
     var icon by remember { mutableStateOf(existing?.icon ?: "star") }
     var cur by remember { mutableStateOf(existing?.c ?: Cur.USD) }
     var amount by remember { mutableStateOf(existing?.let { Calc.fromMinor(it.target, it.c) } ?: "") }
-    var date by remember { mutableStateOf(existing?.date?.takeIf { Ledger.validDate(it) }?.let { LocalDate.parse(it) } ?: today().plusMonths(12).withDayOfMonth(1)) }
+    var dateText by remember { mutableStateOf((existing?.date?.takeIf { Ledger.validDate(it) }?.let { LocalDate.parse(it) } ?: today().plusMonths(12).withDayOfMonth(1)).let { "%02d%02d%04d".format(it.dayOfMonth, it.monthValue, it.year) }) }
     var error by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
@@ -1424,16 +1438,17 @@ internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate,
                 TextBox(amount, { amount = Ledger.cleanTyping(it, cur); error = "" }, "0", Modifier.weight(1f).testTag("goal-amount"), keyboard = KeyboardType.Decimal, size = 28, transform = ThousandsTransform)
             }
             Label("تاريخ الهدف", D.OnVariant, 14.sp, FontWeight.Bold)
-            Row(Modifier.fillMaxWidth().hard(D.Low).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBox({ date = date.minusMonths(1) }, tag = "date-prev") { Box(Modifier.graphicsLayer(scaleX = -1f)) { ChevronIcon(false) } }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Label(monthLabelOf(date), D.OnSurface, 17.sp, FontWeight.ExtraBold) }
-                IconBox({ date = date.plusMonths(1) }, tag = "date-next") { ChevronIcon(false) }
+            Box(Modifier.fillMaxWidth().hard(D.Low).padding(horizontal = 14.dp)) {
+                TextBox(dateText, { dateText = it.filter { ch -> ch in '0'..'9' }.take(8); error = "" }, "DD/MM/YYYY", Modifier.fillMaxWidth().padding(vertical = 14.dp).testTag("goal-date"), keyboard = KeyboardType.Number, size = 22, transform = DateTransform)
             }
+            Label("يوم/شهر/سنة، مثلاً 01/01/2027", D.OnVariant, 12.sp)
             if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.testTag("save-goal").weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
                     val v = Ledger.parseAmount(amount, cur)
+                    val date = Plans.parseDmy(dateText)
                     if (name.isBlank()) error = "اكتب اسم الهدف."
+                    else if (date == null) error = "اكتب التاريخ كامل: يوم/شهر/سنة."
                     else if (v == null || v <= 0L) error = "اكتب المبلغ المطلوب."
                     else {
                         val g = Goal(existing?.id ?: newId(), name.trim().take(40), icon, cur, v, date.toString(), existing?.contribs ?: emptyList())
@@ -1471,7 +1486,7 @@ internal fun GoalDetail(data: LedgerData, goalId: String, today: () -> LocalDate
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         RoundIcon(g.icon, 46.dp)
                         Label(g.name, D.OnSurface, 24.sp, FontWeight.ExtraBold, Modifier.weight(1f))
-                        Box(Modifier.clip(RoundedCornerShape(50)).background(D.Surface).border(2.dp, D.Ink, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp)) { Label(arabicMonthOf(g.date), D.OnSurface, 13.sp, FontWeight.ExtraBold) }
+                        Box(Modifier.clip(RoundedCornerShape(50)).background(D.Surface).border(2.dp, D.Ink, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp)) { LtrText(Plans.dmy(g.date), D.OnSurface, 13.sp, FontWeight.ExtraBold) }
                     }
                     val pct = Plans.goalPercent(g)
                     Box(Modifier.size(180.dp).testTag("goal-ring"), contentAlignment = Alignment.Center) {

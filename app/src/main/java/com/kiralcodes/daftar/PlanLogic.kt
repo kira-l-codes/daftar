@@ -84,6 +84,17 @@ object Plans {
         return data.copy(txs = data.txs.filterNot { it.kind == TxKind.GOAL && it.id in back }, goals = data.goals.filterNot { it.id == goalId })
     }
 
+    /** "01012027" (eight digits, DD MM YYYY) to a real date, or null when it is not one. */
+    fun parseDmy(digits: String): LocalDate? {
+        if (digits.length != 8 || !digits.all { it in '0'..'9' }) return null
+        val y = digits.substring(4).toInt()
+        if (y < 2000 || y > 2100) return null
+        return runCatching { LocalDate.of(y, digits.substring(2, 4).toInt(), digits.substring(0, 2).toInt()) }.getOrNull()
+    }
+
+    /** A stored date (YYYY-MM-DD) as DD/MM/YYYY. Anything else is returned as it is. */
+    fun dmy(iso: String): String = if (Ledger.validDate(iso)) LocalDate.parse(iso).let { "%02d/%02d/%04d".format(it.dayOfMonth, it.monthValue, it.year) } else iso
+
     fun saved(g: Goal): Long = g.contribs.sumOf { it.v }
     fun remaining(g: Goal): Long = (g.target - saved(g)).coerceAtLeast(0L)
     fun goalPercent(g: Goal): Int = percent(saved(g), g.target)

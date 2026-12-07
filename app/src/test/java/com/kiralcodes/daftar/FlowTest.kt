@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -226,6 +227,16 @@ class FlowTest {
         compose.onNodeWithTag("save-goal").performClick()
         compose.waitForIdle()
         assertEquals("star", saved!!.goals[0].icon)
+    }
+
+    @Test fun aGoalDateIsTypedAsDayMonthYear() {
+        launch(twoAccounts, Route.GoalEdit(null))
+        compose.onNodeWithTag("goal-name").performTextInput("سفر")
+        compose.onNodeWithTag("goal-amount").performTextInput("1000")
+        compose.onNodeWithTag("goal-date").performTextReplacement("15032027")
+        compose.onNodeWithTag("save-goal").performClick()
+        compose.waitForIdle()
+        assertEquals("2027-03-15", saved!!.goals[0].date)
     }
 
     @Test fun aGoalIconCanBePicked() {

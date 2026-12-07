@@ -3,6 +3,7 @@
 ## 1.6.1 (unreleased)
 
 - Icons you choose: a grid of 24 round icons (star, car, travel, home, phone, laptop, games, gift, health, heart, education, savings, wallet, bank, shopping, food, coffee, transport, fun, gym, pet, kids, repairs, flag) for a goal, an account and your own categories. Budgets show the icon of their category. A new goal starts with a star, not a car. Goals, accounts and categories you already have keep what they show now
+- The goal date is a real date typed as day/month/year, for example 01/01/2027, and shown the same way on the goals list and the goal page. It is stored as a full date. Goals saved before keep their date (the first of their month)
 - Adding an amount to a goal now takes it out of the account you pick. It shows in that account's movements as "مساهمة في هدف: name" (red, minus), in the currency you typed. In the other currency than the goal it converts at the typed rate and keeps the amount, the value and the rate used. It is not counted as an expense, so budgets and reports do not change. Deleting the contribution, or its movement, or the goal, gives the money back
 - Contributions saved in 1.6.0 stay as records and no balance changes. Nothing moves when you update
 - Reports: the donut and the legend show whole dollars, and a slice under 1% shows "<1%". "مواصلات" has its own colour
