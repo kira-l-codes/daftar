@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 (not released)
+
+- Daftar now keeps your money too, not only debts. The first screen is a new home, built to match the approved Stitch designs: "حساباتي" account cards (cash, Whish, a bank, each with its own dollar and lira balance), a month summary of income and expense with a $ / ل.ل switch, the last four movements, and a "الديون" card that opens the debts dashboard (the old home, now titled "الديون" with a back arrow)
+- The black + button opens مصروف / دخل / تحويل بين الحسابات. The add screen has the three tabs, a big amount with a $ | ل.ل switch, account and category pickers, "most used" category chips, a note, a date and a calculator keypad (+ - × ÷, tap the check to see the result first, tap it again to save)
+- Transfers move money between two accounts in the same currency. Nothing is converted
+- Categories: a built-in list with sub-categories (طعام وشراب has عام, بقالة, مطاعم ووجبات سريعة, مقهى), search, and "+ فئة جديدة" for your own, optionally inside another category
+- Accounts: add one from the dashed "+ حساب" card, give it a current dollar and lira balance, rename it, or delete it (its movements go with it, debts are never touched). "كل الحركات" lists every movement; tap one to edit or delete it
+- Your debts are untouched. The backup file keeps the same people and entries keys (older apps still read them) and adds accounts, movements and your own categories. A backup from an older version restores with no accounts
+- Update check: no more waiting time between checks (it checks every time the app opens or comes back), and a check that failed no longer counts as a check
+
 ## 1.3.0 
 
 - New person screen, built to match the approved Stitch design: a balance card per currency (net, plus what is owed to me and what I owe), a balance-over-time line for this person with its own $ / ل.ل switch and month / 3 months / year, the entries grouped by month with Arabic month names, and a fixed action bar

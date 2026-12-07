@@ -15,3 +15,9 @@ Shared by the Android app and the web build. `docs/vectors.json` checks it.
 - The WhatsApp reminder is one ready text: greeting, one line per open currency ("لي عندك: …" / "إلك عندي: …"), thanks. It opens the phone's share sheet; no numbers are stored.
 - The backup age reads "اليوم" / "منبارح" / "منذ يومين" / "منذ N أيام" (3-10) / "منذ N يوم" (11+). The home line turns red when there are entries and the last backup is older than 7 days or never happened.
 - The lock PIN is 4-8 digits, stored as SHA-256 over a random salt plus the PIN. Lock is off by default; the fingerprint is an optional faster unlock on top of the PIN.
+- (Android, 1.4) An account has a name and an opening balance per currency (never negative). Its balance in a currency is the opening balance plus income into it, minus expense out of it, minus transfers out, plus transfers in.
+- A movement has a kind (`e` expense, `i` income, `t` transfer), an account (`acc`), a destination account (`to`, transfers only, different from `acc`), a currency, a positive amount in minor units, a category id (empty on transfers), a date and an optional note. A row pointing to a missing account, with a zero amount or a bad date is dropped on read.
+- The month summary adds income and expense of the movements dated in that month in one currency. Transfers count as neither.
+- Backup file: the `v:1` keys above plus `accounts`, `txs` and `cats`. A file without them restores with no accounts, and every debt row is read exactly as before.
+- The keypad expression: digits, one dot per number (two decimals), + - × ÷, × and ÷ first, a trailing operator ignored, division by zero is not an amount, the result is rounded half up to cents or whole lira and must be above zero.
+

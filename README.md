@@ -2,6 +2,7 @@
 
 A simple Arabic ledger for tracking who owes you and who you owe. Android app, written in Kotlin with Jetpack Compose. Right-to-left, paper-like look, Western digits.
 
+- Accounts and money: cash, wallets and bank accounts with a balance per currency, income and expense with categories and sub-categories, transfers between accounts, a month summary and a calculator keypad. Debts stay one tap away on the home screen.
 - Two currencies: US dollars and Lebanese lira. Each person has a separate balance per currency. Nothing is ever converted.
 - Add entries as "لي عنده" (he owes me) or "له عندي" (I owe him), edit them, delete with undo, close a balance.
 - Quick add: amount focused, direction preset, last currency remembered, one-tap settle ("تسديد سريع") that prefills from the person's balance, recent-people chips, optional due dates.
@@ -20,7 +21,7 @@ A simple Arabic ledger for tracking who owes you and who you owe. Android app, w
 
 ## Layout
 
-- `app/` Android app. `LedgerLogic.kt` holds the rules, `Ui.kt` the screens, `Updater.kt` the update check.
+- `app/` Android app. `LedgerLogic.kt` holds the rules, `Ui.kt` the screens, `Updater.kt` the update check, `FinanceLogic.kt` and `Finance.kt` the accounts, movements, categories and keypad.
 - `web/` review build. `logic.js` is the same rules in JavaScript.
 - `docs/vectors.json` shared test cases, run by both the Kotlin and the JavaScript tests. Regenerate with `docs/gen_vectors.py`.
 - `docs/CONTRACT.md` the rules in words. `docs/DECISIONS.md` why things are the way they are.

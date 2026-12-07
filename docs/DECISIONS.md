@@ -17,3 +17,13 @@
 - **Web build not updated for the dashboard.** The web build only exists to review designs and the design review now happens in Stitch and in the CI screenshots.
 - **Person screen follows the Stitch screen exactly (1.3).** Header with back arrow, name and pencil; a balance card per currency; the balance line for that person with its own currency switch; entries by month; an action bar fixed at the bottom. The add buttons keep the design's light green and light red fills. Rename, close account and delete person moved behind the pencil because the design has no room for them. The entries are no longer filtered by currency, since the design lists them together. The design's dimmed "settled entry" row is not built: entries have no settled flag, and the app derives settled state per person only.
 - **Person screen add buttons keep the established words (1.3).** The Stitch screen says "قيد له / قيد عليه", but "له" is easy to read as the opposite direction. Kira chose "لي عنده / له عندي" (as in the entry form), with the design's light green and light red fills.
+- **Accounts and expenses live in the same app and the same file (1.4).** One JSON state, one backup. The debts keys (`people`, `entries`) did not change and `v` stays 1, so older apps and older backups keep working: missing finance lists read as empty. Bad finance rows are dropped on restore, like bad debt rows.
+- **The first screen is the new home, debts moved one step in (1.4).** Follows the approved Stitch home: accounts, month summary, last movements, a debts card. The old dashboard is the "الديون" screen, reached from that card.
+- **An account balance is an opening balance plus its movements.** Nothing is stored twice, so deleting or editing a movement fixes the balance by itself. Opening balances are never negative.
+- **Transfers stay in one currency.** Same rule as debts: no exchange rate, no merged totals. A transfer needs two different accounts.
+- **Deleting an account deletes its movements, including transfers into it.** Otherwise the other account would keep money that left nowhere. The dialog says how many movements go. Debts are not affected.
+- **Categories are ids, not names.** Built-in ones are fixed ids; custom ones are stored with a parent id. A movement that points to a missing category shows "أخرى".
+- **Keypad keeps the Wallet-style layout the design showed.** The amount is an expression: × and ÷ before + and -, result rounded half up to cents or whole lira. The check key shows the result first when there is an operator.
+- **Month summary leaves transfers out.** A transfer is neither income nor expense.
+- **Web build not updated for accounts.** Same reason as the dashboard: review happens in Stitch and in the CI screenshots.
+
