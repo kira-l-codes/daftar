@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 
+
+- New person screen, built to match the approved Stitch design: a balance card per currency (net, plus what is owed to me and what I owe), a balance-over-time line for this person with its own $ / ل.ل switch and month / 3 months / year, the entries grouped by month with Arabic month names, and a fixed action bar
+- Action bar: "قيد له" (green) and "قيد عليه" (red) open a new entry in that direction, then "تسديد", "تذكير واتساب" and a share icon for the account statement
+- The pencil in the header opens a small menu: rename, close the account, delete the person
+- Removed from the person screen to match the design: the currency filter chips above the entries
+
 ## 1.2.0 
 
 - New home screen, built to match the approved Stitch design: a strip of people (tap one to focus the whole screen on them), a dollar card and a lira card side by side, a donut of how the debts split between people, a balance-over-time line (month, 3 months, year) and the list of accounts

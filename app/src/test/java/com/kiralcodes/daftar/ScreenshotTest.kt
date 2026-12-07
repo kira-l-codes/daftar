@@ -100,7 +100,6 @@ class ScreenshotTest {
         ),
     )
     @Test fun personDesign() { show(personDesignData, route = Route.PersonPage("t")); shoot("22-person-design") }
-    @Test fun personDesignLira() { show(personDesignData, route = Route.PersonPage("t")); shoot("23-person-design-chart") }
     @Test fun homeDesignLira() { show(designData, cur = Cur.LBP); shoot("21-home-design-lira") }
 
     private val phoneData = LedgerData(
