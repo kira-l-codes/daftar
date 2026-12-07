@@ -241,4 +241,66 @@ class FinanceTest {
         assertEquals("food", Cats.top("food.cafe", emptyList()))
         assertEquals("food", Cats.top("custom1", listOf(Category("custom1", "x", "food"))))
     }
+
+    // ---------- debts tied to accounts (1.7) ----------
+
+    private val linked = LedgerData(
+        listOf(Person("p1", "أحمد")),
+        listOf(
+            Entry("e1", "p1", Cur.USD, 5_000, 1, "2026-12-07", "", "", "a1", "14:30", DebtKind.LEND),
+            Entry("e2", "p1", Cur.USD, 2_000, -1, "2026-12-07", "", "", "a1", "15:00", DebtKind.GOT),
+            Entry("e3", "p1", Cur.LBP, 900_000, 1, "2026-12-07", "", "", "a1", "", DebtKind.LEND),
+            Entry("e4", "p1", Cur.USD, 7_000, 1, "2026-12-01"),
+        ),
+        accounts = listOf(Account("a1", "كاش", openUsd = 10_000, openLbp = 1_000_000)),
+    )
+
+    @Test fun aLinkedDebtMovesTheAccountByMinusSignTimesAmount() {
+        assertEquals(10_000L - 5_000 + 2_000, Finance.balanceOf(linked, "a1", Cur.USD))
+        assertEquals(1_000_000L - 900_000, Finance.balanceOf(linked, "a1", Cur.LBP))
+    }
+
+    @Test fun linkedDebtsShowAsMovementsAndNeverAsIncomeOrExpenseTotals() {
+        val m = Finance.debtTxs(linked)
+        assertEquals(listOf("debt:e1", "debt:e2", "debt:e3"), m.map { it.id })
+        assertEquals(TxKind.EXPENSE, m[0].kind)
+        assertEquals(TxKind.INCOME, m[1].kind)
+        assertEquals(0L to 0L, Finance.monthTotals(linked.txs, "2026-12", Cur.USD))
+    }
+
+    @Test fun linkedDebtsSurviveABackupRoundTripAndOldOnesStayUnlinked() {
+        val back = Ledger.decode(Ledger.encode(linked))!!
+        assertEquals(linked.entries, back.entries)
+        val old = Ledger.decode(v13)!!
+        assertTrue(old.entries.all { it.acc.isEmpty() && it.tm.isEmpty() && it.k.isEmpty() })
+        assertFalse(Ledger.encode(old).contains("\"acc\""))
+    }
+
+    @Test fun aDebtPointingAtAMissingAccountLoadsUnlinked() {
+        val json = Ledger.encode(linked).replace("\"acc\":\"a1\"", "\"acc\":\"zzz\"")
+        assertTrue(Ledger.decode(json)!!.entries.all { it.acc.isEmpty() })
+    }
+
+    @Test fun deletingAnAccountKeepsItsDebtsAndUnlinksThem() {
+        val d = Finance.deleteAccount(linked, "a1")
+        assertEquals(4, d.entries.size)
+        assertTrue(d.entries.all { it.acc.isEmpty() })
+    }
+
+    @Test fun closingABalanceLeavesLinkedEntriesAlone() {
+        val out = Ledger.closeBalance(linked.entries, "p1", Cur.USD, "2026-12-08", "c1")
+        assertEquals(10_000L - 5_000 + 2_000, Finance.balanceOf(linked.copy(entries = out), "a1", Cur.USD))
+        assertTrue(out.any { it.id == "e1" } && out.any { it.id == "e2" })
+        assertFalse(out.any { it.id == "e4" })
+    }
+
+    @Test fun nextDueIsTheEarliestOpenOne() {
+        val people = listOf(Person("p1", "أ"), Person("p2", "ب"))
+        val es = listOf(
+            Entry("a", "p1", Cur.USD, 100, 1, "2026-12-01", "", "2026-12-30"),
+            Entry("b", "p2", Cur.USD, 100, 1, "2026-12-01", "", "2026-12-20"),
+            Entry("c", "p2", Cur.USD, 100, -1, "2026-12-02"),
+        )
+        assertEquals(DueItem("p1", "2026-12-30"), Ledger.nextDue(people, es))
+    }
 }

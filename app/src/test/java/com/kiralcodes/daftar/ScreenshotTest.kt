@@ -193,4 +193,21 @@ class ScreenshotTest {
     @Test fun accountNewIcons() { show(planData, route = Route.AccountEdit(null), day = finDay); shoot("59-account-new") }
     @Test fun financeReports() { show(planData, route = Route.FinReports, day = finDay); shoot("56-reports") }
     @Test fun drawerWithPlans() { show(planData, route = Route.Home, day = finDay, drawer = true); shoot("57-drawer") }
+
+    // ---------- debts integrated with accounts (1.7) ----------
+    private val debtLinked = financeData.copy(
+        entries = listOf(
+            Entry("g1", "t", Cur.USD, 20_000, 1, "2026-12-03", "قرض", "2026-12-20", "a1", "14:30", DebtKind.LEND),
+            Entry("g2", "t", Cur.USD, 5_000, -1, "2026-12-02", "", "", "a1", "09:15", DebtKind.GOT),
+            Entry("g3", "t", Cur.USD, 12_000, -1, "2026-11-12", "سلفة", "", "", "", ""),
+            Entry("g4", "t", Cur.LBP, 1_500_000, 1, "2026-11-04", "دفعة", "2026-12-12", "a1", "18:05", DebtKind.LEND),
+            Entry("g5", "k", Cur.USD, 21_000, -1, "2026-11-24", "", "2026-12-10", "a2", "11:00", DebtKind.BORROW),
+            Entry("g6", "a", Cur.USD, 12_000, 1, "2026-11-05"),
+        ),
+    )
+    @Test fun debtsHomeIntegrated() { show(debtLinked, route = Route.Home, day = finDay); shoot("60-home-debts-integrated") }
+    @Test fun debtsPeopleIntegrated() { show(debtLinked, route = Route.Debts, day = finDay); shoot("61-people-debts") }
+    @Test fun debtAddIntegrated() { show(debtLinked, route = Route.Editor("t", null, 0, kind = DebtKind.LEND), day = finDay); shoot("62-add-debt") }
+    @Test fun debtPersonIntegrated() { show(debtLinked, route = Route.PersonPage("t"), day = finDay); shoot("63-person-debts") }
+    @Test fun debtMovements() { show(debtLinked, route = Route.TxList, day = finDay); shoot("64-movements-with-debts") }
 }
