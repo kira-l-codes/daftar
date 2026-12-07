@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -174,6 +176,18 @@ class ScreenshotTest {
     @Test fun rateScreen() { show(financeData, route = Route.Rate, day = finDay); shoot("44-rate") }
     @Test fun financeHomeNoRate() { show(financeData.copy(rate = 0L), route = Route.Home, day = finDay); shoot("45-finance-home-no-rate") }
     @Test fun debtsFromHome() { show(financeData, route = Route.Debts, day = finDay); shoot("41-debts") }
+
+    @Test fun statsOverview() { show(financeData, route = Route.Stats, day = finDay); shoot("80-stats-overview") }
+    @Test fun statsSpending() {
+        show(financeData, route = Route.Stats, day = finDay)
+        compose.onNodeWithTag("stats-tab-1").performClick()
+        shoot("81-stats-spending")
+    }
+    @Test fun statsReports() {
+        show(financeData, route = Route.Stats, day = finDay)
+        compose.onNodeWithTag("stats-tab-2").performClick()
+        shoot("82-stats-reports")
+    }
 
     private val planData = financeData.copy(
         txs = financeData.txs + listOf(
