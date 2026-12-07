@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.0 (2026-12-08)
+
+- New section "الإحصائيات" in the side menu, with three tabs. Periods: شهر، 3 أشهر، سنة
+- نظرة عامة: balance trend over the period (one line per currency, each scaled to its own range), balance by account, and balance by currency. USD and LBP always stay separate; nothing is merged
+- المصاريف: spending-by-category donut, weekly spending for the last 6 weeks, and the top 5 expenses, per currency ($ / ل.ل switch)
+- التقارير: a cash-flow table (record count, daily spending average, average per record, total income, total expenses, net cash flow) with a column per currency, and an income & expense book listing every category with its totals
+- الحركات now groups by week: each week header shows the week's income and expense sums; the day groups inside are unchanged
+- تفاصيل الحساب: a 30-day balance chart under the balance, and the records list shows the latest 5 with "عرض المزيد" for the rest
+
 ## 1.10.3 (2026-12-07)
 
 - While the app lock is on, Daftar is hidden in the recent-apps preview and screenshots are blocked (Android's secure-window flag). Turning the lock off lifts this

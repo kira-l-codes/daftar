@@ -349,7 +349,7 @@ private fun IconPicker(selected: String, onPick: (String) -> Unit) {
 }
 
 @Composable
-private fun RoundIcon(icon: String, size: Dp = 42.dp) {
+internal fun RoundIcon(icon: String, size: Dp = 42.dp) {
     Box(Modifier.size(size).clip(CircleShape).background(catColor(icon)).border(2.dp, D.Ink, CircleShape), contentAlignment = Alignment.Center) { CatIcon(icon, Color.White, size * 0.52f) }
 }
 
@@ -427,7 +427,7 @@ private fun Highlighted(text: String, q: String, color: Color, size: androidx.co
 internal fun FinanceHome(
     data: LedgerData, today: () -> LocalDate,
     onAccount: (String?) -> Unit, onTx: (String) -> Unit, onAllTx: () -> Unit, onDebts: () -> Unit,
-    onAdd: (TxKind) -> Unit, onMenu: () -> Unit, onReports: () -> Unit, onRate: () -> Unit,
+    onAdd: (TxKind) -> Unit, onMenu: () -> Unit, onReports: () -> Unit, onStats: () -> Unit, onRate: () -> Unit,
     onBudgets: () -> Unit = {}, onGoals: () -> Unit = {},
     banner: ReleaseInfo?, onUpdate: () -> Unit, onLater: () -> Unit,
     lastBackupMs: Long, backupRemind: Boolean, initialSheet: Boolean = false, initialDrawer: Boolean = false,
@@ -592,6 +592,7 @@ internal fun FinanceHome(
                 DrawerItem("الأهداف", "flag") { drawer = false; onGoals() }
                 DrawerItem("الديون", "money") { drawer = false; onDebts() }
                 DrawerItem("التقارير", "chart") { drawer = false; onReports() }
+                DrawerItem("الإحصائيات", "chart") { drawer = false; onStats() }
                 DrawerItem("سعر الصرف", "transfer") { drawer = false; onRate() }
                 DrawerItem("الإعدادات", "fees") { drawer = false; onMenu() }
             }
@@ -754,7 +755,7 @@ private fun DebtBlock(title: String, lines: List<String>, fill: Color, modifier:
 // ---------- all movements ----------
 
 @Composable
-private fun ScreenHeader(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
+internal fun ScreenHeader(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBox(onBack) { ArrowIcon() }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -860,8 +861,28 @@ internal fun TxListScreen(
                         }
                     } else {
                         var lastDay = ""
+                        var lastWeek = ""
                         val groups = list.groupBy { it.d }
                         groups.forEach { (day, rows) ->
+                            if (Ledger.validDate(day)) {
+                                val ws = Stats.weekStart(LocalDate.parse(day)).toString()
+                                if (ws != lastWeek) {
+                                    lastWeek = ws
+                                    val wStart = LocalDate.parse(ws)
+                                    val wEnd = wStart.plusDays(6)
+                                    val weekTxs = list.filter { Ledger.validDate(it.d) && LocalDate.parse(it.d).let { d -> !d.isBefore(wStart) && !d.isAfter(wEnd) } }
+                                    item(key = "w" + ws) {
+                                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Label(Stats.weekLabel(wStart, now), D.OnSurface, 14.sp, FontWeight.ExtraBold, Modifier.weight(1f))
+                                            Cur.entries.forEach { c ->
+                                                val (wIn, wOut) = Stats.flowOf(weekTxs, c)
+                                                if (wIn > 0L) LtrText("+" + UiText.amount(wIn, c), D.Green, 12.sp, FontWeight.Bold, Modifier.padding(start = 8.dp))
+                                                if (wOut > 0L) LtrText("-" + UiText.amount(wOut, c), D.Red, 12.sp, FontWeight.Bold, Modifier.padding(start = 8.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             if (day != lastDay) { lastDay = day; item(key = "h" + day) { Label(Finance.dayText(day, now), D.OnVariant, 13.sp, FontWeight.Bold) } }
                             item(key = "g" + day) {
                                 Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 2.dp)) {
@@ -1022,6 +1043,7 @@ internal fun AccountView(data: LedgerData, accId: String, today: () -> LocalDate
     val acc = data.accounts.firstOrNull { it.id == accId }
     var period by remember { mutableStateOf(0) }
     var curFilter by remember { mutableStateOf<Cur?>(null) }
+    var showAll by remember { mutableStateOf(false) }
     val now = today()
     val monthKey = now.toString().substring(0, 7)
     val color = accColor(data, accId)
@@ -1052,6 +1074,21 @@ internal fun AccountView(data: LedgerData, accId: String, today: () -> LocalDate
                     Label(approxUsd(combined) + " بسعر " + Ledger.group(data.rate) + " ل.ل للدولار", D.OnVariant, 13.sp, FontWeight.SemiBold)
                 }
                 item {
+                    Card(padding = 16.dp) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Label("آخر 30 يوم", D.OnSurface, 18.sp, FontWeight.ExtraBold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                Legend(D.Green, "دولار: " + UiText.amount(Stats.accountBalanceOn(data, accId, Cur.USD, now), Cur.USD))
+                                Legend(Color(0xFF264B73), "ليرة: " + UiText.amount(Stats.accountBalanceOn(data, accId, Cur.LBP, now), Cur.LBP))
+                            }
+                            TrendChart(
+                                Stats.series({ d -> Stats.accountBalanceOn(data, accId, Cur.USD, d) }, now.minusDays(29), now, 10),
+                                Stats.series({ d -> Stats.accountBalanceOn(data, accId, Cur.LBP, d) }, now.minusDays(29), now, 10),
+                            )
+                        }
+                    }
+                }
+                item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         listOf("هذا الشهر", "3 أشهر", "الكل").forEachIndexed { i, t -> SmallChip(t, period == i) { period = i } }
                     }
@@ -1063,10 +1100,16 @@ internal fun AccountView(data: LedgerData, accId: String, today: () -> LocalDate
                 }
                 if (list.isEmpty()) item { Label("ما في حركات بهالفترة.", D.OnVariant, 14.sp) }
                 else {
+                    val shown = if (showAll) list else list.take(5)
                     var lastDay = ""
-                    list.forEach { t ->
+                    shown.forEach { t ->
                         if (t.d != lastDay) { lastDay = t.d; val day = t.d; item(key = "h" + day) { Label(Finance.dayText(day, now), D.OnVariant, 13.sp, FontWeight.Bold, Modifier.padding(top = 4.dp)) } }
                         item(key = t.id) { Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 2.dp)) { TxRow(t, data, now) { onTx(t.id) } } }
+                    }
+                    if (!showAll && list.size > 5) item {
+                        Box(Modifier.fillMaxWidth().height(48.dp).hard(Color.White, shadow = 2.dp).clickable { showAll = true }.testTag("show-more"), contentAlignment = Alignment.Center) {
+                            Label("عرض المزيد (" + (list.size - 5) + ")", D.OnSurface, 15.sp, FontWeight.ExtraBold)
+                        }
                     }
                 }
             }

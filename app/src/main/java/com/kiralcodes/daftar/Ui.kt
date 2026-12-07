@@ -112,6 +112,7 @@ sealed interface Route {
     data object Menu : Route
     data object Reports : Route
     data object FinReports : Route
+    data object Stats : Route
     data object Budgets : Route
     data object Goals : Route
     data class GoalEdit(val id: String?) : Route
@@ -237,6 +238,7 @@ fun DaftarScreen(
                             onAdd = { k -> txBack = Route.Home; route = Route.TxEdit(null, k) },
                             onMenu = { menuBack = Route.Home; route = Route.Menu },
                             onReports = { route = Route.FinReports },
+                            onStats = { route = Route.Stats },
                             onRate = { rateBack = Route.Home; route = Route.Rate },
                             onBudgets = { route = Route.Budgets }, onGoals = { route = Route.Goals },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
@@ -319,6 +321,7 @@ fun DaftarScreen(
                             onDriveConnect = onDriveConnect, onDriveDisconnect = onDriveDisconnect, onDriveBackup = onDriveBackup, onDriveRestore = onDriveRestore,
                         )
                         Route.FinReports -> FinanceReportsScreen(data = data, today = today, onBack = { route = Route.Home })
+                        Route.Stats -> StatsScreen(data = data, today = today, onBack = { route = Route.Home })
                         Route.Budgets -> BudgetsScreen(data = data, today = today, newId = newId, onBack = { route = Route.Home }, onSave = onChange)
                         Route.Goals -> GoalsScreen(data = data, onBack = { route = Route.Home }, onOpen = { route = Route.GoalView(it) }, onNew = { route = Route.GoalEdit(null) })
                         is Route.GoalEdit -> GoalForm(
