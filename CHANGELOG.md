@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.5.0 (not released)
+## 1.5.0 (2026-12-07)
 
 - New look, "دفتر الألوان" (the approved Stitch option B): flat earthy account cards (olive, mustard, dark green, teal, blue), 2px ink outlines with a hard offset shadow, round coloured category icons, bold rounded Arabic type (Cairo, bundled, SIL OFL), no gradients. It covers every screen: home, add, categories, accounts, movements, settings, reports and the debts screens
 - Tap an account to open it: its two balances, a month in / out line, a period and currency filter, its own movements, a pencil to edit and a + that opens a new movement already on this account
