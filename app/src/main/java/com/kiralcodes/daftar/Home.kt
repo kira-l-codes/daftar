@@ -458,6 +458,8 @@ private fun PersonLine(p: Person, entries: List<Entry>, today: () -> LocalDate, 
         Column(Modifier.weight(1f)) {
             Label(p.name, D.OnSurface, 17.sp, FontWeight.SemiBold)
             Label(if (days == null) "ما في قيود" else "آخر قيد: " + Ledger.agoText(days), D.OnVariant, 13.sp)
+            val due = mine.filter { it.due.isNotEmpty() && Ledger.balance(entries, p.id, it.c) != 0L }.minOfOrNull { it.due }
+            if (due != null) Label("الاستحقاق: " + arabicDate(due), if (due < today().toString()) D.Red else D.OnVariant, 12.sp, FontWeight.SemiBold)
         }
         Spacer(Modifier.width(8.dp))
         if (settled) Label("مسدّد ✓", D.Green, 14.sp, FontWeight.SemiBold)

@@ -107,7 +107,7 @@ sealed interface Route {
     data class AccountEdit(val id: String?) : Route
     data object TxList : Route
     data class PersonPage(val id: String) : Route
-    data class Editor(val personId: String?, val entryId: String?, val dir: Int = 0, val settle: Boolean = false) : Route
+    data class Editor(val personId: String?, val entryId: String?, val dir: Int = 0, val settle: Boolean = false, val kind: String = "") : Route
     data object Menu : Route
     data object Reports : Route
     data object FinReports : Route
@@ -175,6 +175,10 @@ fun DaftarScreen(
     var txBack by remember { mutableStateOf<Route>(Route.Home) }
     /** A goal movement opens its goal; any other movement opens the editor. */
     fun openTx(id: String): Route {
+        if (id.startsWith(Finance.DEBT_PREFIX)) {
+            val e = data.entries.firstOrNull { it.id == id.removePrefix(Finance.DEBT_PREFIX) }
+            if (e != null) return Route.PersonPage(e.p)
+        }
         val t = data.txs.firstOrNull { it.id == id }
         return if (t != null && t.kind == TxKind.GOAL && data.goals.any { it.id == t.to }) Route.GoalView(t.to) else Route.TxEdit(id, TxKind.EXPENSE)
     }
@@ -266,14 +270,14 @@ fun DaftarScreen(
                         is Route.PersonPage -> PersonScreen(
                             data = data, personId = r.id,
                             onBack = { route = Route.Debts },
-                            onAdd = { dir -> route = Route.Editor(r.id, null, dir) },
+                            onAdd = { kind -> route = Route.Editor(r.id, null, 0, kind = kind) },
                             onSettle = { route = Route.Editor(r.id, null, 0, settle = true) },
                             onEdit = { id -> route = Route.Editor(r.id, id, 0) },
                             onChange = onChange, newId = newId, today = today, onShare = onShare,
                             onWhatsApp = { onWhatsApp(r.id) }, onStatementPdf = { onStatementPdf(r.id) },
                         )
                         is Route.Editor -> EditorScreen(
-                            data = data, personId = r.personId, entryId = r.entryId, presetDir = r.dir, presetCur = cur,
+                            data = data, personId = r.personId, entryId = r.entryId, presetDir = r.dir, presetKind = r.kind, presetCur = cur,
                             settle = r.settle, lastCur = lastCur, onLastCur = onLastCur,
                             today = today, newId = newId, onBack = { back() },
                             onSave = { next, pid ->
@@ -451,7 +455,7 @@ private fun TotalCell(label: String, value: String, color: Color, modifier: Modi
 
 @Composable
 private fun PersonScreen(
-    data: LedgerData, personId: String, onBack: () -> Unit, onAdd: (Int) -> Unit, onSettle: () -> Unit, onEdit: (String) -> Unit,
+    data: LedgerData, personId: String, onBack: () -> Unit, onAdd: (String) -> Unit, onSettle: () -> Unit, onEdit: (String) -> Unit,
     onChange: (LedgerData) -> Unit, newId: () -> String, today: () -> LocalDate, onShare: (String) -> Unit,
     onWhatsApp: () -> Unit, onStatementPdf: () -> Unit,
 ) {
@@ -564,7 +568,7 @@ private fun PersonScreen(
 
 @Composable
 private fun EditorScreen(
-    data: LedgerData, personId: String?, entryId: String?, presetDir: Int, presetCur: Cur?,
+    data: LedgerData, personId: String?, entryId: String?, presetDir: Int, presetKind: String, presetCur: Cur?,
     settle: Boolean, lastCur: Cur?, onLastCur: (Cur) -> Unit,
     today: () -> LocalDate, newId: () -> String, onBack: () -> Unit, onSave: (LedgerData, String) -> Unit,
 ) {
@@ -577,7 +581,21 @@ private fun EditorScreen(
     var name by remember { mutableStateOf(fixedPerson?.name ?: "") }
     var amount by remember { mutableStateOf(existing?.let { Ledger.formatAmount(it.a, it.c).replace(",", "") } ?: settleInit?.let { Ledger.formatAmount(Math.abs(it.second), it.first).replace(",", "") } ?: "") }
     var cur by remember { mutableStateOf(existing?.c ?: settleInit?.first ?: presetCur ?: lastCur ?: Cur.USD) }
-    var dir by remember { mutableStateOf(existing?.s ?: settleInit?.let { if (it.second > 0) -1 else 1 } ?: if (presetDir != 0) presetDir else 1) }
+    var dir by remember { mutableStateOf(existing?.s ?: settleInit?.let { if (it.second > 0) -1 else 1 } ?: if (DebtKind.valid(presetKind)) DebtKind.dir(presetKind) else if (presetDir != 0) presetDir else 1) }
+    // What was pressed: the account always moves by -s*a, so the kind only names the action. Entries from before 1.7 have none.
+    var kind by remember {
+        mutableStateOf(
+            if (existing != null) existing.k
+            else settleInit?.let { if (it.second > 0) DebtKind.GOT else DebtKind.PAID }
+                ?: if (DebtKind.valid(presetKind)) presetKind else if (presetDir == -1) DebtKind.BORROW else DebtKind.LEND,
+        )
+    }
+    var acc by remember {
+        mutableStateOf(
+            if (existing != null) existing.acc
+            else data.entries.lastOrNull { e -> e.acc.isNotEmpty() && data.accounts.any { it.id == e.acc } }?.acc ?: data.accounts.firstOrNull()?.id ?: "",
+        )
+    }
     var date by remember { mutableStateOf(existing?.let { LocalDate.parse(it.d) } ?: today()) }
     var due by remember { mutableStateOf<LocalDate?>(existing?.takeIf { it.due.isNotEmpty() }?.let { LocalDate.parse(it.due) }) }
     var note by remember { mutableStateOf(existing?.n ?: "") }
@@ -591,6 +609,7 @@ private fun EditorScreen(
         val best = Cur.entries.map { it to Ledger.balance(data.entries, pid, it) }.filter { it.second != 0L }.maxByOrNull { Math.abs(it.second) } ?: return
         cur = best.first
         dir = if (best.second > 0) -1 else 1
+        kind = if (best.second > 0) DebtKind.GOT else DebtKind.PAID
         amount = Ledger.formatAmount(Math.abs(best.second), best.first).replace(",", "")
     }
 
@@ -610,7 +629,9 @@ private fun EditorScreen(
             val found = people.firstOrNull { it.name.trim().equals(trimmed, ignoreCase = true) }
             if (found != null) pid = found.id else { pid = newId(); people = people + Person(pid, trimmed.take(60)) }
         }
-        val entry = Entry(existing?.id ?: newId(), pid, cur, minor, dir, iso, note.trim().take(200), due?.toString() ?: "")
+        val tm = existing?.tm ?: java.time.LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) }
+        val accOk = acc.takeIf { a -> data.accounts.any { it.id == a } } ?: ""
+        val entry = Entry(existing?.id ?: newId(), pid, cur, minor, dir, iso, note.trim().take(200), due?.toString() ?: "", accOk, tm, kind)
         val entries = if (existing != null) data.entries.map { if (it.id == existing.id) entry else it } else data.entries + entry
         if (existing == null) onLastCur(cur)
         onSave(data.copy(people = people, entries = entries), pid)
@@ -634,10 +655,24 @@ private fun EditorScreen(
         if (settling) {
             Text("التسديد بيعبّي الاتجاه والمبلغ من رصيد الشخص، وبتقدر تعدّلهم.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
         }
-        Labeled("طبيعة المعاملة المالية") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DirOption("لي عنده ↗", "مستحق لك بذمته", dir == 1, Palette.Green, Palette.GreenSoft, Modifier.weight(1f)) { dir = 1 }
-                DirOption("له عندي ↙", "مستحق عليك له", dir == -1, Palette.Red, Palette.RedSoft, Modifier.weight(1f)) { dir = -1 }
+        Labeled("نوع الحركة") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DirOption("سلّفت", "أعطيته مبلغ", kind == DebtKind.LEND, Palette.Green, Palette.GreenSoft, Modifier.weight(1f)) { kind = DebtKind.LEND; dir = 1 }
+                    DirOption("استلفت", "أخدت منه مبلغ", kind == DebtKind.BORROW, Palette.Red, Palette.RedSoft, Modifier.weight(1f)) { kind = DebtKind.BORROW; dir = -1 }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DirOption("رجّعلي", "سدّد لي", kind == DebtKind.GOT, Palette.Red, Palette.RedSoft, Modifier.weight(1f)) { kind = DebtKind.GOT; dir = -1 }
+                    DirOption("رجّعت", "سدّدت له", kind == DebtKind.PAID, Palette.Green, Palette.GreenSoft, Modifier.weight(1f)) { kind = DebtKind.PAID; dir = 1 }
+                }
+            }
+        }
+        if (data.accounts.isNotEmpty()) {
+            Labeled(if (dir < 0) "إلى حساب (المبلغ بيدخل عليه)" else "من حساب (المبلغ بيطلع منه)") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    data.accounts.forEach { a -> Chip(a.name, acc == a.id) { acc = a.id } }
+                    Chip("كاش بدون حساب", acc.isEmpty()) { acc = "" }
+                }
             }
         }
         Labeled("المبلغ المطلوب قيده") {

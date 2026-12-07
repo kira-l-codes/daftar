@@ -216,7 +216,18 @@ object Finance {
                 TxKind.TRANSFER -> { if (t.acc == accId) sum -= t.a; if (t.to == accId) sum += t.a }
             }
         }
+        // A debt tied to this account moved its money: lending or repaying takes it out, borrowing or being repaid puts it in.
+        for (e in data.entries) if (e.acc == accId && e.c == c) sum -= e.s * e.a
         return sum
+    }
+
+    const val DEBT_PREFIX = "debt:"
+
+    /** The debts tied to an account, shown as movements next to the others: money in (s = -1) or money out (s = 1). Never counted as income or expense. */
+    fun debtTxs(data: LedgerData): List<Tx> {
+        val ids = data.accounts.map { it.id }.toSet()
+        return data.entries.filter { it.acc.isNotEmpty() && it.acc in ids }
+            .map { e -> Tx(DEBT_PREFIX + e.id, if (e.s < 0) TxKind.INCOME else TxKind.EXPENSE, e.acc, "", e.c, e.a, "", e.d, e.n, e.tm) }
     }
 
     /** Income and expense in one month ("2026-12") and currency. Transfers are neither. */
@@ -252,7 +263,10 @@ object Finance {
     /** Removes an account and every movement that touches it (a transfer also moved money in the other account). */
     fun deleteAccount(data: LedgerData, id: String): LedgerData =
         data.copy(
-            accounts = data.accounts.filterNot { it.id == id }, txs = data.txs.filterNot { it.acc == id || (it.kind == TxKind.TRANSFER && it.to == id) },
+            accounts = data.accounts.filterNot { it.id == id },
+            // Debts are not deleted with the account: they stay, no longer tied to any account.
+            entries = data.entries.map { if (it.acc == id) it.copy(acc = "") else it },
+            txs = data.txs.filterNot { it.acc == id || (it.kind == TxKind.TRANSFER && it.to == id) },
             goals = data.goals.map { g -> g.copy(contribs = g.contribs.filterNot { it.acc == id }) },
         )
 

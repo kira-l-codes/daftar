@@ -68,7 +68,7 @@ private fun arabicMonth(iso: String): String {
 @Composable
 internal fun PersonView(
     data: LedgerData, person: Person,
-    onBack: () -> Unit, onMenu: () -> Unit, onAdd: (Int) -> Unit, onSettle: () -> Unit, onEdit: (String) -> Unit,
+    onBack: () -> Unit, onMenu: () -> Unit, onAdd: (String) -> Unit, onSettle: () -> Unit, onEdit: (String) -> Unit,
     onChange: (LedgerData) -> Unit, today: () -> LocalDate, onWhatsApp: () -> Unit, onStatement: () -> Unit,
 ) {
     val mine = data.entries.filter { it.p == person.id }
@@ -76,6 +76,7 @@ internal fun PersonView(
     var chartCur by remember { mutableStateOf<Cur?>(null) }
     var range by remember { mutableStateOf(ChartRange.MONTH) }
     var undoEntry by remember { mutableStateOf<Entry?>(null) }
+    var linking by remember { mutableStateOf<Entry?>(null) }
     val shownCur = chartCur?.takeIf { it in has } ?: has.firstOrNull() ?: Cur.USD
     val list = mine.sortedWith(compareBy<Entry>({ it.d }, { it.id }).reversed())
 
@@ -104,7 +105,7 @@ internal fun PersonView(
                     // 3) balance chart for this person
                     ChartCard(data, shownCur, person.id, range, { range = it }, today, onCur = { chartCur = it })
                     // 4) entries by month
-                    EntriesCard(list, today, onEdit) { e ->
+                    EntriesCard(list, data.accounts, today, onEdit, onLink = { linking = it }) { e ->
                         onChange(data.copy(entries = data.entries.filterNot { it.id == e.id }))
                         undoEntry = e
                     }
@@ -114,8 +115,8 @@ internal fun PersonView(
             Rule()
             Column(Modifier.fillMaxWidth().background(D.Surface).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ActionButton("+", "لي عنده", AddGreenBg, D.Green, AddGreenText, Modifier.weight(1f)) { onAdd(1) }
-                    ActionButton("\u2212", "له عندي", AddRedBg, D.Red, AddRedText, Modifier.weight(1f)) { onAdd(-1) }
+                    ActionButton("\u2212", "سلّفته", AddRedBg, D.Red, AddRedText, Modifier.weight(1f)) { onAdd(DebtKind.LEND) }
+                    ActionButton("+", "رجّعلي", AddGreenBg, D.Green, AddGreenText, Modifier.weight(1f)) { onAdd(DebtKind.GOT) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ActionButton(null, "تسديد", D.Low, D.Outline, D.OnSurface, Modifier.weight(1f), icon = { CheckIcon() }, onClick = onSettle)
@@ -123,6 +124,27 @@ internal fun PersonView(
                     Box(Modifier.size(44.dp).hard(D.Low).clickable(onClick = onStatement), contentAlignment = Alignment.Center) { ShareIcon() }
                 }
             }
+        }
+        linking?.let { e ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { linking = null },
+                title = { androidx.compose.material3.Text("ربط القيد بحساب") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.Text(
+                            (if (e.s > 0) "رح ينقص" else "رح يزيد") + " رصيد الحساب " + UiText.amount(e.a, e.c) + ". الرصيد الحالي للحساب بيتغيّر.",
+                        )
+                        data.accounts.forEach { a ->
+                            androidx.compose.material3.TextButton(onClick = {
+                                onChange(data.copy(entries = data.entries.map { if (it.id == e.id) it.copy(acc = a.id) else it }))
+                                linking = null
+                            }) { androidx.compose.material3.Text(a.name) }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { linking = null }) { androidx.compose.material3.Text("إلغاء") } },
+            )
         }
         undoEntry?.let { e ->
             androidx.compose.runtime.LaunchedEffect(e) {
@@ -178,7 +200,7 @@ private fun SideRow(label: String, value: String, color: Color, c: Cur) {
 }
 
 @Composable
-private fun EntriesCard(list: List<Entry>, today: () -> LocalDate, onEdit: (String) -> Unit, onDelete: (Entry) -> Unit) {
+private fun EntriesCard(list: List<Entry>, accounts: List<Account>, today: () -> LocalDate, onEdit: (String) -> Unit, onLink: (Entry) -> Unit, onDelete: (Entry) -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Label("سجل القيود", D.OnSurface, 18.sp, FontWeight.SemiBold)
@@ -193,19 +215,25 @@ private fun EntriesCard(list: List<Entry>, today: () -> LocalDate, onEdit: (Stri
                 Label(arabicMonth(e.d), D.OnVariant, 12.sp, FontWeight.Medium, Modifier.padding(top = 14.dp, bottom = 8.dp))
             }
             Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).hard(Color.White)) {
-                EntryRow(e, today, onEdit, onDelete)
+                EntryRow(e, accounts, today, onEdit, onLink, onDelete)
             }
         }
     }
 }
 
 @Composable
-private fun EntryRow(e: Entry, today: () -> LocalDate, onEdit: (String) -> Unit, onDelete: (Entry) -> Unit) {
+private fun EntryRow(e: Entry, accounts: List<Account>, today: () -> LocalDate, onEdit: (String) -> Unit, onLink: (Entry) -> Unit, onDelete: (Entry) -> Unit) {
     val tint = if (e.s > 0) D.Green else D.Red
+    val accName = accounts.firstOrNull { it.id == e.acc }?.name
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Label(e.n.ifEmpty { if (e.s > 0) "لي عنده" else "له عندي" }, D.OnSurface, 15.sp, FontWeight.SemiBold)
-            Label(arabicDate(e.d), D.OnVariant, 12.sp)
+            Label(e.n.ifEmpty { DebtKind.label(e.k) ?: if (e.s > 0) "لي عنده" else "له عندي" }, D.OnSurface, 15.sp, FontWeight.SemiBold)
+            Label(arabicDate(e.d) + (if (e.tm.isNotEmpty()) " " + e.tm else "") + " · " + (accName ?: "بدون حساب"), D.OnVariant, 12.sp)
+            if (accName == null && accounts.isNotEmpty()) {
+                Box(Modifier.padding(top = 4.dp).clip(D.Cell).border(1.dp, D.Outline, D.Cell).clickable { onLink(e) }.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Label("ربط بحساب", D.OnSurface, 12.sp, FontWeight.SemiBold)
+                }
+            }
             if (e.due.isNotEmpty()) Label("الاستحقاق: " + arabicDate(e.due), if (e.due < today().toString()) D.Red else D.OnVariant, 12.sp)
         }
         Spacer(Modifier.width(8.dp))

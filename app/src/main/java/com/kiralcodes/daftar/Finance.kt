@@ -382,8 +382,11 @@ private fun amountColor(t: Tx): Color = when (t.kind) {
 internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, onClick: () -> Unit) {
     val accName = data.accounts.firstOrNull { it.id == t.acc }?.name ?: "؟"
     val goal = if (t.kind == TxKind.GOAL) data.goals.firstOrNull { it.id == t.to } else null
-    val title = when (t.kind) { TxKind.TRANSFER -> "تحويل"; TxKind.GOAL -> "مساهمة في هدف: " + (goal?.name ?: "هدف محذوف"); else -> Cats.name(t.cat, data.cats) }
-    val icon = when (t.kind) { TxKind.TRANSFER -> "transfer"; TxKind.GOAL -> goal?.icon ?: "flag"; else -> Cats.icon(t.cat, data.cats) }
+    val debt = if (t.id.startsWith(Finance.DEBT_PREFIX)) data.entries.firstOrNull { it.id == t.id.removePrefix(Finance.DEBT_PREFIX) } else null
+    val debtPerson = debt?.let { e -> data.people.firstOrNull { it.id == e.p }?.name ?: "" } ?: ""
+    val title = if (debt != null) (DebtKind.label(debt.k) ?: (if (debt.s > 0) "لي عنده" else "له عندي")) + " " + debtPerson
+        else when (t.kind) { TxKind.TRANSFER -> "تحويل"; TxKind.GOAL -> "مساهمة في هدف: " + (goal?.name ?: "هدف محذوف"); else -> Cats.name(t.cat, data.cats) }
+    val icon = if (debt != null) "money" else when (t.kind) { TxKind.TRANSFER -> "transfer"; TxKind.GOAL -> goal?.icon ?: "flag"; else -> Cats.icon(t.cat, data.cats) }
     val where = if (t.kind == TxKind.TRANSFER) accName + " ← " + (data.accounts.firstOrNull { it.id == t.to }?.name ?: "؟") else accName
     val sub = where + " · " + Finance.dayText(t.d, today) + (if (t.tm.isNotEmpty()) " " + t.tm else "") + (if (t.n.isNotEmpty()) " · " + t.n else "")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -414,7 +417,7 @@ internal fun FinanceHome(
     val monthKey = now.toString().substring(0, 7)
     val (income, expense) = Finance.monthTotals(data.txs, monthKey, sc)
     val monthCombined = Finance.monthCombined(data, monthKey)
-    val recent = Finance.recent(data.txs, 4)
+    val recent = Finance.recent(data.txs + Finance.debtTxs(data), 4)
     val monthLabel = Finance.monthName(now)
     val usdBal = Finance.balanceOf(data, null, Cur.USD)
     val lbpBal = Finance.balanceOf(data, null, Cur.LBP)
@@ -532,7 +535,7 @@ internal fun FinanceHome(
                         }
                     }
                 }
-                item { DebtsCard(data, onDebts) }
+                item { DebtsCard(data, now, onDebts) }
             }
         }
         Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(start = 16.dp, end = 20.dp, bottom = 22.dp)) {
@@ -683,23 +686,41 @@ private fun AddAccountCard(modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DebtsCard(data: LedgerData, onClick: () -> Unit) {
-    val shown = Cur.entries.map { it to Ledger.totals(data.entries, it) }.filter { it.second.owed > 0 || it.second.owe > 0 }
-    Box(Modifier.testTag("debts-card").fillMaxWidth().hard(D.Low).clickable(onClick = onClick).padding(16.dp)) {
+private fun DebtsCard(data: LedgerData, now: LocalDate, onClick: () -> Unit) {
+    val tot = Cur.entries.associateWith { Ledger.totals(data.entries, it) }
+    val owedCurs = Cur.entries.filter { tot.getValue(it).owed > 0 }
+    val oweCurs = Cur.entries.filter { tot.getValue(it).owe > 0 }
+    val netCurs = Cur.entries.filter { tot.getValue(it).owed > 0 || tot.getValue(it).owe > 0 }
+    val due = Ledger.nextDue(data.people, data.entries)
+    Column(Modifier.testTag("debts-card").fillMaxWidth().hard(D.Low).clickable(onClick = onClick).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label("الديون", D.OnSurface, 18.sp, FontWeight.ExtraBold)
-                if (shown.isEmpty()) Label("ما في ديون مفتوحة", D.OnVariant, 14.sp)
-                shown.forEach { (c, t) ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Label("لي " + UiText.amount(t.owed, c), D.Green, 16.sp, FontWeight.ExtraBold)
-                        Box(Modifier.width(2.dp).height(16.dp).background(D.Ink))
-                        Label("عليّ " + UiText.amount(t.owe, c), D.Red, 16.sp, FontWeight.ExtraBold)
-                    }
-                }
-            }
+            Label("الديون", D.OnSurface, 18.sp, FontWeight.ExtraBold, Modifier.weight(1f))
             ChevronIcon(down = false)
         }
+        if (netCurs.isEmpty()) {
+            Label("ما في ديون مفتوحة", D.OnVariant, 14.sp)
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DebtBlock("لي عند الناس", owedCurs.map { UiText.amount(tot.getValue(it).owed, it) }, D.Green, Modifier.weight(1f))
+                DebtBlock("عليّ للناس", oweCurs.map { UiText.amount(tot.getValue(it).owe, it) }, D.Red, Modifier.weight(1f))
+            }
+            Label("الصافي: " + netCurs.joinToString(" · ") { signedAmount(tot.getValue(it).net, it) }, D.OnSurface, 14.sp, FontWeight.Bold)
+        }
+        if (due != null) {
+            val days = (LocalDate.parse(due.date).toEpochDay() - now.toEpochDay()).toInt()
+            val whenText = when { days < 0 -> "متأخر " + (-days) + " يوم"; days == 0 -> "اليوم"; days == 1 -> "بكرا"; else -> "بعد " + days + " أيام" }
+            val who = data.people.firstOrNull { it.id == due.pid }?.name ?: ""
+            Label("أقرب استحقاق: " + who + " · " + whenText + " (" + arabicDate(due.date) + ")", if (days < 0) D.Red else D.OnVariant, 13.sp, FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun DebtBlock(title: String, lines: List<String>, fill: Color, modifier: Modifier) {
+    Column(modifier.hard(fill).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Label(title, Color(0xFFEFE5D7), 12.sp, FontWeight.SemiBold)
+        if (lines.isEmpty()) LtrText("0", Color.White, 18.sp, FontWeight.ExtraBold)
+        lines.forEach { LtrText(it, Color.White, 18.sp, FontWeight.ExtraBold) }
     }
 }
 
@@ -719,7 +740,7 @@ private fun ScreenHeader(title: String, onBack: () -> Unit, trailing: @Composabl
 
 @Composable
 internal fun TxListScreen(data: LedgerData, today: () -> LocalDate, onBack: () -> Unit, onTx: (String) -> Unit) {
-    val list = Finance.newestFirst(data.txs)
+    val list = Finance.newestFirst(data.txs + Finance.debtTxs(data))
     Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding().navigationBarsPadding()) {
         ScreenHeader("الحركات", onBack)
         if (list.isEmpty()) {
@@ -747,7 +768,7 @@ internal fun AccountView(data: LedgerData, accId: String, today: () -> LocalDate
     val monthKey = now.toString().substring(0, 7)
     val color = accColor(data, accId)
     val from = when (period) { 0 -> now.withDayOfMonth(1); 1 -> now.minusMonths(2).withDayOfMonth(1); else -> null }
-    val list = Finance.newestFirst(data.txs.filter { it.acc == accId || it.to == accId })
+    val list = Finance.newestFirst((data.txs + Finance.debtTxs(data)).filter { it.acc == accId || it.to == accId })
         .filter { (curFilter == null || it.c == curFilter) && (from == null || (Ledger.validDate(it.d) && !LocalDate.parse(it.d).isBefore(from))) }
     val combined = Finance.combined(data, accId)
 

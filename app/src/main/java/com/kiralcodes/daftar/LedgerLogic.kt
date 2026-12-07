@@ -18,7 +18,29 @@ enum class Cur(val id: String, val symbol: String, val label: String) {
 data class Person(val id: String, val name: String)
 
 /** s = 1: he owes me ("لي عنده"). s = -1: I owe him ("له عندي"). a is always positive. */
-data class Entry(val id: String, val p: String, val c: Cur, val a: Long, val s: Int, val d: String, val n: String = "", val due: String = "")
+data class Entry(
+    val id: String, val p: String, val c: Cur, val a: Long, val s: Int, val d: String, val n: String = "", val due: String = "",
+    /** The account this debt moved money on (1.7), empty when it did not touch any account. The account balance changes by -s*a. */
+    val acc: String = "",
+    /** "HH:mm", 24 hours, empty for entries saved before 1.7. */
+    val tm: String = "",
+    /** What the user pressed (see [DebtKind]), empty for entries saved before 1.7. */
+    val k: String = "",
+)
+
+/** The four debt actions. Lend and repay-by-me give s = 1 (his side grows or mine shrinks); borrow and paid-back-to-me give s = -1. The account always moves by -s*a. */
+object DebtKind {
+    const val LEND = "l"
+    const val BORROW = "b"
+    const val GOT = "g"
+    const val PAID = "p"
+    fun valid(k: String): Boolean = k == LEND || k == BORROW || k == GOT || k == PAID
+    fun dir(k: String): Int = if (k == LEND || k == PAID) 1 else -1
+    fun label(k: String): String? = when (k) { LEND -> "سلّفت"; BORROW -> "استلفت"; GOT -> "رجّعلي"; PAID -> "رجّعت"; else -> null }
+}
+
+/** The next due date among open debts: who and when. */
+data class DueItem(val pid: String, val date: String)
 
 /** Everything the app keeps. The debts part (people, entries) is unchanged since 1.0; accounts, txs and cats arrived in 1.4. */
 data class LedgerData(
@@ -213,10 +235,21 @@ object Ledger {
 
     /** Replaces one person's entries in one currency with a single carried balance (or nothing when it is zero). */
     fun closeBalance(entries: List<Entry>, pid: String, cur: Cur, date: String, newId: String): List<Entry> {
-        val b = balance(entries, pid, cur)
-        val rest = entries.filterNot { it.p == pid && it.c == cur }.toMutableList()
+        // Entries tied to an account stay: removing them would change that account's balance. Only the others are carried.
+        val loose = entries.filter { it.acc.isEmpty() }
+        val b = balance(loose, pid, cur)
+        val rest = entries.filterNot { it.p == pid && it.c == cur && it.acc.isEmpty() }.toMutableList()
         if (b != 0L) rest.add(Entry(newId, pid, cur, Math.abs(b), if (b > 0) 1 else -1, date, CARRY))
         return rest
+    }
+
+    /** The earliest due date among entries of people who still have an open balance in that entry's currency. Overdue ones count. */
+    fun nextDue(people: List<Person>, entries: List<Entry>): DueItem? {
+        val ids = people.map { it.id }.toSet()
+        return entries
+            .filter { it.due.isNotEmpty() && validDate(it.due) && it.p in ids && balance(entries, it.p, it.c) != 0L }
+            .minWithOrNull(compareBy<Entry>({ it.due }, { it.p }))
+            ?.let { DueItem(it.p, it.due) }
     }
 
     fun validDate(iso: String): Boolean {
@@ -315,7 +348,11 @@ object Ledger {
         data.people.forEach { people.put(JSONObject().put("id", it.id).put("name", it.name)) }
         val entries = JSONArray()
         data.entries.forEach { e ->
-            entries.put(JSONObject().put("id", e.id).put("p", e.p).put("c", e.c.id).put("a", e.a).put("s", e.s).put("d", e.d).put("n", e.n).put("due", e.due))
+            entries.put(JSONObject().put("id", e.id).put("p", e.p).put("c", e.c.id).put("a", e.a).put("s", e.s).put("d", e.d).put("n", e.n).put("due", e.due).apply {
+                if (e.acc.isNotEmpty()) put("acc", e.acc)
+                if (e.tm.isNotEmpty()) put("tm", e.tm)
+                if (e.k.isNotEmpty()) put("k", e.k)
+            })
         }
         val accounts = JSONArray()
         data.accounts.forEach { a -> accounts.put(JSONObject().put("id", a.id).put("name", a.name).put("ou", a.openUsd).put("ol", a.openLbp).apply { if (a.ic.isNotEmpty()) put("ic", a.ic) }) }
@@ -363,7 +400,12 @@ object Ledger {
                 if (id.isEmpty() || o.optString("p", "") !in seen || a <= 0 || (s != 1 && s != -1) || !validDate(d)) continue
                 val due = o.optString("due", "")
                 if (due.isNotEmpty() && !validDate(due)) continue
-                entries.add(Entry(id, o.getString("p"), cur, a, s, d, o.optString("n", "").take(200), due))
+                entries.add(
+                    Entry(
+                        id, o.getString("p"), cur, a, s, d, o.optString("n", "").take(200), due,
+                        o.optString("acc", "").take(60), o.optString("tm", "").takeIf { Finance.validTime(it) } ?: "", o.optString("k", "").takeIf { DebtKind.valid(it) } ?: "",
+                    ),
+                )
             }
             val accounts = ArrayList<Account>()
             val accIds = HashSet<String>()
@@ -375,6 +417,8 @@ object Ledger {
                 if (id.isEmpty() || name.isEmpty() || !accIds.add(id)) continue
                 accounts.add(Account(id, name.take(40), o.optLong("ou", 0L).coerceAtLeast(0L), o.optLong("ol", 0L).coerceAtLeast(0L), o.optString("ic", "").take(20)))
             }
+            // A debt tied to an account that is not in the file is read as not tied to any (older apps never wrote the link).
+            val entriesChecked = entries.map { if (it.acc.isNotEmpty() && it.acc !in accIds) it.copy(acc = "") else it }
             val txs = ArrayList<Tx>()
             val txIds = HashSet<String>()
             val ta = root.optJSONArray("txs") ?: JSONArray()
@@ -443,7 +487,7 @@ object Ledger {
                 }
                 goals.add(Goal(id, name.take(40), o.optString("icon", "other").take(20), cur, t, d, cs))
             }
-            LedgerData(people, entries, accounts, txs, cats, root.optLong("rate", 0L).coerceIn(0L, 100_000_000L), root.optBoolean("showTotal", true), budgets, goals)
+            LedgerData(people, entriesChecked, accounts, txs, cats, root.optLong("rate", 0L).coerceIn(0L, 100_000_000L), root.optBoolean("showTotal", true), budgets, goals)
         } catch (e: Exception) {
             null
         }
