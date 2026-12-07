@@ -5,6 +5,7 @@ package com.kiralcodes.daftar
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -353,10 +354,10 @@ internal fun FinanceHome(
                         }
                         val slots: List<Account?> = data.accounts + listOf<Account?>(null)
                         slots.chunked(2).forEach { pair ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 pair.forEach { a ->
-                                    if (a == null) AddAccountCard(Modifier.weight(1f)) { onAccount(null) }
-                                    else AccountCard(a, data, Modifier.weight(1f)) { onAccount(a.id) }
+                                    if (a == null) AddAccountCard(Modifier.weight(1f).fillMaxHeight()) { onAccount(null) }
+                                    else AccountCard(a, data, Modifier.weight(1f).fillMaxHeight()) { onAccount(a.id) }
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
@@ -528,7 +529,7 @@ private fun AccountCard(a: Account, data: LedgerData, modifier: Modifier, onClic
     val lbp = Finance.balance(data, a.id, Cur.LBP)
     val hasBoth = usd != 0L && lbp != 0L
     Column(
-        modifier.testTag("acc-" + a.name).height(104.dp).hard(accColor(data, a.id)).clickable(onClick = onClick).padding(12.dp),
+        modifier.testTag("acc-" + a.name).heightIn(min = 104.dp).hard(accColor(data, a.id)).clickable(onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -546,7 +547,7 @@ private fun AccountCard(a: Account, data: LedgerData, modifier: Modifier, onClic
 @Composable
 private fun AddAccountCard(modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(104.dp).clip(D.Cell).clickable(onClick = onClick).drawBehind {
+        modifier.heightIn(min = 104.dp).clip(D.Cell).clickable(onClick = onClick).drawBehind {
             drawRoundRect(D.Ink, cornerRadius = CornerRadius(10.dp.toPx()), style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))))
         },
         contentAlignment = Alignment.Center,
@@ -651,7 +652,10 @@ internal fun AccountView(data: LedgerData, accId: String, today: () -> LocalDate
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         listOf("هذا الشهر", "3 أشهر", "الكل").forEachIndexed { i, t -> SmallChip(t, period == i) { period = i } }
-                        Spacer(Modifier.weight(1f))
+                    }
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         listOf<Pair<String, Cur?>>("الكل" to null, "$" to Cur.USD, "ل.ل" to Cur.LBP).forEach { (t, c) -> SmallChip(t, curFilter == c) { curFilter = c } }
                     }
                 }
@@ -699,7 +703,7 @@ internal fun RateScreen(data: LedgerData, onBack: () -> Unit, onSave: (LedgerDat
                 }
                 androidx.compose.material3.Switch(checked = show, onCheckedChange = { show = it }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = D.Green, checkedThumbColor = Color.White))
             }
-            Label("الأرصدة تبقى بعملتها دائماً. السعر بيُستخدم بس لحساب المجموع، وبسعر واحد لكل الحركات، مش سعر كل يوم. أنت بتغيّره بإيدك.", D.OnVariant, 13.sp)
+            Text("الأرصدة تبقى بعملتها دائماً. السعر بيُستخدم بس لحساب المجموع، وبسعر واحد لكل الحركات، مش سعر كل يوم. أنت بتغيّره بإيدك.", color = D.OnVariant, fontFamily = Display, fontSize = 13.sp)
             if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
@@ -1004,10 +1008,10 @@ private fun CategoryPicker(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             top.forEach { id ->
                                 Row(
-                                    Modifier.weight(1f).height(48.dp).clip(D.Cell).background(D.Low).border(1.dp, if (id == selected) D.Ink else D.Outline, D.Cell).clickable { onPick(id) }.padding(horizontal = 8.dp),
+                                    Modifier.weight(1f).height(48.dp).hard(if (id == selected) D.Container else D.Low, shadow = 2.dp).clickable { onPick(id) }.padding(horizontal = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    Box(Modifier.size(30.dp).clip(RoundedCornerShape(15.dp)).background(D.Container), contentAlignment = Alignment.Center) { CatIcon(Cats.icon(id, data.cats), D.OnVariant, 18.dp) }
+                                    RoundIcon(Cats.icon(id, data.cats), 32.dp)
                                     Label(Cats.chipName(id, data.cats), D.OnSurface, 13.sp)
                                 }
                             }
@@ -1015,7 +1019,6 @@ private fun CategoryPicker(
                     }
                     Rule()
                     Label("كل الفئات", D.OnVariant, 13.sp, modifier = Modifier.padding(16.dp))
-                    Rule()
                   }
                 }
             }
@@ -1026,7 +1029,7 @@ private fun CategoryPicker(
                     Modifier.fillMaxWidth().clickable { if (g.subs.isEmpty()) onPick(g.id) else open = if (g.id in open) open - g.id else open + g.id }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(D.Container), contentAlignment = Alignment.Center) { CatIcon(g.icon, D.OnVariant) }
+                    RoundIcon(g.icon, 42.dp)
                     Label(g.name, D.OnSurface, 18.sp, if (g.id == selected) FontWeight.Bold else FontWeight.Normal, Modifier.weight(1f))
                     if (g.subs.isNotEmpty()) ChevronIcon(down = isOpen) else if (g.id == selected) Label("✓", D.Green, 18.sp, FontWeight.Bold)
                 }
