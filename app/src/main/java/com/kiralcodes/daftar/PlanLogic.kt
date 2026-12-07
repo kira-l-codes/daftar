@@ -2,7 +2,7 @@ package com.kiralcodes.daftar
 
 import java.time.LocalDate
 
-/** A monthly spending cap for one top-level expense category, in one currency (minor units). */
+/** A monthly spending cap for one expense category (a group counts its sub-categories, a sub-category counts only itself), in one currency (minor units). */
 data class Budget(val id: String, val cat: String, val c: Cur, val limit: Long)
 
 /** Money put towards a goal from an account. It is a record only: it does not change the account balance. */
@@ -39,7 +39,7 @@ object Plans {
 
     /** What was spent in [month] (YYYY-MM) in the budget's currency on its category (sub-categories count). */
     fun spent(data: LedgerData, b: Budget, month: String): Long =
-        data.txs.filter { it.kind == TxKind.EXPENSE && it.c == b.c && it.d.startsWith(month) && Cats.top(it.cat, data.cats) == b.cat }.sumOf { it.a }
+        data.txs.filter { it.kind == TxKind.EXPENSE && it.c == b.c && it.d.startsWith(month) && (it.cat == b.cat || (Cats.top(b.cat, data.cats) == b.cat && Cats.top(it.cat, data.cats) == b.cat)) }.sumOf { it.a }
 
     fun rows(data: LedgerData, month: String): List<BudgetRow> =
         data.budgets.map { b -> val s = spent(data, b, month); BudgetRow(b, s, state(s, b.limit)) }
@@ -95,4 +95,15 @@ object Plans {
     /** Percent change from [prev] to [now]; null when there is nothing to compare to. */
     fun change(now: Long, prev: Long): Int? =
         if (prev <= 0L) null else Math.round((now - prev) * 100.0 / prev).toInt()
+
+    /** Month keys (YYYY-MM) of the last [n] months ending at [month], oldest first. */
+    fun monthKeys(month: LocalDate, n: Int): List<String> =
+        (n - 1 downTo 0).map { k -> month.withDayOfMonth(1).minusMonths(k.toLong()).let { "%04d-%02d".format(it.year, it.monthValue) } }
+
+    /** Expenses over several months by top-level category, biggest first, in US cents (lira counts only with a rate). */
+    fun expenseByCategory(data: LedgerData, months: List<String>): List<Pair<String, Long>> {
+        val sums = HashMap<String, Long>()
+        for (m in months) for ((k, v) in Finance.expenseByCategory(data.copy(showTotal = true), m)) sums[k] = (sums[k] ?: 0L) + v
+        return sums.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key to it.value }
+    }
 }

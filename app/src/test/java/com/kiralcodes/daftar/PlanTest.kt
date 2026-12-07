@@ -25,6 +25,11 @@ class PlanTest {
         assertEquals(8950000L, Plans.spent(base, base.budgets[1], "2026-12"))
     }
 
+    @Test fun aSubCategoryBudgetCountsOnlyItself() {
+        val b = Budget("bx", "food.grocery", Cur.USD, 40000)
+        assertEquals(32000L, Plans.spent(base, b, "2026-12"))
+    }
+
     @Test fun stateWarnsFromEightyPercentAndFlagsOverTheCap() {
         assertEquals(BudgetState.OK, Plans.state(31999, 40000))
         assertEquals(BudgetState.NEAR, Plans.state(32000, 40000))

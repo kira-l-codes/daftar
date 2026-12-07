@@ -110,6 +110,11 @@ sealed interface Route {
     data class Editor(val personId: String?, val entryId: String?, val dir: Int = 0, val settle: Boolean = false) : Route
     data object Menu : Route
     data object Reports : Route
+    data object FinReports : Route
+    data object Budgets : Route
+    data object Goals : Route
+    data class GoalEdit(val id: String?) : Route
+    data class GoalView(val id: String) : Route
     data object Updates : Route
 }
 
@@ -176,6 +181,7 @@ fun DaftarScreen(
             is Route.Editor -> if (r.personId != null) Route.PersonPage(r.personId) else Route.Debts
             is Route.PersonPage -> Route.Debts
             Route.Reports -> reportsBack
+            is Route.GoalEdit, is Route.GoalView -> Route.Goals
             Route.Updates -> Route.Menu
             Route.Menu -> menuBack
             is Route.TxEdit -> txBack
@@ -203,8 +209,9 @@ fun DaftarScreen(
                             onDebts = { route = Route.Debts },
                             onAdd = { k -> txBack = Route.Home; route = Route.TxEdit(null, k) },
                             onMenu = { menuBack = Route.Home; route = Route.Menu },
-                            onReports = { reportsBack = Route.Home; route = Route.Reports },
+                            onReports = { route = Route.FinReports },
                             onRate = { rateBack = Route.Home; route = Route.Rate },
+                            onBudgets = { route = Route.Budgets }, onGoals = { route = Route.Goals },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
                             onUpdate = { route = Route.Updates },
                             onLater = { dismissedOpen = opens },
@@ -279,6 +286,18 @@ fun DaftarScreen(
                             onSetLock = onSetLock, onClearLock = onClearLock, onBioOn = onBioOn,
                             onStatementPdf = onStatementPdf, today = today,
                             onRate = { rateBack = Route.Menu; route = Route.Rate },
+                        )
+                        Route.FinReports -> FinanceReportsScreen(data = data, today = today, onBack = { route = Route.Home })
+                        Route.Budgets -> BudgetsScreen(data = data, today = today, newId = newId, onBack = { route = Route.Home }, onSave = onChange)
+                        Route.Goals -> GoalsScreen(data = data, onBack = { route = Route.Home }, onOpen = { route = Route.GoalView(it) }, onNew = { route = Route.GoalEdit(null) })
+                        is Route.GoalEdit -> GoalForm(
+                            data = data, goalId = r.id, today = today, newId = newId,
+                            onBack = { route = if (r.id != null) Route.GoalView(r.id) else Route.Goals },
+                            onSave = { next -> onChange(next); route = if (r.id != null && next.goals.any { it.id == r.id }) Route.GoalView(r.id) else Route.Goals },
+                        )
+                        is Route.GoalView -> GoalDetail(
+                            data = data, goalId = r.id, today = today, newId = newId, onBack = { route = Route.Goals },
+                            onEdit = { route = Route.GoalEdit(r.id) }, onSave = { next -> onChange(next); if (next.goals.none { it.id == r.id }) route = Route.Goals },
                         )
                         Route.Reports -> ReportsScreen(data = data, onBack = { route = reportsBack }, onOpen = { route = Route.PersonPage(it) })
                         Route.Updates -> UpdatesScreen(

@@ -168,4 +168,26 @@ class ScreenshotTest {
     @Test fun rateScreen() { show(financeData, route = Route.Rate, day = finDay); shoot("44-rate") }
     @Test fun financeHomeNoRate() { show(financeData.copy(rate = 0L), route = Route.Home, day = finDay); shoot("45-finance-home-no-rate") }
     @Test fun debtsFromHome() { show(financeData, route = Route.Debts, day = finDay); shoot("41-debts") }
+
+    private val planData = financeData.copy(
+        txs = financeData.txs + listOf(
+            Tx("p1", TxKind.EXPENSE, "a1", "", Cur.USD, 32_000, "food.grocery", "2026-12-02"),
+            Tx("p2", TxKind.EXPENSE, "a1", "", Cur.USD, 17_000, "food.restaurant", "2026-12-03"),
+            Tx("p3", TxKind.EXPENSE, "a2", "", Cur.USD, 22_500, "shop", "2026-12-03"),
+            Tx("p4", TxKind.EXPENSE, "a2", "", Cur.USD, 9_000, "shop", "2026-11-20"),
+            Tx("p5", TxKind.INCOME, "a3", "", Cur.USD, 90_000, "salary", "2026-11-02"),
+        ),
+        budgets = listOf(Budget("b1", "food.grocery", Cur.USD, 40_000), Budget("b2", "food.restaurant", Cur.USD, 20_000), Budget("b3", "shop", Cur.USD, 20_000)),
+        goals = listOf(
+            Goal("g1", "سيارة", "car", Cur.USD, 1_000_000, "2027-10-01", listOf(Contribution("k1", "a2", Cur.USD, 20_000, "2026-12-18"), Contribution("k2", "a1", Cur.USD, 400_000, "2026-12-10"))),
+            Goal("g2", "سفر", "transport", Cur.USD, 300_000, "2027-08-01", listOf(Contribution("k3", "a3", Cur.USD, 195_000, "2026-12-01"))),
+            Goal("g3", "طوارئ", "health", Cur.USD, 500_000, "2027-03-01", listOf(Contribution("k4", "a3", Cur.USD, 400_000, "2026-11-01"))),
+        ),
+    )
+    @Test fun budgets() { show(planData, route = Route.Budgets, day = finDay); shoot("52-budgets") }
+    @Test fun goals() { show(planData, route = Route.Goals, day = finDay); shoot("53-goals") }
+    @Test fun goalDetail() { show(planData, route = Route.GoalView("g1"), day = finDay); shoot("54-goal-detail") }
+    @Test fun goalNew() { show(planData, route = Route.GoalEdit(null), day = finDay); shoot("55-goal-new") }
+    @Test fun financeReports() { show(planData, route = Route.FinReports, day = finDay); shoot("56-reports") }
+    @Test fun drawerWithPlans() { show(planData, route = Route.Home, day = finDay, drawer = true); shoot("57-drawer") }
 }

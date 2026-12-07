@@ -189,4 +189,27 @@ class FlowTest {
         assertEquals(start.accounts, d.accounts)
         assertEquals(start.txs, d.txs)
     }
+
+    @Test fun aBudgetAndAGoalCanBeCreatedAndFunded() {
+        launch(twoAccounts, Route.Budgets)
+        compose.onNodeWithTag("add-budget").performClick()
+        compose.onNodeWithTag("bcat-food.grocery").performClick()
+        compose.onNodeWithTag("budget-amount").performTextInput("400")
+        compose.onNodeWithTag("save-budget").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(Budget("id1", "food.grocery", Cur.USD, 40000)), saved!!.budgets)
+    }
+
+    @Test fun aGoalGetsAContributionFromAnAccount() {
+        val start = twoAccounts.copy(goals = listOf(Goal("g1", "سيارة", "car", Cur.USD, 1000000, "2027-10-01")))
+        launch(start, Route.GoalView("g1"))
+        compose.onNodeWithTag("add-contribution").performClick()
+        compose.onNodeWithTag("contribution-amount").performTextInput("200")
+        compose.onNodeWithTag("save-contribution").performClick()
+        compose.waitForIdle()
+        val g = saved!!.goals[0]
+        assertEquals(1, g.contribs.size)
+        assertEquals(20000L, g.contribs[0].a)
+        assertEquals(start.accounts, saved!!.accounts)
+    }
 }

@@ -283,6 +283,7 @@ internal fun FinanceHome(
     data: LedgerData, today: () -> LocalDate,
     onAccount: (String?) -> Unit, onTx: (String) -> Unit, onAllTx: () -> Unit, onDebts: () -> Unit,
     onAdd: (TxKind) -> Unit, onMenu: () -> Unit, onReports: () -> Unit, onRate: () -> Unit,
+    onBudgets: () -> Unit = {}, onGoals: () -> Unit = {},
     banner: ReleaseInfo?, onUpdate: () -> Unit, onLater: () -> Unit,
     lastBackupMs: Long, backupRemind: Boolean, initialSheet: Boolean = false, initialDrawer: Boolean = false,
 ) {
@@ -442,11 +443,12 @@ internal fun FinanceHome(
                 Spacer(Modifier.height(10.dp))
                 DrawerItem("الرئيسية", "home", on = true) { drawer = false }
                 DrawerItem("الحركات", "bills") { drawer = false; onAllTx() }
+                DrawerItem("الميزانيات", "home") { drawer = false; onBudgets() }
+                DrawerItem("الأهداف", "health") { drawer = false; onGoals() }
                 DrawerItem("الديون", "money") { drawer = false; onDebts() }
                 DrawerItem("التقارير", "edu") { drawer = false; onReports() }
                 DrawerItem("سعر الصرف", "transfer") { drawer = false; onRate() }
                 DrawerItem("الإعدادات", "fees") { drawer = false; onMenu() }
-                Box(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) { Label("الأهداف والميزانيات · قريباً", D.OnVariant, 13.sp) }
             }
         }
     }
@@ -1185,8 +1187,8 @@ internal fun BudgetsScreen(data: LedgerData, today: () -> LocalDate, newId: () -
 
 @Composable
 private fun BudgetSheet(data: LedgerData, existing: Budget?, newId: () -> String, onClose: () -> Unit, onSave: (LedgerData) -> Unit) {
-    val groups = Cats.groups(TxKind.EXPENSE, data.cats)
-    val free = groups.filter { g -> data.budgets.none { it.cat == g.id && it.id != existing?.id } }
+    val choices = Cats.groups(TxKind.EXPENSE, data.cats).flatMap { g -> listOf(CatNode(g.id, g.name, g.icon, emptyList())) + g.subs.filter { it.first != g.id }.map { CatNode(it.first, it.second, g.icon, emptyList()) } }
+    val free = choices.filter { g -> data.budgets.none { it.cat == g.id && it.id != existing?.id } }
     var cat by remember { mutableStateOf(existing?.cat ?: free.firstOrNull()?.id ?: "") }
     var cur by remember { mutableStateOf(existing?.c ?: Cur.USD) }
     var amount by remember { mutableStateOf(existing?.let { Calc.fromMinor(it.limit, it.c) } ?: "") }
@@ -1199,7 +1201,7 @@ private fun BudgetSheet(data: LedgerData, existing: Budget?, newId: () -> String
                 Label(if (existing == null) "إضافة ميزانية" else "تعديل الميزانية", D.OnSurface, 22.sp, FontWeight.ExtraBold)
                 Label("اختر الفئة", D.OnVariant, 14.sp, FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (if (existing != null) groups.filter { it.id == existing.cat } else free).forEach { g ->
+                    (if (existing != null) choices.filter { it.id == existing.cat } else free).forEach { g ->
                         val on = g.id == cat
                         Row(
                             Modifier.testTag("bcat-" + g.id).clip(RoundedCornerShape(50)).background(catColor(g.icon)).border(if (on) 4.dp else 2.dp, D.Ink, RoundedCornerShape(50))
@@ -1438,5 +1440,122 @@ private fun ContributionSheet(data: LedgerData, g: Goal, now: LocalDate, newId: 
                 }
             }
         }
+    }
+}
+
+// ----- reports (spending view) -----
+
+@Composable
+internal fun FinanceReportsScreen(data: LedgerData, today: () -> LocalDate, onBack: () -> Unit) {
+    val now = today()
+    var period by remember { mutableStateOf(0) }
+    val months = Plans.monthKeys(now, intArrayOf(1, 3, 12)[period])
+    val rows = Plans.expenseByCategory(data, months)
+    val total = rows.sumOf { it.second }
+    val shown = rows.take(4)
+    val rest = rows.drop(4).sumOf { it.second }
+    val parts = shown.map { (id, v) -> Triple(if (id.isEmpty()) "بدون فئة" else Cats.name(id, data.cats), v, catColor(Cats.icon(id, data.cats))) } +
+        (if (rest > 0) listOf(Triple("غيرها", rest, Color(0xFF7D766E))) else emptyList())
+    val flow = Plans.monthlyFlow(data, now, 6)
+    val thisM = flow.last()
+    val prevM = flow[flow.size - 2]
+    val prevCats = Finance.expenseByCategory(data, prevM.first).toMap()
+    val nowCats = Finance.expenseByCategory(data, thisM.first)
+    val topRise = nowCats.map { (id, v) -> Triple(id, v - (prevCats[id] ?: 0L), prevCats[id] ?: 0L) }.filter { it.second > 0 }.maxByOrNull { it.second }
+    Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding().navigationBarsPadding()) {
+        ScreenHeader("التقارير", onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("هذا الشهر", "3 أشهر", "سنة").forEachIndexed { i, t ->
+                    Box(Modifier.testTag("period-$i").weight(1f).height(46.dp).hard(if (i == period) D.Green else Color.White).clickable { period = i }, contentAlignment = Alignment.Center) {
+                        Label(t, if (i == period) Color.White else D.OnSurface, 16.sp, FontWeight.ExtraBold)
+                    }
+                }
+            }
+            Card(padding = 16.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Label("هيكل المصاريف", D.OnSurface, 20.sp, FontWeight.ExtraBold)
+                    if (total <= 0L) Label("ما في مصاريف بهالفترة.", D.OnVariant, 14.sp)
+                    else {
+                        Box(Modifier.size(170.dp).align(Alignment.CenterHorizontally).testTag("report-donut"), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val stroke = 30.dp.toPx()
+                                val inset = stroke / 2f
+                                var start = -90f
+                                parts.forEach { (_, v, col) ->
+                                    val sweep = 360f * v / total
+                                    drawArc(col, start, sweep, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
+                                    drawArc(D.Ink, start, 1.6f, false, Offset(inset, inset), Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
+                                    start += sweep
+                                }
+                                drawCircle(D.Ink, size.width / 2f - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
+                                drawCircle(D.Ink, size.width / 2f - stroke, style = Stroke(2.dp.toPx()))
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                LtrText(UiText.amount(total, Cur.USD), D.Ink, 20.sp, FontWeight.ExtraBold)
+                                Label("المجموع", D.OnVariant, 12.sp)
+                            }
+                        }
+                        parts.forEach { (name, v, col) ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(col).border(1.5.dp, D.Ink, RoundedCornerShape(4.dp)))
+                                Label(name, D.OnSurface, 15.sp, FontWeight.SemiBold, Modifier.weight(1f))
+                                LtrText(UiText.amount(v, Cur.USD), D.OnVariant, 13.sp)
+                                LtrText((v * 100 / total).toString() + "%", D.OnSurface, 14.sp, FontWeight.ExtraBold, Modifier.width(44.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            Card(padding = 16.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Label("الدخل مقابل المصروف", D.OnSurface, 20.sp, FontWeight.ExtraBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Box(Modifier.size(14.dp).background(D.Green).border(1.5.dp, D.Ink)); Label("الدخل", D.OnSurface, 13.sp) }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Box(Modifier.size(14.dp).background(Color(0xFFB5594C)).border(1.5.dp, D.Ink)); Label("المصروف", D.OnSurface, 13.sp) }
+                    }
+                    val maxV = flow.maxOf { maxOf(it.second, it.third) }.coerceAtLeast(1L)
+                    Row(Modifier.fillMaxWidth().height(150.dp).testTag("flow-bars"), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
+                        flow.forEach { (_, inc, exp) ->
+                            Row(Modifier.fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+                                Box(Modifier.width(14.dp).fillMaxHeight((inc.toFloat() / maxV).coerceIn(0.02f, 1f)).background(D.Green).border(1.5.dp, D.Ink))
+                                Box(Modifier.width(14.dp).fillMaxHeight((exp.toFloat() / maxV).coerceIn(0.02f, 1f)).background(Color(0xFFB5594C)).border(1.5.dp, D.Ink))
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        flow.forEach { (k, _, _) -> Label(Months[k.substring(5).toInt() - 1], D.OnVariant, 10.sp) }
+                    }
+                }
+            }
+            Card(padding = 16.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Label("مقارنة بالشهر الماضي", D.OnSurface, 20.sp, FontWeight.ExtraBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CompareCell("المصروف", Plans.change(thisM.third, prevM.third), up = Brick, down = D.Green, modifier = Modifier.weight(1f))
+                        CompareCell("الدخل", Plans.change(thisM.second, prevM.second), up = D.Green, down = Brick, modifier = Modifier.weight(1f))
+                    }
+                    if (topRise != null) {
+                        val (id, _, before) = topRise
+                        val pct = if (before > 0) Plans.change(nowCats.first { it.first == id }.second, before) else null
+                        Row(Modifier.fillMaxWidth().hard(D.Surface, shadow = 0.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            RoundIcon(Cats.icon(id, data.cats), 36.dp)
+                            Label("الفئة الأكثر ارتفاعاً: " + Cats.name(id, data.cats), D.OnSurface, 14.sp, FontWeight.SemiBold, Modifier.weight(1f))
+                            if (pct != null) LtrText("+$pct%", Brick, 15.sp, FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
+            Label(if (data.rate > 0L) "المجموع بسعر " + Ledger.group(data.rate) + " ل.ل للدولار" else "بالدولار فقط. اكتب سعر الصرف لتدخل الليرة بالحساب.", D.OnVariant, 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun CompareCell(title: String, pct: Int?, up: Color, down: Color, modifier: Modifier) {
+    Column(modifier.hard(D.Surface, shadow = 0.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Label(title, D.OnVariant, 13.sp)
+        if (pct == null) LtrText("-", D.OnVariant, 24.sp, FontWeight.ExtraBold)
+        else LtrText((if (pct > 0) "+" else "") + "$pct%", if (pct > 0) up else if (pct < 0) down else D.OnVariant, 24.sp, FontWeight.ExtraBold)
     }
 }
