@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.2 (2026-12-07)
+
+- Fixes the app closing right after opening in 1.10.0 and 1.10.1. The release build removed a piece WorkManager needs at start-up, so the app crashed before its first screen. Your data was not touched and is back when this version opens
+- Every release is now installed over the previous one on an emulator and opened before it is published
+
 ## 1.10.1 (2026-12-07)
 
 - Drive keeps only the latest 7 copies. After each successful upload the app deletes the older ones (never before the new copy is saved). Safety copies made before a restore are kept apart: the latest 2

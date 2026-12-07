@@ -74,6 +74,31 @@ jobs:
           "$BT/apksigner" verify --print-certs "$APK" | grep "SHA-256 digest"
           sha256sum "$APK"
           ls -l "$APK"
+      # Install the last published release on an emulator, update to this build over it, open it; then a
+      # fresh install of this build. A build that crashes on launch (R8 once stripped WorkManager's
+      # database) stops here and is never attached to a release.
+      - name: Fetch the last published release for the upgrade check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p apks
+          gh release download --pattern app-release.apk -D apks -R "$GITHUB_REPOSITORY"
+          mv apks/app-release.apk apks/previous.apk
+          cp app/build/outputs/apk/release/app-release.apk apks/new.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Upgrade and fresh-install check on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash scripts/upgrade-check.sh apks/previous.apk apks/new.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

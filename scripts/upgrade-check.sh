@@ -1,18 +1,33 @@
 #!/usr/bin/env bash
-# Runs inside the emulator job. Exit 1 when the app crashes after the upgrade.
+# Runs inside an emulator. Usage: upgrade-check.sh OLD.apk NEW.apk
+# 1) install OLD, open it, install NEW over it (what the in-app updater does), open it
+# 2) uninstall, fresh install NEW, open it
+# Exits non-zero when the app is not alive afterwards or the log shows a fatal exception.
 set -u
+OLD=$1; NEW=$2
 PKG=com.kiralcodes.daftar
-adb install apks/from.apk || exit 2
+
+alive() {
+  sleep 10
+  PID=$(adb shell pidof $PKG | tr -d '\r')
+  adb logcat -d > "logcat-$1.txt"
+  echo "== $1: pid '$PID'"
+  grep -E "FATAL EXCEPTION|Process: $PKG|Unable to get provider|NoSuchMethod|ClassNotFound" "logcat-$1.txt" | head -30
+  if [ -z "$PID" ] || grep -q "FATAL EXCEPTION" "logcat-$1.txt"; then echo "CRASH in step $1"; exit 1; fi
+}
+
+adb install "$OLD" || exit 2
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
-echo "== before upgrade: pid $(adb shell pidof $PKG)"
+echo "== old version running: pid $(adb shell pidof $PKG)"
 adb logcat -c
-adb install -r apks/to.apk || exit 3
+adb install -r "$NEW" || exit 3
 adb shell am start -W -n $PKG/.MainActivity
-sleep 10
-PID=$(adb shell pidof $PKG | tr -d '\r')
-adb logcat -d > upgrade-logcat.txt
-echo "== after upgrade: pid '$PID'"
-grep -E "FATAL EXCEPTION|AndroidRuntime|Process: $PKG|Caused by|ClassNotFound|NoSuchMethod|ANR" upgrade-logcat.txt | head -60
-if [ -z "$PID" ] || grep -q "FATAL EXCEPTION" upgrade-logcat.txt; then echo "CRASH after upgrade"; exit 1; fi
-echo "OK: app alive after upgrade"
+alive upgrade
+
+adb uninstall $PKG
+adb logcat -c
+adb install "$NEW" || exit 4
+adb shell am start -W -n $PKG/.MainActivity
+alive fresh
+echo "OK: app alive after upgrade and after fresh install"

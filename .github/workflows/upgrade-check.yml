@@ -43,4 +43,4 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash scripts/upgrade-check.sh
+          script: bash scripts/upgrade-check.sh apks/from.apk apks/to.apk
