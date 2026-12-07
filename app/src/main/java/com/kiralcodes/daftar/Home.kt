@@ -317,7 +317,7 @@ private fun DonutCard(data: LedgerData, cur: Cur, onCur: (Cur) -> Unit, selected
                         val centre = UiText.amount(total, cur)
                         if (cur == Cur.LBP) {
                             // the lira total is too wide for the ring hole with its symbol, so the symbol sits on its own line
-                            LtrText(centre.replace("ل.ل", "").trim(), D.OnSurface, 12.sp, FontWeight.SemiBold)
+                            LtrText(centre.replace("ل.ل", "").trim(), D.OnSurface, 10.sp, FontWeight.SemiBold)
                             Label("ل.ل", D.OnVariant, 10.sp, FontWeight.Medium)
                         } else LtrText(centre, D.OnSurface, if (centre.length <= 8) 14.sp else 11.sp, FontWeight.SemiBold)
                     }
