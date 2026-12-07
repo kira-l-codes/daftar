@@ -190,7 +190,7 @@ class ScreenshotTest {
     @Test fun goalDetail() { show(planData, route = Route.GoalView("g1"), day = finDay); shoot("54-goal-detail") }
     @Test fun goalNew() { show(planData, route = Route.GoalEdit(null), day = finDay); shoot("55-goal-new") }
     @Test fun goalMovement() { show(planData, route = Route.TxList, day = finDay); shoot("58-movements-goal") }
-    @Test fun accountNew() { show(planData, route = Route.AccountEdit(null), day = finDay); shoot("59-account-new") }
+    @Test fun accountNewIcons() { show(planData, route = Route.AccountEdit(null), day = finDay); shoot("59-account-new") }
     @Test fun financeReports() { show(planData, route = Route.FinReports, day = finDay); shoot("56-reports") }
     @Test fun drawerWithPlans() { show(planData, route = Route.Home, day = finDay, drawer = true); shoot("57-drawer") }
 }
