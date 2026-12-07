@@ -154,6 +154,7 @@ class TypingTest {
 
     // ----- home dashboard: donut shares and balance chart -----
 
+    private val a = Person("a", "أحمد")
     private val b = Person("b", "بسام")
     private val c = Person("c", "جميل")
 
