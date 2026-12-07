@@ -60,7 +60,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -74,19 +76,24 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 /** Ledger-book look: cream paper, dark ink, thin ruled lines, green for "owed to me", brick red for "I owe". */
-val Display: FontFamily = FontFamily.Serif
+/** Cairo (SIL Open Font License, see docs/FONT-Cairo-OFL.txt): one variable font, five weights. */
+val Display: FontFamily = FontFamily(
+    listOf(400 to FontWeight.Normal, 500 to FontWeight.Medium, 600 to FontWeight.SemiBold, 700 to FontWeight.Bold, 800 to FontWeight.ExtraBold).map { (w, fw) ->
+        Font(R.font.cairo, fw, variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    },
+)
 
 object Palette {
-    val Bg = Color(0xFFFBF8F2)
-    val Card = Color(0xFFFFFFFF)
-    val Ink = Color(0xFF1F1C18)
-    val Muted = Color(0xFF7A7367)
-    val Line = Color(0xFFE3DCCB)
-    val Chip = Color(0xFFEFE9DC)
-    val Green = Color(0xFF246345)
-    val GreenSoft = Color(0xFFE3EEE6)
-    val Red = Color(0xFF9E382B)
-    val RedSoft = Color(0xFFF4E1DD)
+    val Bg = Color(0xFFFCF7F1)
+    val Card = Color(0xFFFAF3EC)
+    val Ink = Color(0xFF1A1713)
+    val Muted = Color(0xFF6F665A)
+    val Line = Color(0xFFD9CCBA)
+    val Chip = Color(0xFFEFE5D7)
+    val Green = Color(0xFF4D6540)
+    val GreenSoft = Color(0xFFE4EBDC)
+    val Red = Color(0xFFA23C2B)
+    val RedSoft = Color(0xFFF3DFD8)
 }
 
 sealed interface Route {
@@ -94,7 +101,9 @@ sealed interface Route {
     data object Home : Route
     /** The debts dashboard (the home screen before 1.4). */
     data object Debts : Route
-    data class TxEdit(val txId: String?, val kind: TxKind, val categories: Boolean = false) : Route
+    data class TxEdit(val txId: String?, val kind: TxKind, val categories: Boolean = false, val acc: String = "") : Route
+    data class AccountView(val id: String) : Route
+    data object Rate : Route
     data class AccountEdit(val id: String?) : Route
     data object TxList : Route
     data class PersonPage(val id: String) : Route
@@ -137,6 +146,7 @@ fun DaftarScreen(
     onRestoreCancel: () -> Unit = {},
     initialRoute: Route = Route.Home,
     initialSheet: Boolean = false,
+    initialDrawer: Boolean = false,
     initialCur: Cur? = null,
     lastBackupMs: Long = 0L,
     backupRemind: Boolean = true,
@@ -158,6 +168,8 @@ fun DaftarScreen(
     var reportsBack by remember { mutableStateOf<Route>(Route.Menu) }
     var menuBack by remember { mutableStateOf<Route>(Route.Home) }
     var txBack by remember { mutableStateOf<Route>(Route.Home) }
+    var rateBack by remember { mutableStateOf<Route>(Route.Home) }
+    var accBack by remember { mutableStateOf<Route>(Route.Home) }
 
     fun back() {
         route = when (val r = route) {
@@ -167,13 +179,15 @@ fun DaftarScreen(
             Route.Updates -> Route.Menu
             Route.Menu -> menuBack
             is Route.TxEdit -> txBack
+            Route.Rate -> rateBack
             else -> Route.Home
         }
     }
     BackHandler(enabled = route != Route.Home) { back() }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = lightColorScheme(primary = Palette.Ink, onPrimary = Color.White, surface = Color.White, surfaceContainerHigh = Color.White)) {
+        MaterialTheme(colorScheme = lightColorScheme(primary = Palette.Ink, onPrimary = Color.White, surface = Palette.Bg, surfaceContainerHigh = Palette.Bg)) {
+          androidx.compose.material3.ProvideTextStyle(TextStyle(fontFamily = Display)) {
             Box(Modifier.fillMaxSize().background(Palette.Bg)) {
                 AnimatedContent(
                     targetState = route,
@@ -183,17 +197,18 @@ fun DaftarScreen(
                     when (r) {
                         Route.Home -> FinanceHome(
                             data = data, today = today,
-                            onAccount = { route = Route.AccountEdit(it) },
+                            onAccount = { id -> if (id == null) { accBack = Route.Home; route = Route.AccountEdit(null) } else route = Route.AccountView(id) },
                             onTx = { txBack = Route.Home; route = Route.TxEdit(it, TxKind.EXPENSE) },
                             onAllTx = { route = Route.TxList },
                             onDebts = { route = Route.Debts },
                             onAdd = { k -> txBack = Route.Home; route = Route.TxEdit(null, k) },
                             onMenu = { menuBack = Route.Home; route = Route.Menu },
                             onReports = { reportsBack = Route.Home; route = Route.Reports },
+                            onRate = { rateBack = Route.Home; route = Route.Rate },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
                             onUpdate = { route = Route.Updates },
                             onLater = { dismissedOpen = opens },
-                            lastBackupMs = lastBackupMs, backupRemind = backupRemind, initialSheet = initialSheet,
+                            lastBackupMs = lastBackupMs, backupRemind = backupRemind, initialSheet = initialSheet, initialDrawer = initialDrawer,
                         )
                         Route.Debts -> HomeScreen(
                             data = data, cur = cur, onCur = { cur = it },
@@ -208,18 +223,30 @@ fun DaftarScreen(
                             lastBackupMs = lastBackupMs, backupRemind = backupRemind, today = today,
                         )
                         is Route.TxEdit -> TxEditor(
-                            data = data, txId = r.txId, kind0 = r.kind, lastCur = lastCur, onLastCur = onLastCur, startInCategories = r.categories,
+                            data = data, txId = r.txId, kind0 = r.kind, lastCur = lastCur, onLastCur = onLastCur, startInCategories = r.categories, accPreset = r.acc,
                             today = today, newId = newId,
                             onClose = { route = txBack },
                             onSave = { next -> onChange(next); route = txBack },
                             onChangeData = onChange,
-                            onNewAccount = { route = Route.AccountEdit(null) },
+                            onNewAccount = { accBack = Route.Home; route = Route.AccountEdit(null) },
                         )
                         is Route.AccountEdit -> AccountForm(
                             data = data, accId = r.id, newId = newId,
-                            onBack = { route = Route.Home },
-                            onSave = { next -> onChange(next); route = Route.Home },
+                            onBack = { route = accBack },
+                            onSave = { next ->
+                                onChange(next)
+                                val b = accBack
+                                route = if (b is Route.AccountView && next.accounts.any { it.id == b.id }) b else Route.Home
+                            },
                         )
+                        is Route.AccountView -> AccountView(
+                            data = data, accId = r.id, today = today,
+                            onBack = { route = Route.Home },
+                            onEdit = { accBack = Route.AccountView(r.id); route = Route.AccountEdit(r.id) },
+                            onTx = { txBack = Route.AccountView(r.id); route = Route.TxEdit(it, TxKind.EXPENSE) },
+                            onAdd = { txBack = Route.AccountView(r.id); route = Route.TxEdit(null, TxKind.EXPENSE, acc = r.id) },
+                        )
+                        Route.Rate -> RateScreen(data = data, onBack = { route = rateBack }, onSave = { next -> onChange(next); route = rateBack })
                         Route.TxList -> TxListScreen(
                             data = data, today = today, onBack = { route = Route.Home },
                             onTx = { txBack = Route.TxList; route = Route.TxEdit(it, TxKind.EXPENSE) },
@@ -251,6 +278,7 @@ fun DaftarScreen(
                             lockOn = lockOn, bioOn = bioOn, bioAvailable = bioAvailable,
                             onSetLock = onSetLock, onClearLock = onClearLock, onBioOn = onBioOn,
                             onStatementPdf = onStatementPdf, today = today,
+                            onRate = { rateBack = Route.Menu; route = Route.Rate },
                         )
                         Route.Reports -> ReportsScreen(data = data, onBack = { route = reportsBack }, onOpen = { route = Route.PersonPage(it) })
                         Route.Updates -> UpdatesScreen(
@@ -275,6 +303,7 @@ fun DaftarScreen(
                     )
                 }
             }
+          }
         }
     }
 }
@@ -288,7 +317,7 @@ private fun Hairline() {
 
 @Composable
 private fun Paper(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.Card).border(1.dp, Palette.Line, RoundedCornerShape(14.dp))) { content() }
+    Box(modifier.fillMaxWidth().hard(Palette.Card)) { content() }
 }
 
 @Composable
@@ -359,7 +388,7 @@ internal fun TextBox(value: String, onChange: (String) -> Unit, placeholder: Str
     BasicTextField(
         value = value, onValueChange = onChange, singleLine = singleLine, visualTransformation = transform,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        textStyle = TextStyle(color = Palette.Ink, fontSize = size.sp, textAlign = TextAlign.Start),
+        textStyle = TextStyle(color = Palette.Ink, fontFamily = Display, fontSize = size.sp, textAlign = TextAlign.Start),
         cursorBrush = SolidColor(Palette.Ink),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.CenterStart) {
@@ -712,7 +741,7 @@ private fun MenuScreen(
     lastBackupMs: Long, backupRemind: Boolean, onBackupRemind: (Boolean) -> Unit,
     lockOn: Boolean, bioOn: Boolean, bioAvailable: Boolean,
     onSetLock: (String) -> Unit, onClearLock: (String) -> Boolean, onBioOn: (Boolean) -> Unit,
-    onStatementPdf: (String) -> Unit, today: () -> LocalDate,
+    onStatementPdf: (String) -> Unit, today: () -> LocalDate, onRate: () -> Unit = {},
 ) {
     var settingUp by remember { mutableStateOf(false) }
     var disabling by remember { mutableStateOf(false) }
@@ -736,6 +765,10 @@ private fun MenuScreen(
                     ToggleRow("بصمة الإصبع", "فتح التطبيق بالبصمة بدل الرمز", bioOn, onBioOn)
                 }
             }
+        }
+        SectionHeader("المال")
+        Paper {
+            MenuRow("سعر الصرف", if (data.rate > 0L) Ledger.group(data.rate) + " ل.ل للدولار" else "غير محدد", onRate)
         }
         SectionHeader("النسخ الاحتياطي")
         Paper {

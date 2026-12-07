@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -58,25 +60,33 @@ import java.time.LocalDate
 
 /** Colors and sizes of the home dashboard, copied from the approved Stitch screen "الرئيسية - لوحة الديون". */
 internal object D {
-    val Surface = Color(0xFFFCF9F3)
-    val Low = Color(0xFFF6F3ED)
-    val Container = Color(0xFFF0EEE8)
-    val Outline = Color(0xFFCEC5BC)
-    val Ink = Color(0xFF1F1C18)
-    val OnSurface = Color(0xFF1C1C18)
-    val OnVariant = Color(0xFF4B463F)
-    val Green = Color(0xFF2B6A4B)
-    val Red = Color(0xFF83251A)
-    val Track = Color(0xFFE5E2DC)
+    val Surface = Color(0xFFFCF7F1)
+    val Low = Color(0xFFFAF3EC)
+    val Container = Color(0xFFF0E6DA)
+    val Outline = Color(0xFFD2C5B3)
+    val Ink = Color(0xFF1A1713)
+    val OnSurface = Color(0xFF1A1713)
+    val OnVariant = Color(0xFF4F473D)
+    val Green = Color(0xFF4D6540)
+    val Red = Color(0xFFA23C2B)
+    val Track = Color(0xFFE5DCCD)
     val Radius = 2.dp
-    val Cell = RoundedCornerShape(2.dp)
-    val Avatar = RoundedCornerShape(12.dp)
+    val Cell = RoundedCornerShape(10.dp)
+    val Avatar = RoundedCornerShape(14.dp)
 }
 
 /** Donut colors. Owed to me: green first, then neutrals. I owe: reds. Everyone after the fourth person is one grey "others" slice. */
 private val OwedColors = listOf(Color(0xFF2B6A4B), Color(0xFF4A4641), Color(0xFF7D766E), Color(0xFFA8A199))
 private val OweColors = listOf(Color(0xFF83251A), Color(0xFFB5594C))
 private val OthersColor = Color(0xFFCCC5BF)
+
+/** The look: flat colour, a 2dp ink outline and a small hard offset shadow, like a paper cut-out. */
+internal fun Modifier.hard(fill: Color = D.Low, shadow: Dp = 3.dp, radius: Dp = 10.dp, thick: Dp = 2.dp): Modifier {
+    val shape = RoundedCornerShape(radius)
+    return this
+        .drawBehind { if (shadow.value > 0f) drawRoundRect(D.Ink, topLeft = Offset(shadow.toPx(), shadow.toPx()), size = size, cornerRadius = CornerRadius(radius.toPx())) }
+        .clip(shape).background(fill).border(thick, D.Ink, shape)
+}
 
 internal fun tone(balance: Long): Color = if (balance > 0) D.Green else if (balance < 0) D.Red else D.OnVariant
 
@@ -98,7 +108,7 @@ internal fun signedAmount(net: Long, cur: Cur): String = (if (net < 0) "-" else 
 
 @Composable
 internal fun Card(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable () -> Unit) {
-    Box(modifier.fillMaxWidth().clip(D.Cell).background(D.Low).border(1.dp, D.Outline, D.Cell).padding(padding)) { content() }
+    Box(modifier.fillMaxWidth().hard(D.Low).padding(padding)) { content() }
 }
 
 @Composable
@@ -160,12 +170,12 @@ internal fun HomeScreen(
             // 1) Header: back to the new home, the title, then reports and settings
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { ArrowIcon() }
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { ArrowIcon() }
                 }
                 Text("الديون", color = D.OnSurface, fontFamily = Display, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onReports), contentAlignment = Alignment.Center) { BookIcon() }
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) { GearIcon() }
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onReports), contentAlignment = Alignment.Center) { BookIcon() }
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) { GearIcon() }
                 }
             }
             LazyColumn(
@@ -239,7 +249,7 @@ private fun CurrencyCards(data: LedgerData) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Cur.entries.forEach { c ->
             val t = Ledger.totals(data.entries, c)
-            Column(Modifier.weight(1f).clip(D.Cell).background(D.Low).border(1.dp, D.Outline, D.Cell).padding(14.dp)) {
+            Column(Modifier.weight(1f).hard(D.Low).padding(14.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Label(if (c == Cur.USD) "الدولار الأمريكي" else "الليرة اللبنانية", D.OnVariant, 12.sp, FontWeight.Medium)
                     if (c == Cur.USD) Label("$", D.OnSurface, 18.sp, FontWeight.SemiBold) else Label("ل.ل", D.OnSurface, 14.sp, FontWeight.SemiBold)
@@ -275,7 +285,7 @@ internal fun CardHeader(title: String, trailing: @Composable () -> Unit) {
 
 @Composable
 internal fun CurToggle(cur: Cur, onCur: (Cur) -> Unit) {
-    Row(Modifier.clip(D.Cell).background(D.Surface).border(1.dp, D.Outline, D.Cell).padding(2.dp)) {
+    Row(Modifier.hard(D.Surface).padding(2.dp)) {
         listOf(Cur.USD to "$", Cur.LBP to "ل.ل").forEach { (c, label) ->
             val on = c == cur
             Box(Modifier.clip(D.Cell).background(if (on) D.Ink else Color.Transparent).clickable { onCur(c) }.padding(horizontal = 10.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
@@ -411,7 +421,7 @@ internal fun ChartCard(data: LedgerData, cur: Cur, selected: String?, range: Cha
 
 @Composable
 private fun PeopleList(people: List<Person>, data: LedgerData, today: () -> LocalDate, onOpen: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(D.Cell).background(D.Low).border(1.dp, D.Outline, D.Cell)) {
+    Column(Modifier.fillMaxWidth().hard(D.Low)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Label("سجل الحسابات", D.OnSurface, 18.sp, FontWeight.SemiBold)
             Label(UiText.count(people.size, "شخص واحد", "أشخاص"), D.OnVariant, 11.sp, FontWeight.Medium)

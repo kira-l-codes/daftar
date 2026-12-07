@@ -59,12 +59,12 @@ class ScreenshotTest {
     private fun show(
         d: LedgerData = data, route: Route = Route.Debts, cur: Cur? = null,
         restore: LedgerData? = null, updates: UpdateUiState = UpdateUiState(), opens: Int = 0,
-        day: LocalDate = LocalDate.of(2026, 12, 1), sheet: Boolean = false,
+        day: LocalDate = LocalDate.of(2026, 12, 1), sheet: Boolean = false, drawer: Boolean = false,
     ) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             DaftarScreen(
-                data = d, onChange = {}, today = { day }, initialRoute = route, initialSheet = sheet, initialCur = cur,
+                data = d, onChange = {}, today = { day }, initialRoute = route, initialSheet = sheet, initialDrawer = drawer, initialCur = cur,
                 restorePreview = restore, updates = updates, currentVersion = "1.0.0", opens = opens,
             )
         }
@@ -148,6 +148,7 @@ class ScreenshotTest {
             Tx("t5", TxKind.EXPENSE, "a1", "", Cur.LBP, 450_000, "transport", "2026-12-02"),
             Tx("t6", TxKind.EXPENSE, "a1", "", Cur.USD, 2_500, "food.grocery", "2026-12-03"),
         ),
+        rate = 89_500L,
     )
     private val finDay = LocalDate.of(2026, 12, 3)
 
@@ -162,5 +163,9 @@ class ScreenshotTest {
     @Test fun accountNew() { show(financeData, route = Route.AccountEdit(null), day = finDay); shoot("38-account-new") }
     @Test fun accountEdit() { show(financeData, route = Route.AccountEdit("a1"), day = finDay); shoot("39-account-edit") }
     @Test fun allMovements() { show(financeData, route = Route.TxList, day = finDay); shoot("40-all-movements") }
+    @Test fun financeDrawer() { show(financeData, route = Route.Home, day = finDay, drawer = true); shoot("42-drawer") }
+    @Test fun accountDetails() { show(financeData, route = Route.AccountView("a1"), day = finDay); shoot("43-account-details") }
+    @Test fun rateScreen() { show(financeData, route = Route.Rate, day = finDay); shoot("44-rate") }
+    @Test fun financeHomeNoRate() { show(financeData.copy(rate = 0L), route = Route.Home, day = finDay); shoot("45-finance-home-no-rate") }
     @Test fun debtsFromHome() { show(financeData, route = Route.Debts, day = finDay); shoot("41-debts") }
 }

@@ -197,4 +197,48 @@ class FinanceTest {
         assertEquals("1,500,000", Calc.display("1500000"))
         assertEquals("1,200.5 + 30", Calc.display("1200.5+30"))
     }
+
+    @Test fun rateAndShowTotalSurviveBackupAndOldBackupsHaveNone() {
+        val d = LedgerData(accounts = listOf(Account("a1", "كاش", 100, 0)), rate = 89_500L, showTotal = false)
+        val back = Ledger.decode(Ledger.encode(d))!!
+        assertEquals(89_500L, back.rate)
+        assertEquals(false, back.showTotal)
+        val old = Ledger.decode("""{"v":1,"people":[],"entries":[]}""")!!
+        assertEquals(0L, old.rate)
+        assertEquals(true, old.showTotal)
+        assertEquals(0L, Ledger.decode("""{"v":1,"people":[],"entries":[],"rate":-5}""")!!.rate)
+    }
+
+    @Test fun combinedTotalConvertsLiraAtOneRateAndStaysOffWithoutOne() {
+        val acc = listOf(Account("a1", "كاش", openUsd = 100_000, openLbp = 8_950_000), Account("a2", "Whish", openUsd = 20_000))
+        val none = LedgerData(accounts = acc)
+        assertEquals(null, Finance.combined(none, null))
+        val d = none.copy(rate = 89_500L)
+        // 1,000 dollars + 200 dollars + 8,950,000 lira = 100 dollars
+        assertEquals(130_000L, Finance.combined(d, null))
+        assertEquals(110_000L, Finance.combined(d, "a1"))
+        assertEquals(null, Finance.combined(d.copy(showTotal = false), null))
+        assertEquals(100L, Finance.usdCents(89_500L, 89_500L))
+        assertEquals(0L, Finance.usdCents(5_000L, 0L))
+    }
+
+    @Test fun monthAndCategoryTotalsConvertWithTheSameRate() {
+        val d = LedgerData(
+            accounts = listOf(Account("a1", "كاش")),
+            txs = listOf(
+                Tx("t1", TxKind.EXPENSE, "a1", "", Cur.USD, 1_000, "food.grocery", "2026-12-01"),
+                Tx("t2", TxKind.EXPENSE, "a1", "", Cur.LBP, 895_000, "food.cafe", "2026-12-02"),
+                Tx("t3", TxKind.INCOME, "a1", "", Cur.USD, 5_000, "salary", "2026-12-02"),
+                Tx("t4", TxKind.EXPENSE, "a1", "", Cur.USD, 700, "transport", "2026-11-30"),
+            ),
+            rate = 89_500L,
+        )
+        assertEquals(5_000L to 2_000L, Finance.monthCombined(d, "2026-12"))
+        val cats = Finance.expenseByCategory(d, "2026-12")
+        assertEquals(listOf("food" to 2_000L), cats)
+        // without a rate, lira expenses are left out of the dollar donut
+        assertEquals(listOf("food" to 1_000L), Finance.expenseByCategory(d.copy(rate = 0L), "2026-12"))
+        assertEquals("food", Cats.top("food.cafe", emptyList()))
+        assertEquals("food", Cats.top("custom1", listOf(Category("custom1", "x", "food"))))
+    }
 }

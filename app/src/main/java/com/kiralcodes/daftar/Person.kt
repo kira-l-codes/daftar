@@ -83,14 +83,14 @@ internal fun PersonView(
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // 1) Header: back arrow (start), name with initial (center), edit pencil (end)
             Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp)) {
-                Box(Modifier.align(Alignment.CenterStart).size(44.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { ArrowIcon() }
+                Box(Modifier.align(Alignment.CenterStart).size(44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) { ArrowIcon() }
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(D.Container).border(1.dp, D.Outline, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
                         Label(person.name.trim().take(1), D.OnSurface, 13.sp, FontWeight.SemiBold)
                     }
                     Label(person.name, D.OnSurface, 22.sp, FontWeight.Bold, Modifier.weight(1f, fill = false))
                 }
-                Box(Modifier.align(Alignment.CenterEnd).size(44.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) { PencilIcon(D.OnVariant) }
+                Box(Modifier.align(Alignment.CenterEnd).size(44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) { PencilIcon(D.OnVariant) }
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (has.isEmpty()) {
@@ -120,7 +120,7 @@ internal fun PersonView(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ActionButton(null, "تسديد", D.Low, D.Outline, D.OnSurface, Modifier.weight(1f), icon = { CheckIcon() }, onClick = onSettle)
                     ActionButton(null, "تذكير واتساب", D.Low, D.Outline, D.OnSurface, Modifier.weight(1.1f), icon = { WhatsAppIcon() }, onClick = onWhatsApp)
-                    Box(Modifier.size(44.dp).clip(D.Cell).background(D.Low).border(1.dp, D.Outline, D.Cell).clickable(onClick = onStatement), contentAlignment = Alignment.Center) { ShareIcon() }
+                    Box(Modifier.size(44.dp).hard(D.Low).clickable(onClick = onStatement), contentAlignment = Alignment.Center) { ShareIcon() }
                 }
             }
         }
@@ -151,7 +151,7 @@ private fun BalanceCard(c: Cur, entries: List<Entry>, modifier: Modifier) {
     val owed = entries.filter { it.s > 0 }.sumOf { it.a }
     val owe = entries.filter { it.s < 0 }.sumOf { it.a }
     val net = owed - owe
-    Column(modifier.clip(D.Cell).background(D.Low).border(1.dp, D.Outline, D.Cell).padding(14.dp)) {
+    Column(modifier.hard(D.Low).padding(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Label(if (c == Cur.USD) "الدولار الأمريكي" else "الليرة اللبنانية", D.OnVariant, 12.sp, FontWeight.Medium)
             if (c == Cur.USD) Label("$", D.OnSurface, 18.sp, FontWeight.SemiBold) else Label("ل.ل", D.OnSurface, 14.sp, FontWeight.SemiBold)
@@ -192,7 +192,7 @@ private fun EntriesCard(list: List<Entry>, today: () -> LocalDate, onEdit: (Stri
                 lastMonth = month
                 Label(arabicMonth(e.d), D.OnVariant, 12.sp, FontWeight.Medium, Modifier.padding(top = 14.dp, bottom = 8.dp))
             }
-            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(D.Cell).background(Color.White).border(1.dp, D.Outline, D.Cell)) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).hard(Color.White)) {
                 EntryRow(e, today, onEdit, onDelete)
             }
         }
@@ -210,8 +210,8 @@ private fun EntryRow(e: Entry, today: () -> LocalDate, onEdit: (String) -> Unit,
         }
         Spacer(Modifier.width(8.dp))
         LtrText(signedAmount(e.s * e.a, e.c), tint, if (e.c == Cur.USD) 18.sp else 15.sp, FontWeight.SemiBold)
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable { onEdit(e.id) }, contentAlignment = Alignment.Center) { PencilIcon(D.OnVariant, 16) }
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).clickable { onDelete(e) }, contentAlignment = Alignment.Center) { TrashIcon() }
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { onEdit(e.id) }, contentAlignment = Alignment.Center) { PencilIcon(D.OnVariant, 16) }
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { onDelete(e) }, contentAlignment = Alignment.Center) { TrashIcon() }
     }
 }
 
@@ -241,7 +241,7 @@ internal fun ArrowIcon() {
 }
 
 @Composable
-private fun PencilIcon(color: Color, sizeDp: Int = 20) {
+internal fun PencilIcon(color: Color = D.OnVariant, sizeDp: Int = 20) {
     Canvas(Modifier.size(sizeDp.dp)) {
         val u = size.width / 24f
         drawLine(color, Offset(5f * u, 19f * u), Offset(17f * u, 7f * u), strokeWidth = 3.4f * u, cap = StrokeCap.Butt)

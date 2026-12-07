@@ -91,6 +91,16 @@ object Cats {
     fun chipName(id: String, custom: List<Category>): String = chipNames[id] ?: name(id, custom)
     fun icon(id: String, custom: List<Category>): String = if (id.isEmpty()) "other" else find(id, custom)?.second ?: "other"
     fun exists(id: String, custom: List<Category>): Boolean = find(id, custom) != null
+
+    /** The top-level category an id belongs to (a sub-category maps to its group); empty id stays empty. */
+    fun top(id: String, custom: List<Category>): String {
+        if (id.isEmpty()) return ""
+        for (n in expense + income) if (n.id == id || n.subs.any { it.first == id }) return n.id
+        var cur = custom.firstOrNull { it.id == id } ?: return id
+        var guard = 0
+        while (cur.parent.isNotEmpty() && guard++ < 5) cur = custom.firstOrNull { it.id == cur.parent } ?: return cur.parent
+        return cur.id
+    }
 }
 
 /** The calculator keypad: pure text in, text out, so it can be tested without a screen. */
@@ -249,4 +259,44 @@ object Finance {
     }
 
     fun monthName(date: LocalDate): String = Months[date.monthValue - 1]
+
+    /** Lira (whole) to US cents at [rate] lira per dollar, rounded half up. Only for the optional combined total. */
+    fun usdCents(lbp: Long, rate: Long): Long =
+        if (rate <= 0L) 0L else BigDecimal(lbp).multiply(BigDecimal(100)).divide(BigDecimal(rate), 0, RoundingMode.HALF_UP).toLong()
+
+    /** Balance in one currency over one account, or over all accounts when [accId] is null. */
+    fun balanceOf(data: LedgerData, accId: String?, c: Cur): Long =
+        if (accId != null) balance(data, accId, c) else data.accounts.sumOf { balance(data, it.id, c) }
+
+    /** One total in US cents: dollars plus lira converted at the single rate. Null when no rate is set or the total is switched off. */
+    fun combined(data: LedgerData, accId: String?): Long? {
+        if (data.rate <= 0L || !data.showTotal) return null
+        return balanceOf(data, accId, Cur.USD) + usdCents(balanceOf(data, accId, Cur.LBP), data.rate)
+    }
+
+    /** Income and expense of a month in one number (US cents) with lira converted at the rate; null without a rate. */
+    fun monthCombined(data: LedgerData, month: String, accId: String? = null): Pair<Long, Long>? {
+        if (data.rate <= 0L || !data.showTotal) return null
+        var inc = 0L
+        var exp = 0L
+        for (t in data.txs) {
+            if (!t.d.startsWith(month) || t.kind == TxKind.TRANSFER) continue
+            if (accId != null && t.acc != accId) continue
+            val v = if (t.c == Cur.USD) t.a else usdCents(t.a, data.rate)
+            if (t.kind == TxKind.INCOME) inc += v else exp += v
+        }
+        return inc to exp
+    }
+
+    /** Expenses of a month by top-level category, biggest first, in US cents (lira converted when a rate is set, else dollars only). */
+    fun expenseByCategory(data: LedgerData, month: String): List<Pair<String, Long>> {
+        val sums = HashMap<String, Long>()
+        for (t in data.txs) {
+            if (t.kind != TxKind.EXPENSE || !t.d.startsWith(month)) continue
+            val v = if (t.c == Cur.USD) t.a else if (data.rate > 0L && data.showTotal) usdCents(t.a, data.rate) else continue
+            val k = Cats.top(t.cat, data.cats)
+            sums[k] = (sums[k] ?: 0L) + v
+        }
+        return sums.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key to it.value }
+    }
 }

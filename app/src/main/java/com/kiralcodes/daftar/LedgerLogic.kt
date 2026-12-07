@@ -27,6 +27,9 @@ data class LedgerData(
     val accounts: List<Account> = emptyList(),
     val txs: List<Tx> = emptyList(),
     val cats: List<Category> = emptyList(),
+    /** Lebanese lira per one US dollar, used only for the optional combined total. 0 means no rate set. */
+    val rate: Long = 0L,
+    val showTotal: Boolean = true,
 )
 
 data class Totals(val owed: Long, val owe: Long, val net: Long)
@@ -44,7 +47,7 @@ object Ledger {
     const val CARRY = "رصيد مُغلق"
     private const val MAX_UNITS = 999_999_999_999L
 
-    private fun group(n: Long): String = String.format(Locale.US, "%,d", n)
+    fun group(n: Long): String = String.format(Locale.US, "%,d", n)
 
     fun formatAmount(minor: Long, cur: Cur): String {
         if (cur == Cur.USD) {
@@ -320,7 +323,7 @@ object Ledger {
         val cats = JSONArray()
         data.cats.forEach { c -> cats.put(JSONObject().put("id", c.id).put("name", c.name).put("parent", c.parent).put("inc", c.income)) }
         // "v" stays 1: the debts part is read the same way by every version, and older apps ignore the extra lists.
-        return JSONObject().put("v", 1).put("people", people).put("entries", entries).put("accounts", accounts).put("txs", txs).put("cats", cats).toString()
+        return JSONObject().put("v", 1).put("people", people).put("entries", entries).put("accounts", accounts).put("txs", txs).put("cats", cats).put("rate", data.rate).put("showTotal", data.showTotal).toString()
     }
 
     /** Null when the text cannot be read at all. Bad rows are dropped. */
@@ -388,7 +391,7 @@ object Ledger {
                 if (id.isEmpty() || name.isEmpty() || !catIds.add(id)) continue
                 cats.add(Category(id, name.take(40), o.optString("parent", ""), o.optBoolean("inc", false)))
             }
-            LedgerData(people, entries, accounts, txs, cats)
+            LedgerData(people, entries, accounts, txs, cats, root.optLong("rate", 0L).coerceIn(0L, 100_000_000L), root.optBoolean("showTotal", true))
         } catch (e: Exception) {
             null
         }
