@@ -314,7 +314,12 @@ private fun DonutCard(data: LedgerData, cur: Cur, onCur: (Cur) -> Unit, selected
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Label("الإجمالي", D.OnVariant, 11.sp, FontWeight.Medium)
-                        LtrText(UiText.amount(total, cur), D.OnSurface, if (UiText.amount(total, cur).length <= 8) 14.sp else 11.sp, FontWeight.SemiBold)
+                        val centre = UiText.amount(total, cur)
+                        if (cur == Cur.LBP) {
+                            // the lira total is too wide for the ring hole with its symbol, so the symbol sits on its own line
+                            LtrText(centre.replace("ل.ل", "").trim(), D.OnSurface, 12.sp, FontWeight.SemiBold)
+                            Label("ل.ل", D.OnVariant, 10.sp, FontWeight.Medium)
+                        } else LtrText(centre, D.OnSurface, if (centre.length <= 8) 14.sp else 11.sp, FontWeight.SemiBold)
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
