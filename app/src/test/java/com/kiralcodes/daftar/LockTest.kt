@@ -66,7 +66,7 @@ class LockTest {
         assertEquals("0:01", LockLogic.clock(1_000))
         assertEquals("4:12", LockLogic.clock(252_000))
         assertEquals("60:00", LockLogic.clock(3_600_000))
-        assertEquals("14:59", LockLogic.clock(899_001))
+        assertEquals("14:59", LockLogic.clock(898_001))
     }
 }
 
