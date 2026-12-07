@@ -30,6 +30,9 @@ data class LedgerData(
     /** Lebanese lira per one US dollar, used only for the optional combined total. 0 means no rate set. */
     val rate: Long = 0L,
     val showTotal: Boolean = true,
+    /** Monthly caps and savings goals, new in 1.6. */
+    val budgets: List<Budget> = emptyList(),
+    val goals: List<Goal> = emptyList(),
 )
 
 data class Totals(val owed: Long, val owe: Long, val net: Long)
@@ -322,8 +325,16 @@ object Ledger {
         }
         val cats = JSONArray()
         data.cats.forEach { c -> cats.put(JSONObject().put("id", c.id).put("name", c.name).put("parent", c.parent).put("inc", c.income)) }
+        val budgets = JSONArray()
+        data.budgets.forEach { b -> budgets.put(JSONObject().put("id", b.id).put("cat", b.cat).put("c", b.c.id).put("l", b.limit)) }
+        val goals = JSONArray()
+        data.goals.forEach { g ->
+            val cs = JSONArray()
+            g.contribs.forEach { c -> cs.put(JSONObject().put("id", c.id).put("acc", c.acc).put("c", c.c.id).put("a", c.a).put("d", c.d)) }
+            goals.put(JSONObject().put("id", g.id).put("name", g.name).put("icon", g.icon).put("c", g.c.id).put("t", g.target).put("d", g.date).put("cs", cs))
+        }
         // "v" stays 1: the debts part is read the same way by every version, and older apps ignore the extra lists.
-        return JSONObject().put("v", 1).put("people", people).put("entries", entries).put("accounts", accounts).put("txs", txs).put("cats", cats).put("rate", data.rate).put("showTotal", data.showTotal).toString()
+        return JSONObject().put("v", 1).put("people", people).put("entries", entries).put("accounts", accounts).put("txs", txs).put("cats", cats).put("rate", data.rate).put("showTotal", data.showTotal).put("budgets", budgets).put("goals", goals).toString()
     }
 
     /** Null when the text cannot be read at all. Bad rows are dropped. */
@@ -391,7 +402,45 @@ object Ledger {
                 if (id.isEmpty() || name.isEmpty() || !catIds.add(id)) continue
                 cats.add(Category(id, name.take(40), o.optString("parent", ""), o.optBoolean("inc", false)))
             }
-            LedgerData(people, entries, accounts, txs, cats, root.optLong("rate", 0L).coerceIn(0L, 100_000_000L), root.optBoolean("showTotal", true))
+            val budgets = ArrayList<Budget>()
+            val budIds = HashSet<String>()
+            val ba = root.optJSONArray("budgets") ?: JSONArray()
+            for (i in 0 until ba.length()) {
+                val o = ba.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                val cur = Cur.of(o.optString("c", "")) ?: continue
+                val cat = o.optString("cat", "")
+                val l = o.optLong("l", 0L)
+                if (id.isEmpty() || cat.isEmpty() || l <= 0 || !budIds.add(id)) continue
+                budgets.add(Budget(id, cat.take(60), cur, l))
+            }
+            val goals = ArrayList<Goal>()
+            val goalIds = HashSet<String>()
+            val ga = root.optJSONArray("goals") ?: JSONArray()
+            for (i in 0 until ga.length()) {
+                val o = ga.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                val name = o.optString("name", "").trim()
+                val cur = Cur.of(o.optString("c", "")) ?: continue
+                val t = o.optLong("t", 0L)
+                val d = o.optString("d", "")
+                if (id.isEmpty() || name.isEmpty() || t <= 0 || !validDate(d) || !goalIds.add(id)) continue
+                val cs = ArrayList<Contribution>()
+                val csIds = HashSet<String>()
+                val ca2 = o.optJSONArray("cs") ?: JSONArray()
+                for (j in 0 until ca2.length()) {
+                    val q = ca2.optJSONObject(j) ?: continue
+                    val cid = q.optString("id", "")
+                    val cc = Cur.of(q.optString("c", "")) ?: continue
+                    val acc = q.optString("acc", "")
+                    val a = q.optLong("a", 0L)
+                    val cd = q.optString("d", "")
+                    if (cid.isEmpty() || acc !in accIds || cc != cur || a <= 0 || !validDate(cd) || !csIds.add(cid)) continue
+                    cs.add(Contribution(cid, acc, cc, a, cd))
+                }
+                goals.add(Goal(id, name.take(40), o.optString("icon", "other").take(20), cur, t, d, cs))
+            }
+            LedgerData(people, entries, accounts, txs, cats, root.optLong("rate", 0L).coerceIn(0L, 100_000_000L), root.optBoolean("showTotal", true), budgets, goals)
         } catch (e: Exception) {
             null
         }

@@ -243,7 +243,10 @@ object Finance {
 
     /** Removes an account and every movement that touches it (a transfer also moved money in the other account). */
     fun deleteAccount(data: LedgerData, id: String): LedgerData =
-        data.copy(accounts = data.accounts.filterNot { it.id == id }, txs = data.txs.filterNot { it.acc == id || it.to == id })
+        data.copy(
+            accounts = data.accounts.filterNot { it.id == id }, txs = data.txs.filterNot { it.acc == id || it.to == id },
+            goals = data.goals.map { g -> g.copy(contribs = g.contribs.filterNot { it.acc == id }) },
+        )
 
     fun touching(data: LedgerData, id: String): Int = data.txs.count { it.acc == id || it.to == id }
 

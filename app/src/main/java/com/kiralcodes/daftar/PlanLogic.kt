@@ -1,0 +1,98 @@
+package com.kiralcodes.daftar
+
+import java.time.LocalDate
+
+/** A monthly spending cap for one top-level expense category, in one currency (minor units). */
+data class Budget(val id: String, val cat: String, val c: Cur, val limit: Long)
+
+/** Money put towards a goal from an account. It is a record only: it does not change the account balance. */
+data class Contribution(val id: String, val acc: String, val c: Cur, val a: Long, val d: String)
+
+/** A savings target in one currency (minor units) with a target date (YYYY-MM-DD). */
+data class Goal(val id: String, val name: String, val icon: String, val c: Cur, val target: Long, val date: String, val contribs: List<Contribution> = emptyList())
+
+enum class BudgetState { OK, NEAR, OVER }
+
+class BudgetRow(val budget: Budget, val spent: Long, val state: BudgetState) {
+    val remaining: Long get() = (budget.limit - spent).coerceAtLeast(0L)
+    val over: Long get() = (spent - budget.limit).coerceAtLeast(0L)
+    /** 0..100 for the bar. */
+    val percent: Int get() = Plans.percent(spent, budget.limit)
+}
+
+object Plans {
+    /** The warning shows from this share of the cap. */
+    const val NEAR_PERCENT = 80
+
+    /** Whole percent of part/whole, rounded half up, never below 0. 0 when whole is not above zero. */
+    fun percentRaw(part: Long, whole: Long): Int =
+        if (whole <= 0L || part <= 0L) 0 else ((part.toBigInteger() * 100.toBigInteger() * 2.toBigInteger() + whole.toBigInteger()) / (whole.toBigInteger() * 2.toBigInteger())).toInt()
+
+    /** Same as [percentRaw] but capped at 100, for bars. */
+    fun percent(part: Long, whole: Long): Int = percentRaw(part, whole).coerceAtMost(100)
+
+    fun state(spent: Long, limit: Long): BudgetState = when {
+        spent > limit -> BudgetState.OVER
+        limit > 0L && spent * 100 >= limit * NEAR_PERCENT -> BudgetState.NEAR
+        else -> BudgetState.OK
+    }
+
+    /** What was spent in [month] (YYYY-MM) in the budget's currency on its category (sub-categories count). */
+    fun spent(data: LedgerData, b: Budget, month: String): Long =
+        data.txs.filter { it.kind == TxKind.EXPENSE && it.c == b.c && it.d.startsWith(month) && Cats.top(it.cat, data.cats) == b.cat }.sumOf { it.a }
+
+    fun rows(data: LedgerData, month: String): List<BudgetRow> =
+        data.budgets.map { b -> val s = spent(data, b, month); BudgetRow(b, s, state(s, b.limit)) }
+
+    /** The month card: total spent and total cap in US cents. Lira budgets count only with a rate. Null when nothing counts. */
+    fun monthTotal(data: LedgerData, month: String): Pair<Long, Long>? {
+        var spent = 0L
+        var limit = 0L
+        var any = false
+        for (r in rows(data, month)) {
+            if (r.budget.c == Cur.USD) { spent += r.spent; limit += r.budget.limit; any = true }
+            else if (data.rate > 0) { spent += Finance.usdCents(r.spent, data.rate); limit += Finance.usdCents(r.budget.limit, data.rate); any = true }
+        }
+        return if (any) spent to limit else null
+    }
+
+    fun saved(g: Goal): Long = g.contribs.sumOf { it.a }
+    fun remaining(g: Goal): Long = (g.target - saved(g)).coerceAtLeast(0L)
+    fun goalPercent(g: Goal): Int = percent(saved(g), g.target)
+
+    /** Whole months from [today] to the goal date, at least 1 while the goal is not done. 0 when done. */
+    fun monthsLeft(g: Goal, today: LocalDate): Int {
+        if (remaining(g) == 0L) return 0
+        val end = runCatching { LocalDate.parse(g.date) }.getOrNull() ?: return 1
+        val m = (end.year - today.year) * 12 + (end.monthValue - today.monthValue)
+        return m.coerceAtLeast(1)
+    }
+
+    /** What to put aside each month to reach the target on the date (rounded up). */
+    fun perMonth(g: Goal, today: LocalDate): Long {
+        val m = monthsLeft(g, today)
+        return if (m == 0) 0L else (remaining(g) + m - 1) / m
+    }
+
+    /** A contribution shown in US cents for the "≈" hint; null without a rate or when already dollars. */
+    fun approxUsd(c: Contribution, rate: Long): Long? = if (c.c == Cur.LBP && rate > 0) Finance.usdCents(c.a, rate) else null
+
+    /** Income and expense of the last [n] months ending at [month], oldest first, in US cents. Lira counts only with a rate. */
+    fun monthlyFlow(data: LedgerData, month: LocalDate, n: Int): List<Triple<String, Long, Long>> =
+        (n - 1 downTo 0).map { k ->
+            val m = month.withDayOfMonth(1).minusMonths(k.toLong())
+            val key = "%04d-%02d".format(m.year, m.monthValue)
+            var inc = 0L
+            var exp = 0L
+            for (t in data.txs) {
+                if (!t.d.startsWith(key) || t.kind == TxKind.TRANSFER) continue
+                val v = if (t.c == Cur.USD) t.a else if (data.rate > 0L) Finance.usdCents(t.a, data.rate) else continue
+                if (t.kind == TxKind.INCOME) inc += v else exp += v
+            }
+            Triple(key, inc, exp)
+        }
+
+    /** Percent change from [prev] to [now]; null when there is nothing to compare to. */
+    fun change(now: Long, prev: Long): Int? =
+        if (prev <= 0L) null else Math.round((now - prev) * 100.0 / prev).toInt()
+}
