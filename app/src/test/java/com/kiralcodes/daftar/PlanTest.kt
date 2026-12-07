@@ -124,4 +124,81 @@ class PlanTest {
         val after = Finance.deleteAccount(d, "a2")
         assertEquals(listOf("c2"), after.goals[0].contribs.map { it.id })
     }
+
+    private fun linked(): LedgerData {
+        val c = Contribution("k9", "a1", Cur.USD, 25000, "2026-12-20", 25000, 0, false)
+        return Plans.contribute(base.copy(goals = listOf(goal.copy(contribs = emptyList()))), "g1", c)
+    }
+
+    @Test fun aContributionTakesTheMoneyOutOfTheAccount() {
+        val before = Finance.balance(base, "a1", Cur.USD)
+        val d = linked()
+        assertEquals(before - 25000L, Finance.balance(d, "a1", Cur.USD))
+        assertTrue(d.goals[0].contribs.single().lk)
+        val t = d.txs.single { it.kind == TxKind.GOAL }
+        assertEquals("k9", t.id); assertEquals("g1", t.to)
+    }
+
+    @Test fun aGoalMovementIsNotAnExpenseOrIncome() {
+        val d = linked()
+        assertEquals(Finance.monthTotals(base.txs, "2026-12", Cur.USD), Finance.monthTotals(d.txs, "2026-12", Cur.USD))
+        assertEquals(Plans.spent(base, base.budgets[0], "2026-12"), Plans.spent(d, d.budgets[0], "2026-12"))
+        assertEquals(Plans.monthlyFlow(base, LocalDate.of(2026, 12, 20), 3), Plans.monthlyFlow(d, LocalDate.of(2026, 12, 20), 3))
+        assertEquals(Finance.monthCombined(base, "2026-12"), Finance.monthCombined(d, "2026-12"))
+    }
+
+    @Test fun removingALinkedContributionGivesTheMoneyBack() {
+        val before = Finance.balance(base, "a1", Cur.USD)
+        val d = Plans.removeContribution(linked(), "g1", "k9")
+        assertEquals(before, Finance.balance(d, "a1", Cur.USD))
+        assertTrue(d.txs.none { it.kind == TxKind.GOAL } && d.goals[0].contribs.isEmpty())
+    }
+
+    @Test fun deletingTheGoalMovementDropsTheContribution() {
+        val d = Finance.deleteTx(linked(), "k9")
+        assertTrue(d.txs.none { it.kind == TxKind.GOAL } && d.goals[0].contribs.isEmpty())
+    }
+
+    @Test fun deletingALinkedGoalGivesTheMoneyBackButARecordOnlyOneChangesNothing() {
+        val before = Finance.balance(base, "a1", Cur.USD)
+        assertEquals(before, Finance.balance(Plans.deleteGoal(linked(), "g1"), "a1", Cur.USD))
+        val rec = base.copy(goals = listOf(goal))
+        assertEquals(Finance.balance(rec, "a1", Cur.USD), Finance.balance(Plans.deleteGoal(rec, goal.id), "a1", Cur.USD))
+        assertEquals(rec.txs, Plans.deleteGoal(rec, goal.id).txs)
+    }
+
+    @Test fun aMixedCurrencyContributionTakesItsOwnCurrencyFromTheAccount() {
+        val c = Contribution("k8", "a1", Cur.LBP, 8950000, "2026-12-20", 10000, 89500, false)
+        val d = Plans.contribute(base.copy(goals = listOf(goal.copy(contribs = emptyList()))), "g1", c)
+        assertEquals(Finance.balance(base, "a1", Cur.LBP) - 8950000L, Finance.balance(d, "a1", Cur.LBP))
+        assertEquals(Finance.balance(base, "a1", Cur.USD), Finance.balance(d, "a1", Cur.USD))
+    }
+
+    @Test fun linkedContributionsAndGoalMovementsSurviveABackup() {
+        val d = linked()
+        assertEquals(d, Ledger.decode(Ledger.encode(d)))
+    }
+
+    @Test fun a160BackupKeepsItsRecordsAndNoBalanceMoves() {
+        val text = """{"v":1,"accounts":[{"id":"a1","name":"كاش","ou":100000,"ol":0}],"txs":[],
+            "goals":[{"id":"g1","name":"x","icon":"car","c":"usd","t":500000,"d":"2027-01-01","cs":[{"id":"k1","acc":"a1","c":"usd","a":20000,"d":"2026-12-01","v":20000,"r":0}]}]}"""
+        val d = Ledger.decode(text)!!
+        assertEquals(100000L, Finance.balance(d, "a1", Cur.USD))
+        assertTrue(!d.goals[0].contribs[0].lk)
+        assertEquals(100000L, Finance.balance(Plans.removeContribution(d, "g1", "k1"), "a1", Cur.USD))
+    }
+
+    @Test fun aLinkFlagWithNoMatchingMovementIsIgnored() {
+        val text = """{"v":1,"accounts":[{"id":"a1","name":"كاش","ou":100000,"ol":0}],"txs":[],
+            "goals":[{"id":"g1","name":"x","c":"usd","t":500000,"d":"2027-01-01","cs":[{"id":"k1","acc":"a1","c":"usd","a":20000,"d":"2026-12-01","lk":true}]}]}"""
+        assertTrue(!Ledger.decode(text)!!.goals[0].contribs[0].lk)
+    }
+
+    @Test fun accountAndCategoryIconsSurviveABackupAndOldOnesHaveNone() {
+        val d = LedgerData(accounts = listOf(Account("a1", "كاش", 0, 0, "wallet")), cats = listOf(Category("c1", "قهوة", "", false, "coffee")))
+        val back = Ledger.decode(Ledger.encode(d))!!
+        assertEquals("wallet", back.accounts[0].ic)
+        assertEquals("coffee", Cats.icon("c1", back.cats))
+        assertEquals("", Ledger.decode("""{"v":1,"accounts":[{"id":"a1","name":"x"}]}""")!!.accounts[0].ic)
+    }
 }

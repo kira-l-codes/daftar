@@ -142,6 +142,75 @@ internal fun CatIcon(key: String, color: Color = D.OnVariant, size: Dp = 22.dp) 
                 drawRoundRect(c, Offset(3f * u, 6f * u), Size(18f * u, 14f * u), CornerRadius(2f * u), style = st)
                 line(c, w, u, 12f, 9.5f, 12f, 16.5f); line(c, w, u, 8.5f, 13f, 15.5f, 13f); line(c, w, u, 9f, 6f, 9f, 3.5f); line(c, w, u, 15f, 6f, 15f, 3.5f)
             }
+            "game" -> {
+                drawRoundRect(c, Offset(2.5f * u, 7f * u), Size(19f * u, 11f * u), CornerRadius(5f * u), style = st)
+                line(c, w, u, 7f, 10f, 7f, 15f); line(c, w, u, 4.5f, 12.5f, 9.5f, 12.5f)
+                drawCircle(c, 1f * u, Offset(15.5f * u, 11f * u)); drawCircle(c, 1f * u, Offset(18f * u, 14f * u))
+            }
+            "gift" -> {
+                drawRoundRect(c, Offset(4f * u, 10f * u), Size(16f * u, 10f * u), CornerRadius(1.5f * u), style = st)
+                drawRoundRect(c, Offset(3f * u, 6.5f * u), Size(18f * u, 3.5f * u), CornerRadius(1f * u), style = st)
+                line(c, w, u, 12f, 6.5f, 12f, 20f)
+                drawArc(c, 90f, 270f, false, Offset(7f * u, 2.5f * u), Size(5f * u, 4f * u), style = st)
+                drawArc(c, 180f, 270f, false, Offset(12f * u, 2.5f * u), Size(5f * u, 4f * u), style = st)
+            }
+            "phone" -> {
+                drawRoundRect(c, Offset(7f * u, 2.5f * u), Size(10f * u, 19f * u), CornerRadius(2.5f * u), style = st)
+                line(c, w, u, 10.5f, 18.5f, 13.5f, 18.5f)
+            }
+            "plane" -> {
+                val p = Path().apply { moveTo(21f * u, 3f * u); lineTo(3f * u, 10.5f * u); lineTo(10f * u, 13.5f * u); lineTo(13f * u, 20.5f * u); close() }
+                drawPath(p, c, style = st); line(c, w, u, 10f, 13.5f, 21f, 3f)
+            }
+            "star" -> {
+                val p = Path()
+                for (i in 0 until 10) {
+                    val r = if (i % 2 == 0) 9.5f else 4.2f
+                    val a = Math.toRadians(-90.0 + i * 36.0)
+                    val x = (12f + r * Math.cos(a).toFloat()) * u
+                    val y = (12.5f + r * Math.sin(a).toFloat()) * u
+                    if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                }
+                p.close(); drawPath(p, c, style = st)
+            }
+            "laptop" -> {
+                drawRoundRect(c, Offset(5f * u, 5f * u), Size(14f * u, 10f * u), CornerRadius(1.5f * u), style = st)
+                line(c, w, u, 2.5f, 19f, 21.5f, 19f)
+            }
+            "paw" -> {
+                drawCircle(c, 2f * u, Offset(6.5f * u, 10f * u), style = st); drawCircle(c, 2f * u, Offset(17.5f * u, 10f * u), style = st)
+                drawCircle(c, 2f * u, Offset(10f * u, 5.5f * u), style = st); drawCircle(c, 2f * u, Offset(14f * u, 5.5f * u), style = st)
+                drawArc(c, 180f, 180f, false, Offset(6.5f * u, 11.5f * u), Size(11f * u, 9f * u), style = st); line(c, w, u, 6.5f, 16f, 17.5f, 16f)
+            }
+            "tool" -> {
+                line(c, w, u, 5f, 19f, 14f, 10f)
+                drawCircle(c, 4.5f * u, Offset(16f * u, 8f * u), style = st)
+                line(c, w, u, 4f, 20f, 6.5f, 20f)
+            }
+            "heart" -> {
+                val p = Path().apply {
+                    moveTo(12f * u, 20f * u)
+                    cubicTo(2f * u, 13f * u, 4f * u, 4f * u, 9f * u, 5.5f * u)
+                    cubicTo(10.5f * u, 6f * u, 11.5f * u, 7f * u, 12f * u, 8f * u)
+                    cubicTo(12.5f * u, 7f * u, 13.5f * u, 6f * u, 15f * u, 5.5f * u)
+                    cubicTo(20f * u, 4f * u, 22f * u, 13f * u, 12f * u, 20f * u)
+                }
+                drawPath(p, c, style = st)
+            }
+            "gym" -> {
+                line(c, w * 1.2f, u, 8f, 12f, 16f, 12f); line(c, w * 1.6f, u, 6f, 8f, 6f, 16f); line(c, w * 1.6f, u, 18f, 8f, 18f, 16f)
+                line(c, w, u, 3f, 10f, 3f, 14f); line(c, w, u, 21f, 10f, 21f, 14f)
+            }
+            "coffee" -> {
+                drawRoundRect(c, Offset(4f * u, 8f * u), Size(12f * u, 11f * u), CornerRadius(2.5f * u), style = st)
+                drawArc(c, -90f, 180f, false, Offset(13f * u, 10f * u), Size(6f * u, 5f * u), style = st)
+                line(c, w, u, 8f, 3.5f, 8f, 5.5f); line(c, w, u, 12f, 3.5f, 12f, 5.5f)
+            }
+            "baby" -> {
+                drawCircle(c, 5f * u, Offset(12f * u, 9f * u), style = st)
+                drawArc(c, 20f, 140f, false, Offset(9f * u, 8f * u), Size(6f * u, 5f * u), style = st)
+                line(c, w, u, 5f, 21f, 19f, 21f); line(c, w, u, 7.5f, 16f, 5f, 21f); line(c, w, u, 16.5f, 16f, 19f, 21f)
+            }
             "chart" -> {
                 drawRoundRect(c, Offset(4f * u, 12f * u), Size(4f * u, 8f * u), CornerRadius(1f * u), style = st)
                 drawRoundRect(c, Offset(10f * u, 6f * u), Size(4f * u, 14f * u), CornerRadius(1f * u), style = st)
@@ -232,7 +301,7 @@ internal fun catColor(icon: String): Color = when (icon) {
     "food" -> Color(0xFFA0442E)
     "shop" -> Color(0xFF8B6508)
     "home" -> Color(0xFF4D6540)
-    "transport" -> Color(0xFF3F5A34)
+    "transport" -> Color(0xFF6B4E7A)
     "car" -> Color(0xFF2F5D62)
     "fun" -> Color(0xFF9A5A3A)
     "net" -> Color(0xFF3E5C7A)
@@ -240,12 +309,44 @@ internal fun catColor(icon: String): Color = when (icon) {
     "fees" -> Color(0xFF5A5148)
     "health" -> Color(0xFF9A3F3F)
     "edu" -> Color(0xFF2F5D62)
+    "game" -> Color(0xFF6B4E7A)
+    "gift" -> Color(0xFFB5594C)
+    "phone" -> Color(0xFF3E5C7A)
+    "plane" -> Color(0xFF2F5D62)
+    "star" -> Color(0xFF8B6508)
+    "laptop" -> Color(0xFF5A5148)
+    "paw" -> Color(0xFF9A5A3A)
+    "tool" -> Color(0xFF7A6A50)
+    "heart" -> Color(0xFFA0442E)
+    "gym" -> Color(0xFF3F5A34)
+    "coffee" -> Color(0xFF6E4B34)
+    "baby" -> Color(0xFFC08A2E)
     "chart" -> Color(0xFF8B6508)
     "flag" -> Color(0xFFE0735F)
     "wallet" -> Color(0xFF4D6540)
     "money" -> Color(0xFF4D6540)
     "transfer" -> Color(0xFF1A1713)
     else -> Color(0xFF7D766E)
+}
+
+/** The icons the user can pick for a goal, an account or their own category. */
+internal val PickIcons = listOf(
+    "star" to "نجمة", "car" to "سيارة", "plane" to "سفر", "home" to "بيت", "phone" to "موبايل", "laptop" to "كمبيوتر",
+    "game" to "ألعاب", "gift" to "هدية", "health" to "صحة", "heart" to "قلب", "edu" to "تعليم", "money" to "ادخار",
+    "wallet" to "محفظة", "fees" to "بنك", "shop" to "تسوق", "food" to "أكل", "coffee" to "قهوة", "transport" to "مواصلات",
+    "fun" to "ترفيه", "gym" to "رياضة", "paw" to "حيوان", "baby" to "أطفال", "tool" to "صيانة", "flag" to "هدف",
+)
+
+/** A grid of round icons to choose from. [selected] gets the thick ring. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun IconPicker(selected: String, onPick: (String) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().testTag("icon-picker"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PickIcons.forEach { (k, _) ->
+            val on = k == selected
+            Box(Modifier.testTag("icon-" + k).size(48.dp).clip(CircleShape).background(catColor(k)).border(if (on) 4.dp else 2.dp, D.Ink, CircleShape).clickable { onPick(k) }, contentAlignment = Alignment.Center) { CatIcon(k, Color.White, 24.dp) }
+        }
+    }
 }
 
 @Composable
@@ -268,19 +369,22 @@ private fun amountText(t: Tx): String = when (t.kind) {
     TxKind.EXPENSE -> "-" + UiText.amount(t.a, t.c)
     TxKind.INCOME -> "+" + UiText.amount(t.a, t.c)
     TxKind.TRANSFER -> UiText.amount(t.a, t.c)
+    TxKind.GOAL -> "-" + UiText.amount(t.a, t.c)
 }
 
 private fun amountColor(t: Tx): Color = when (t.kind) {
     TxKind.EXPENSE -> D.Red
     TxKind.INCOME -> D.Green
     TxKind.TRANSFER -> D.OnSurface
+    TxKind.GOAL -> D.Red
 }
 
 @Composable
 internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, onClick: () -> Unit) {
     val accName = data.accounts.firstOrNull { it.id == t.acc }?.name ?: "؟"
-    val title = if (t.kind == TxKind.TRANSFER) "تحويل" else Cats.name(t.cat, data.cats)
-    val icon = if (t.kind == TxKind.TRANSFER) "transfer" else Cats.icon(t.cat, data.cats)
+    val goal = if (t.kind == TxKind.GOAL) data.goals.firstOrNull { it.id == t.to } else null
+    val title = when (t.kind) { TxKind.TRANSFER -> "تحويل"; TxKind.GOAL -> "مساهمة في هدف: " + (goal?.name ?: "هدف محذوف"); else -> Cats.name(t.cat, data.cats) }
+    val icon = when (t.kind) { TxKind.TRANSFER -> "transfer"; TxKind.GOAL -> goal?.icon ?: "flag"; else -> Cats.icon(t.cat, data.cats) }
     val where = if (t.kind == TxKind.TRANSFER) accName + " ← " + (data.accounts.firstOrNull { it.id == t.to }?.name ?: "؟") else accName
     val sub = where + " · " + Finance.dayText(t.d, today) + (if (t.n.isNotEmpty()) " · " + t.n else "")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -525,7 +629,7 @@ private fun ExpenseDonut(data: LedgerData, monthKey: String, monthLabel: String)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(col).border(1.5.dp, D.Ink, RoundedCornerShape(3.dp)))
                             Label(name, D.OnSurface, 14.sp, FontWeight.SemiBold, Modifier.weight(1f))
-                            LtrText((v * 100 / total).toString() + "%", D.OnVariant, 13.sp, FontWeight.Bold)
+                            LtrText((if (v * 100 / total == 0L) "<1" else (v * 100 / total).toString()) + "%", D.OnVariant, 13.sp, FontWeight.Bold)
                         }
                     }
                 }
@@ -554,7 +658,7 @@ private fun AccountCard(a: Account, data: LedgerData, modifier: Modifier, onClic
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Label(a.name, Color.White, 16.sp, FontWeight.ExtraBold, Modifier.weight(1f))
-            CatIcon(if (a.name.contains("بنك") || a.name.contains("bank", true)) "fees" else "money", Color.White, 20.dp)
+            CatIcon(a.ic.ifEmpty { if (a.name.contains("بنك") || a.name.contains("bank", true)) "fees" else "money" }, Color.White, 20.dp)
         }
         Column {
             val big = if (usd != 0L || lbp == 0L) Cur.USD to usd else Cur.LBP to lbp
@@ -744,6 +848,7 @@ internal fun AccountForm(data: LedgerData, accId: String?, newId: () -> String, 
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var usd by remember { mutableStateOf(existing?.openUsd?.takeIf { it > 0 }?.let { Calc.fromMinor(it, Cur.USD) } ?: "") }
     var lbp by remember { mutableStateOf(existing?.openLbp?.takeIf { it > 0 }?.let { Calc.fromMinor(it, Cur.LBP) } ?: "") }
+    var icon by remember { mutableStateOf(existing?.ic ?: "") }
     var error by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -753,13 +858,14 @@ internal fun AccountForm(data: LedgerData, accId: String?, newId: () -> String, 
         if (data.accounts.any { it.id != existing?.id && it.name.trim().equals(n, ignoreCase = true) }) { error = "في حساب بنفس الاسم."; return }
         val ou = if (usd.isBlank()) 0L else Ledger.parseAmount(usd, Cur.USD) ?: run { error = "الرصيد بالدولار مش مفهوم."; return }
         val ol = if (lbp.isBlank()) 0L else Ledger.parseAmount(lbp, Cur.LBP) ?: run { error = "الرصيد بالليرة مش مفهوم."; return }
-        val acc = Account(existing?.id ?: newId(), n.take(40), ou, ol)
+        val acc = Account(existing?.id ?: newId(), n.take(40), ou, ol, icon)
         onSave(data.copy(accounts = if (existing == null) data.accounts + acc else data.accounts.map { if (it.id == acc.id) acc else it }))
     }
 
     Column(Modifier.fillMaxSize().background(Palette.Bg).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
         TopBar(if (existing != null) "تعديل الحساب" else "حساب جديد", onBack)
         Labeled("اسم الحساب") { Boxed { TextBox(name, { name = it.take(40) }, "كاش، Whish، حساب البنك...", Modifier.fillMaxWidth().padding(vertical = 14.dp)) } }
+        Labeled("الأيقونة") { IconPicker(icon) { icon = it } }
         Labeled("الرصيد الحالي بالدولار (اختياري)") {
             Boxed { TextBox(usd, { usd = Ledger.cleanTyping(it, Cur.USD) }, "0", Modifier.fillMaxWidth().padding(vertical = 14.dp), keyboard = KeyboardType.Decimal, transform = ThousandsTransform) }
         }
@@ -846,7 +952,7 @@ internal fun TxEditor(
         return
     }
 
-    val accent = when (kind) { TxKind.EXPENSE -> D.Red; TxKind.INCOME -> D.Green; TxKind.TRANSFER -> D.Ink }
+    val accent = when (kind) { TxKind.EXPENSE, TxKind.GOAL -> D.Red; TxKind.INCOME -> D.Green; TxKind.TRANSFER -> D.Ink }
 
     fun commit() {
         val minor = Calc.minor(expr, cur)
@@ -886,7 +992,7 @@ internal fun TxEditor(
         Row(Modifier.fillMaxWidth().padding(16.dp).hard(D.Low).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             listOf(TxKind.INCOME to "دخل", TxKind.EXPENSE to "مصروف", TxKind.TRANSFER to "تحويل").forEach { (k, label) ->
                 val on = k == kind
-                val color = if (!on) D.OnVariant else when (k) { TxKind.EXPENSE -> D.Red; TxKind.INCOME -> D.Green; TxKind.TRANSFER -> D.Ink }
+                val color = if (!on) D.OnVariant else when (k) { TxKind.EXPENSE, TxKind.GOAL -> D.Red; TxKind.INCOME -> D.Green; TxKind.TRANSFER -> D.Ink }
                 Box(
                     Modifier.weight(1f).height(40.dp).clip(D.Cell).then(if (on) Modifier.background(D.Surface).border(1.dp, D.Outline, D.Cell) else Modifier)
                         .clickable {
@@ -1073,12 +1179,14 @@ private fun CategoryPicker(
     if (adding) {
         var name by remember { mutableStateOf("") }
         var parent by remember { mutableStateOf("") }
+        var icon by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { adding = false },
             title = { Text("فئة جديدة") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextBox(name, { name = it.take(40) }, "اسم الفئة", Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    IconPicker(icon) { icon = it }
                     Text("داخل:", color = Palette.Muted, fontSize = 13.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallChip("فئة رئيسية", parent.isEmpty()) { parent = "" }
@@ -1090,7 +1198,7 @@ private fun CategoryPicker(
                 TextButton(onClick = {
                     val n = name.trim()
                     if (n.isNotEmpty()) {
-                        val c = Category(newId(), n, parent, kind == TxKind.INCOME)
+                        val c = Category(newId(), n, parent, kind == TxKind.INCOME, icon)
                         adding = false
                         onChangeData(data.copy(cats = data.cats + c))
                         onPick(c.id)
@@ -1258,7 +1366,6 @@ private fun BudgetSheet(data: LedgerData, existing: Budget?, newId: () -> String
 
 // ----- goals -----
 
-private val GoalIcons = listOf("car" to "سيارة", "transport" to "سفر", "flag" to "طوارئ", "home" to "بيت", "edu" to "تعليم", "money" to "ادخار")
 private val GoalFill = listOf(Color(0xFF42553A) to Color.White, Color(0xFF33302D) to Color.White, Mustard to D.Ink)
 
 @Composable
@@ -1299,7 +1406,7 @@ private fun arabicMonthOf(iso: String): String = if (Ledger.validDate(iso)) mont
 internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate, newId: () -> String, onBack: () -> Unit, onSave: (LedgerData) -> Unit) {
     val existing = data.goals.firstOrNull { it.id == goalId }
     var name by remember { mutableStateOf(existing?.name ?: "") }
-    var icon by remember { mutableStateOf(existing?.icon ?: "car") }
+    var icon by remember { mutableStateOf(existing?.icon ?: "star") }
     var cur by remember { mutableStateOf(existing?.c ?: Cur.USD) }
     var amount by remember { mutableStateOf(existing?.let { Calc.fromMinor(it.target, it.c) } ?: "") }
     var date by remember { mutableStateOf(existing?.date?.takeIf { Ledger.validDate(it) }?.let { LocalDate.parse(it) } ?: today().plusMonths(12).withDayOfMonth(1)) }
@@ -1310,14 +1417,8 @@ internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate,
         Column(Modifier.padding(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Label("اسم الهدف", D.OnVariant, 14.sp, FontWeight.Bold)
             Box(Modifier.fillMaxWidth().hard(D.Low).padding(horizontal = 14.dp)) { TextBox(name, { name = it.take(40); error = "" }, "سيارة، سفر، طوارئ...", Modifier.fillMaxWidth().padding(vertical = 14.dp).testTag("goal-name")) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GoalIcons.forEach { (k, label) ->
-                    val on = k == icon
-                    Row(Modifier.clip(RoundedCornerShape(50)).background(catColor(k)).border(if (on) 4.dp else 2.dp, D.Ink, RoundedCornerShape(50)).clickable { icon = k }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CatIcon(k, Color.White, 18.dp); Label(label, Color.White, 15.sp, FontWeight.ExtraBold)
-                    }
-                }
-            }
+            Label("الأيقونة", D.OnVariant, 14.sp, FontWeight.Bold)
+            IconPicker(icon) { icon = it }
             Label("المبلغ المطلوب", D.OnVariant, 14.sp, FontWeight.Bold)
             Row(Modifier.fillMaxWidth().hard(D.Low).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Segment(listOf("$", "ل.ل"), if (cur == Cur.USD) 0 else 1, { if (existing == null || existing.contribs.isEmpty()) { cur = if (it == 0) Cur.USD else Cur.LBP; amount = "" } }, Modifier.width(110.dp))
@@ -1349,8 +1450,8 @@ internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate,
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("حذف " + existing.name + "؟") },
-            text = { Text("بتنحذف المساهمات المسجّلة. أرصدة الحسابات ما بتتغيّر.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onSave(data.copy(goals = data.goals.filterNot { it.id == existing.id })) }) { Text("حذف", color = D.Red) } },
+            text = { Text(if (existing.contribs.any { it.lk }) "بتنحذف المساهمات والمبالغ المضافة بترجع لحساباتها." else "بتنحذف المساهمات المسجّلة. أرصدة الحسابات ما بتتغيّر.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onSave(Plans.deleteGoal(data, existing.id)) }) { Text("حذف", color = D.Red) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } },
         )
     }
@@ -1360,6 +1461,7 @@ internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate,
 internal fun GoalDetail(data: LedgerData, goalId: String, today: () -> LocalDate, newId: () -> String, onBack: () -> Unit, onEdit: () -> Unit, onSave: (LedgerData) -> Unit) {
     val g = data.goals.firstOrNull { it.id == goalId }
     var adding by remember { mutableStateOf(false) }
+    var delCid by remember { mutableStateOf("") }
     if (g == null) { Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding()) { ScreenHeader("الهدف", onBack) }; return }
     val now = today()
     Box(Modifier.fillMaxSize().background(D.Surface)) {
@@ -1407,7 +1509,7 @@ internal fun GoalDetail(data: LedgerData, goalId: String, today: () -> LocalDate
                             LtrText("+" + UiText.amount(c.a, c.c), D.Green, 17.sp, FontWeight.ExtraBold)
                             Plans.approxIn(c, g.c)?.let { LtrText("≈ " + UiText.amount(it, g.c), D.OnVariant, 12.sp) }
                         }
-                        Label("حذف", D.Red, 12.sp, FontWeight.Bold, Modifier.clickable { onSave(data.copy(goals = data.goals.map { x -> if (x.id == g.id) x.copy(contribs = x.contribs.filterNot { it.id == c.id }) else x })) }.padding(6.dp))
+                        Label("حذف", D.Red, 12.sp, FontWeight.Bold, Modifier.testTag("del-" + c.id).clickable { if (c.lk) delCid = c.id else onSave(Plans.removeContribution(data, g.id, c.id)) }.padding(6.dp))
                     }
                 }
             }
@@ -1416,6 +1518,16 @@ internal fun GoalDetail(data: LedgerData, goalId: String, today: () -> LocalDate
             Row(Modifier.testTag("add-contribution").clip(RoundedCornerShape(50)).background(D.Ink).clickable { adding = true }.padding(horizontal = 26.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PlusGlyph(Color.White, 22.dp); Label("إضافة مبلغ", Color.White, 18.sp, FontWeight.ExtraBold)
             }
+        }
+        if (delCid.isNotEmpty()) {
+            val c = g.contribs.firstOrNull { it.id == delCid }
+            AlertDialog(
+                onDismissRequest = { delCid = "" },
+                title = { Text("حذف المساهمة؟") },
+                text = { Text("المبلغ " + (c?.let { UiText.amount(it.a, it.c) } ?: "") + " بيرجع لحسابه.") },
+                confirmButton = { TextButton(onClick = { val id = delCid; delCid = ""; onSave(Plans.removeContribution(data, g.id, id)) }) { Text("حذف", color = D.Red) } },
+                dismissButton = { TextButton(onClick = { delCid = "" }) { Text("إلغاء") } },
+            )
         }
         if (adding) ContributionSheet(data, g, now, newId, onClose = { adding = false }, onSave = { next -> adding = false; onSave(next) })
     }
@@ -1452,7 +1564,7 @@ private fun ContributionSheet(data: LedgerData, g: Goal, now: LocalDate, newId: 
                     val pv = if (amount.isBlank()) null else Ledger.parseAmount(amount, cur)?.let { Plans.convert(it, cur, g.c, data.rate) }
                     if (pv != null) Label("≈ " + UiText.amount(pv, g.c) + " " + rateLine(data), D.OnVariant, 13.sp)
                 } else if (data.rate <= 0L) Label("اكتب سعر الصرف لتقدر تضيف بعملة ثانية.", D.OnVariant, 12.sp)
-                Label("المساهمة تسجيل فقط، ما بتغيّر رصيد الحساب.", D.OnVariant, 12.sp)
+                Label("المبلغ بينسحب من الحساب المختار وبينسجّل بحركاته. إذا حذفت المساهمة بيرجع.", D.OnVariant, 12.sp)
                 if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.testTag("save-contribution").weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
@@ -1460,7 +1572,7 @@ private fun ContributionSheet(data: LedgerData, g: Goal, now: LocalDate, newId: 
                         val counted = v?.let { Plans.convert(it, cur, g.c, data.rate) }
                         if (acc.isEmpty()) error = "اختر حساباً."
                         else if (v == null || v <= 0L || counted == null || counted <= 0L) error = "اكتب المبلغ."
-                        else onSave(data.copy(goals = data.goals.map { x -> if (x.id == g.id) x.copy(contribs = x.contribs + Contribution(newId(), acc, cur, v, now.toString(), counted, if (cur == g.c) 0L else data.rate)) else x }))
+                        else onSave(Plans.contribute(data, g.id, Contribution(newId(), acc, cur, v, now.toString(), counted, if (cur == g.c) 0L else data.rate)))
                     }, contentAlignment = Alignment.Center) { Label("حفظ", Color.White, 17.sp, FontWeight.ExtraBold) }
                     Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Label("إلغاء", D.OnSurface, 17.sp, FontWeight.ExtraBold) }
                 }
@@ -1518,7 +1630,7 @@ internal fun FinanceReportsScreen(data: LedgerData, today: () -> LocalDate, onBa
                                 drawCircle(D.Ink, size.width / 2f - stroke, style = Stroke(2.dp.toPx()))
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                LtrText(UiText.amount(total, Cur.USD), D.Ink, 20.sp, FontWeight.ExtraBold)
+                                LtrText(UiText.amount((total + 50L) / 100L * 100L, Cur.USD), D.Ink, 20.sp, FontWeight.ExtraBold)
                                 Label("المجموع", D.OnVariant, 12.sp)
                             }
                         }
@@ -1526,8 +1638,8 @@ internal fun FinanceReportsScreen(data: LedgerData, today: () -> LocalDate, onBa
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(col).border(1.5.dp, D.Ink, RoundedCornerShape(4.dp)))
                                 Label(name, D.OnSurface, 15.sp, FontWeight.SemiBold, Modifier.weight(1f))
-                                LtrText(UiText.amount(v, Cur.USD), D.OnVariant, 13.sp)
-                                LtrText((v * 100 / total).toString() + "%", D.OnSurface, 14.sp, FontWeight.ExtraBold, Modifier.width(44.dp))
+                                LtrText(UiText.amount((v + 50L) / 100L * 100L, Cur.USD), D.OnVariant, 13.sp)
+                                LtrText((if (v * 100 / total == 0L) "<1" else (v * 100 / total).toString()) + "%", D.OnSurface, 14.sp, FontWeight.ExtraBold, Modifier.width(44.dp))
                             }
                         }
                     }

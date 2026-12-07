@@ -173,6 +173,11 @@ fun DaftarScreen(
     var reportsBack by remember { mutableStateOf<Route>(Route.Menu) }
     var menuBack by remember { mutableStateOf<Route>(Route.Home) }
     var txBack by remember { mutableStateOf<Route>(Route.Home) }
+    /** A goal movement opens its goal; any other movement opens the editor. */
+    fun openTx(id: String): Route {
+        val t = data.txs.firstOrNull { it.id == id }
+        return if (t != null && t.kind == TxKind.GOAL && data.goals.any { it.id == t.to }) Route.GoalView(t.to) else Route.TxEdit(id, TxKind.EXPENSE)
+    }
     var rateBack by remember { mutableStateOf<Route>(Route.Home) }
     var accBack by remember { mutableStateOf<Route>(Route.Home) }
 
@@ -204,7 +209,7 @@ fun DaftarScreen(
                         Route.Home -> FinanceHome(
                             data = data, today = today,
                             onAccount = { id -> if (id == null) { accBack = Route.Home; route = Route.AccountEdit(null) } else route = Route.AccountView(id) },
-                            onTx = { txBack = Route.Home; route = Route.TxEdit(it, TxKind.EXPENSE) },
+                            onTx = { txBack = Route.Home; route = openTx(it) },
                             onAllTx = { route = Route.TxList },
                             onDebts = { route = Route.Debts },
                             onAdd = { k -> txBack = Route.Home; route = Route.TxEdit(null, k) },
@@ -250,13 +255,13 @@ fun DaftarScreen(
                             data = data, accId = r.id, today = today,
                             onBack = { route = Route.Home },
                             onEdit = { accBack = Route.AccountView(r.id); route = Route.AccountEdit(r.id) },
-                            onTx = { txBack = Route.AccountView(r.id); route = Route.TxEdit(it, TxKind.EXPENSE) },
+                            onTx = { txBack = Route.AccountView(r.id); route = openTx(it) },
                             onAdd = { txBack = Route.AccountView(r.id); route = Route.TxEdit(null, TxKind.EXPENSE, acc = r.id) },
                         )
                         Route.Rate -> RateScreen(data = data, onBack = { route = rateBack }, onSave = { next -> onChange(next); route = rateBack })
                         Route.TxList -> TxListScreen(
                             data = data, today = today, onBack = { route = Route.Home },
-                            onTx = { txBack = Route.TxList; route = Route.TxEdit(it, TxKind.EXPENSE) },
+                            onTx = { txBack = Route.TxList; route = openTx(it) },
                         )
                         is Route.PersonPage -> PersonScreen(
                             data = data, personId = r.id,

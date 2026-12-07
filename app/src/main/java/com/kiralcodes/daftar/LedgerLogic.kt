@@ -318,19 +318,19 @@ object Ledger {
             entries.put(JSONObject().put("id", e.id).put("p", e.p).put("c", e.c.id).put("a", e.a).put("s", e.s).put("d", e.d).put("n", e.n).put("due", e.due))
         }
         val accounts = JSONArray()
-        data.accounts.forEach { a -> accounts.put(JSONObject().put("id", a.id).put("name", a.name).put("ou", a.openUsd).put("ol", a.openLbp)) }
+        data.accounts.forEach { a -> accounts.put(JSONObject().put("id", a.id).put("name", a.name).put("ou", a.openUsd).put("ol", a.openLbp).apply { if (a.ic.isNotEmpty()) put("ic", a.ic) }) }
         val txs = JSONArray()
         data.txs.forEach { t ->
             txs.put(JSONObject().put("id", t.id).put("k", t.kind.id).put("acc", t.acc).put("to", t.to).put("c", t.c.id).put("a", t.a).put("cat", t.cat).put("d", t.d).put("n", t.n))
         }
         val cats = JSONArray()
-        data.cats.forEach { c -> cats.put(JSONObject().put("id", c.id).put("name", c.name).put("parent", c.parent).put("inc", c.income)) }
+        data.cats.forEach { c -> cats.put(JSONObject().put("id", c.id).put("name", c.name).put("parent", c.parent).put("inc", c.income).apply { if (c.ic.isNotEmpty()) put("ic", c.ic) }) }
         val budgets = JSONArray()
         data.budgets.forEach { b -> budgets.put(JSONObject().put("id", b.id).put("cat", b.cat).put("c", b.c.id).put("l", b.limit)) }
         val goals = JSONArray()
         data.goals.forEach { g ->
             val cs = JSONArray()
-            g.contribs.forEach { c -> cs.put(JSONObject().put("id", c.id).put("acc", c.acc).put("c", c.c.id).put("a", c.a).put("d", c.d).put("v", c.v).put("r", c.r)) }
+            g.contribs.forEach { c -> cs.put(JSONObject().put("id", c.id).put("acc", c.acc).put("c", c.c.id).put("a", c.a).put("d", c.d).put("v", c.v).put("r", c.r).apply { if (c.lk) put("lk", true) }) }
             goals.put(JSONObject().put("id", g.id).put("name", g.name).put("icon", g.icon).put("c", g.c.id).put("t", g.target).put("d", g.date).put("cs", cs))
         }
         // "v" stays 1: the debts part is read the same way by every version, and older apps ignore the extra lists.
@@ -373,7 +373,7 @@ object Ledger {
                 val id = o.optString("id", "")
                 val name = o.optString("name", "").trim()
                 if (id.isEmpty() || name.isEmpty() || !accIds.add(id)) continue
-                accounts.add(Account(id, name.take(40), o.optLong("ou", 0L).coerceAtLeast(0L), o.optLong("ol", 0L).coerceAtLeast(0L)))
+                accounts.add(Account(id, name.take(40), o.optLong("ou", 0L).coerceAtLeast(0L), o.optLong("ol", 0L).coerceAtLeast(0L), o.optString("ic", "").take(20)))
             }
             val txs = ArrayList<Tx>()
             val txIds = HashSet<String>()
@@ -390,7 +390,7 @@ object Ledger {
                 if (id.isEmpty() || id in txIds || acc !in accIds || a <= 0 || !validDate(d)) continue
                 if (kind == TxKind.TRANSFER && (to !in accIds || to == acc)) continue
                 txIds.add(id)
-                txs.add(Tx(id, kind, acc, if (kind == TxKind.TRANSFER) to else "", cur, a, if (kind == TxKind.TRANSFER) "" else o.optString("cat", "").take(60), d, o.optString("n", "").take(200)))
+                txs.add(Tx(id, kind, acc, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) to.take(60) else "", cur, a, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) "" else o.optString("cat", "").take(60), d, o.optString("n", "").take(200)))
             }
             val cats = ArrayList<Category>()
             val catIds = HashSet<String>()
@@ -400,7 +400,7 @@ object Ledger {
                 val id = o.optString("id", "")
                 val name = o.optString("name", "").trim()
                 if (id.isEmpty() || name.isEmpty() || !catIds.add(id)) continue
-                cats.add(Category(id, name.take(40), o.optString("parent", ""), o.optBoolean("inc", false)))
+                cats.add(Category(id, name.take(40), o.optString("parent", ""), o.optBoolean("inc", false), o.optString("ic", "").take(20)))
             }
             val budgets = ArrayList<Budget>()
             val budIds = HashSet<String>()
@@ -438,7 +438,8 @@ object Ledger {
                     val r = q.optLong("r", 0L).coerceIn(0L, 100_000_000L)
                     val v = if (cc == cur) a else q.optLong("v", 0L)
                     if (cid.isEmpty() || acc !in accIds || a <= 0 || v <= 0 || (cc != cur && r <= 0) || !validDate(cd) || !csIds.add(cid)) continue
-                    cs.add(Contribution(cid, acc, cc, a, cd, v, if (cc == cur) 0L else r))
+                    val linked = q.optBoolean("lk", false) && txs.any { it.id == cid && it.kind == TxKind.GOAL && it.acc == acc && it.c == cc && it.a == a }
+                    cs.add(Contribution(cid, acc, cc, a, cd, v, if (cc == cur) 0L else r, linked))
                 }
                 goals.add(Goal(id, name.take(40), o.optString("icon", "other").take(20), cur, t, d, cs))
             }

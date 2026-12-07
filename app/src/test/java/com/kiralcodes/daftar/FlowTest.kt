@@ -210,6 +210,31 @@ class FlowTest {
         val g = saved!!.goals[0]
         assertEquals(1, g.contribs.size)
         assertEquals(20000L, g.contribs[0].a)
+        assertTrue(g.contribs[0].lk)
         assertEquals(start.accounts, saved!!.accounts)
+        val t = saved!!.txs.single { it.kind == TxKind.GOAL }
+        assertEquals(g.contribs[0].id, t.id)
+        assertEquals("g1", t.to)
+        val acc = t.acc
+        assertEquals(Finance.balance(start, acc, Cur.USD) - 20000L, Finance.balance(saved!!, acc, Cur.USD))
+    }
+
+    @Test fun aNewGoalIsNotACarUnlessPicked() {
+        launch(twoAccounts, Route.GoalEdit(null))
+        compose.onNodeWithTag("goal-name").performTextInput("سفر")
+        compose.onNodeWithTag("goal-amount").performTextInput("1000")
+        compose.onNodeWithTag("save-goal").performClick()
+        compose.waitForIdle()
+        assertEquals("star", saved!!.goals[0].icon)
+    }
+
+    @Test fun aGoalIconCanBePicked() {
+        launch(twoAccounts, Route.GoalEdit(null))
+        compose.onNodeWithTag("goal-name").performTextInput("ألعاب")
+        compose.onNodeWithTag("goal-amount").performTextInput("300")
+        compose.onNodeWithTag("icon-game").performClick()
+        compose.onNodeWithTag("save-goal").performClick()
+        compose.waitForIdle()
+        assertEquals("game", saved!!.goals[0].icon)
     }
 }

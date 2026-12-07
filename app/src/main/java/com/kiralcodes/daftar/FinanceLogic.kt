@@ -5,12 +5,14 @@ import java.math.RoundingMode
 import java.time.LocalDate
 
 /** A place money sits: cash, a wallet like Whish, a bank account. The opening balance is what it held when it was added. */
-data class Account(val id: String, val name: String, val openUsd: Long = 0L, val openLbp: Long = 0L) {
+data class Account(val id: String, val name: String, val openUsd: Long = 0L, val openLbp: Long = 0L, val ic: String = "") {
     fun open(c: Cur): Long = if (c == Cur.USD) openUsd else openLbp
 }
 
 enum class TxKind(val id: String) {
-    EXPENSE("e"), INCOME("i"), TRANSFER("t");
+    EXPENSE("e"), INCOME("i"), TRANSFER("t"),
+    /** Money put towards a goal (1.6.1): an outflow from [Tx.acc], with [Tx.to] the goal id. Not an expense, so budgets and reports ignore it. */
+    GOAL("g");
 
     companion object {
         fun of(id: String?): TxKind? = entries.firstOrNull { it.id == id }
@@ -27,7 +29,7 @@ data class Tx(
 )
 
 /** A category the user added. [parent] is the id of a top-level category (built in or custom), empty for a top-level one. */
-data class Category(val id: String, val name: String, val parent: String = "", val income: Boolean = false)
+data class Category(val id: String, val name: String, val parent: String = "", val income: Boolean = false, val ic: String = "")
 
 /** A built-in category with its sub-categories (id to name). The "عام" row of a group is the group itself. */
 class CatNode(val id: String, val name: String, val icon: String, val subs: List<Pair<String, String>>)
@@ -72,7 +74,7 @@ object Cats {
         }.toMutableList()
         for (c in mine.filter { it.parent.isEmpty() || base.none { b -> b.id == it.parent } && mine.none { m -> m.id == it.parent } }) {
             val extra = mine.filter { it.parent == c.id }.map { it.id to it.name }
-            out.add(CatNode(c.id, c.name, "other", if (extra.isEmpty()) emptyList() else listOf(c.id to "عام") + extra))
+            out.add(CatNode(c.id, c.name, c.ic.ifEmpty { "other" }, if (extra.isEmpty()) emptyList() else listOf(c.id to "عام") + extra))
         }
         return out
     }
@@ -84,7 +86,7 @@ object Cats {
         }
         val c = custom.firstOrNull { it.id == id } ?: return null
         val parentIcon = (expense + income).firstOrNull { it.id == c.parent }?.icon
-        return c.name to (parentIcon ?: "other")
+        return c.name to (c.ic.ifEmpty { parentIcon ?: "other" })
     }
 
     fun name(id: String, custom: List<Category>): String = if (id.isEmpty()) "بدون فئة" else find(id, custom)?.first ?: "أخرى"
@@ -210,7 +212,7 @@ object Finance {
             if (t.c != c) continue
             when (t.kind) {
                 TxKind.INCOME -> if (t.acc == accId) sum += t.a
-                TxKind.EXPENSE -> if (t.acc == accId) sum -= t.a
+                TxKind.EXPENSE, TxKind.GOAL -> if (t.acc == accId) sum -= t.a
                 TxKind.TRANSFER -> { if (t.acc == accId) sum -= t.a; if (t.to == accId) sum += t.a }
             }
         }
@@ -244,11 +246,18 @@ object Finance {
     /** Removes an account and every movement that touches it (a transfer also moved money in the other account). */
     fun deleteAccount(data: LedgerData, id: String): LedgerData =
         data.copy(
-            accounts = data.accounts.filterNot { it.id == id }, txs = data.txs.filterNot { it.acc == id || it.to == id },
+            accounts = data.accounts.filterNot { it.id == id }, txs = data.txs.filterNot { it.acc == id || (it.kind == TxKind.TRANSFER && it.to == id) },
             goals = data.goals.map { g -> g.copy(contribs = g.contribs.filterNot { it.acc == id }) },
         )
 
-    fun touching(data: LedgerData, id: String): Int = data.txs.count { it.acc == id || it.to == id }
+    /** Deletes one movement. A goal movement takes its contribution with it, so the goal total follows the balance. */
+    fun deleteTx(data: LedgerData, id: String): LedgerData =
+        data.copy(
+            txs = data.txs.filterNot { it.id == id },
+            goals = data.goals.map { g -> g.copy(contribs = g.contribs.filterNot { it.id == id && it.lk }) },
+        )
+
+    fun touching(data: LedgerData, id: String): Int = data.txs.count { it.acc == id || (it.kind == TxKind.TRANSFER && it.to == id) }
 
     /** "اليوم", "أمس", or the date. */
     fun dayText(iso: String, today: LocalDate): String {
@@ -283,7 +292,7 @@ object Finance {
         var inc = 0L
         var exp = 0L
         for (t in data.txs) {
-            if (!t.d.startsWith(month) || t.kind == TxKind.TRANSFER) continue
+            if (!t.d.startsWith(month) || t.kind == TxKind.TRANSFER || t.kind == TxKind.GOAL) continue
             if (accId != null && t.acc != accId) continue
             val v = if (t.c == Cur.USD) t.a else usdCents(t.a, data.rate)
             if (t.kind == TxKind.INCOME) inc += v else exp += v

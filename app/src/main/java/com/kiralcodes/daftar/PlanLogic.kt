@@ -6,11 +6,12 @@ import java.time.LocalDate
 data class Budget(val id: String, val cat: String, val c: Cur, val limit: Long)
 
 /**
- * Money put towards a goal from an account. It is a record only: it does not change the account balance.
+ * Money put towards a goal from an account. Since 1.6.1 it is [lk] (linked): a goal movement with the same id takes [a] out of the account.
+ * A contribution saved by 1.6.0 is not linked, stays a record only and never changes a balance.
  * [a] is the amount in [c]. [v] is what it counts for in the goal's currency, and [r] the lira-per-dollar rate used
  * when [c] differs from the goal's currency (0 when it does not). Both are fixed when the contribution is saved.
  */
-data class Contribution(val id: String, val acc: String, val c: Cur, val a: Long, val d: String, val v: Long = a, val r: Long = 0L)
+data class Contribution(val id: String, val acc: String, val c: Cur, val a: Long, val d: String, val v: Long = a, val r: Long = 0L, val lk: Boolean = false)
 
 /** A savings target in one currency (minor units) with a target date (YYYY-MM-DD). */
 data class Goal(val id: String, val name: String, val icon: String, val c: Cur, val target: Long, val date: String, val contribs: List<Contribution> = emptyList())
@@ -60,6 +61,29 @@ object Plans {
         return if (any) spent to limit else null
     }
 
+    /** Adds a contribution that really comes out of its account: the contribution and the goal movement share one id. */
+    fun contribute(data: LedgerData, goalId: String, c: Contribution): LedgerData =
+        data.copy(
+            txs = data.txs + Tx(c.id, TxKind.GOAL, c.acc, goalId, c.c, c.a, "", c.d),
+            goals = data.goals.map { g -> if (g.id == goalId) g.copy(contribs = g.contribs + c.copy(lk = true)) else g },
+        )
+
+    /** Removes a contribution. A linked one gives the money back to its account. */
+    fun removeContribution(data: LedgerData, goalId: String, cid: String): LedgerData {
+        val c = data.goals.firstOrNull { it.id == goalId }?.contribs?.firstOrNull { it.id == cid } ?: return data
+        return data.copy(
+            txs = if (c.lk) data.txs.filterNot { it.id == cid && it.kind == TxKind.GOAL } else data.txs,
+            goals = data.goals.map { g -> if (g.id == goalId) g.copy(contribs = g.contribs.filterNot { it.id == cid }) else g },
+        )
+    }
+
+    /** Deletes a goal. Its linked contributions give their money back; 1.6.0 records just go. */
+    fun deleteGoal(data: LedgerData, goalId: String): LedgerData {
+        val g = data.goals.firstOrNull { it.id == goalId } ?: return data
+        val back = g.contribs.filter { it.lk }.map { it.id }.toSet()
+        return data.copy(txs = data.txs.filterNot { it.kind == TxKind.GOAL && it.id in back }, goals = data.goals.filterNot { it.id == goalId })
+    }
+
     fun saved(g: Goal): Long = g.contribs.sumOf { it.v }
     fun remaining(g: Goal): Long = (g.target - saved(g)).coerceAtLeast(0L)
     fun goalPercent(g: Goal): Int = percent(saved(g), g.target)
@@ -97,7 +121,7 @@ object Plans {
             var inc = 0L
             var exp = 0L
             for (t in data.txs) {
-                if (!t.d.startsWith(key) || t.kind == TxKind.TRANSFER) continue
+                if (!t.d.startsWith(key) || t.kind == TxKind.TRANSFER || t.kind == TxKind.GOAL) continue
                 val v = if (t.c == Cur.USD) t.a else if (data.rate > 0L) Finance.usdCents(t.a, data.rate) else continue
                 if (t.kind == TxKind.INCOME) inc += v else exp += v
             }
