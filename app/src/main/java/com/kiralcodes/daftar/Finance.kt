@@ -142,6 +142,20 @@ internal fun CatIcon(key: String, color: Color = D.OnVariant, size: Dp = 22.dp) 
                 drawRoundRect(c, Offset(3f * u, 6f * u), Size(18f * u, 14f * u), CornerRadius(2f * u), style = st)
                 line(c, w, u, 12f, 9.5f, 12f, 16.5f); line(c, w, u, 8.5f, 13f, 15.5f, 13f); line(c, w, u, 9f, 6f, 9f, 3.5f); line(c, w, u, 15f, 6f, 15f, 3.5f)
             }
+            "chart" -> {
+                drawRoundRect(c, Offset(4f * u, 12f * u), Size(4f * u, 8f * u), CornerRadius(1f * u), style = st)
+                drawRoundRect(c, Offset(10f * u, 6f * u), Size(4f * u, 14f * u), CornerRadius(1f * u), style = st)
+                drawRoundRect(c, Offset(16f * u, 9f * u), Size(4f * u, 11f * u), CornerRadius(1f * u), style = st)
+            }
+            "flag" -> {
+                line(c, w, u, 6f, 3f, 6f, 21f)
+                val fl = Path().apply { moveTo(6f * u, 4f * u); lineTo(19f * u, 4f * u); lineTo(15f * u, 9f * u); lineTo(19f * u, 14f * u); lineTo(6f * u, 14f * u) }
+                drawPath(fl, c, style = st)
+            }
+            "wallet" -> {
+                drawRoundRect(c, Offset(3f * u, 6f * u), Size(18f * u, 14f * u), CornerRadius(2f * u), style = st)
+                line(c, w, u, 3f, 10f, 21f, 10f); drawCircle(c, 1.4f * u, Offset(16.5f * u, 15f * u))
+            }
             "edu" -> {
                 val p = Path().apply { moveTo(2f * u, 9f * u); lineTo(12f * u, 4f * u); lineTo(22f * u, 9f * u); lineTo(12f * u, 14f * u); close() }
                 drawPath(p, c, style = st)
@@ -226,6 +240,9 @@ internal fun catColor(icon: String): Color = when (icon) {
     "fees" -> Color(0xFF5A5148)
     "health" -> Color(0xFF9A3F3F)
     "edu" -> Color(0xFF2F5D62)
+    "chart" -> Color(0xFF8B6508)
+    "flag" -> Color(0xFFE0735F)
+    "wallet" -> Color(0xFF4D6540)
     "money" -> Color(0xFF4D6540)
     "transfer" -> Color(0xFF1A1713)
     else -> Color(0xFF7D766E)
@@ -443,10 +460,10 @@ internal fun FinanceHome(
                 Spacer(Modifier.height(10.dp))
                 DrawerItem("الرئيسية", "home", on = true) { drawer = false }
                 DrawerItem("الحركات", "bills") { drawer = false; onAllTx() }
-                DrawerItem("الميزانيات", "home") { drawer = false; onBudgets() }
-                DrawerItem("الأهداف", "health") { drawer = false; onGoals() }
+                DrawerItem("الميزانيات", "wallet") { drawer = false; onBudgets() }
+                DrawerItem("الأهداف", "flag") { drawer = false; onGoals() }
                 DrawerItem("الديون", "money") { drawer = false; onDebts() }
-                DrawerItem("التقارير", "edu") { drawer = false; onReports() }
+                DrawerItem("التقارير", "chart") { drawer = false; onReports() }
                 DrawerItem("سعر الصرف", "transfer") { drawer = false; onRate() }
                 DrawerItem("الإعدادات", "fees") { drawer = false; onMenu() }
             }
@@ -1163,7 +1180,7 @@ internal fun BudgetsScreen(data: LedgerData, today: () -> LocalDate, newId: () -
                     Column(Modifier.fillMaxWidth().testTag("budget-" + b.id).hard(D.Low).clickable { editing = b.id }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             RoundIcon(icon, 44.dp)
-                            Label(Cats.name(b.cat, data.cats), D.OnSurface, 19.sp, FontWeight.ExtraBold, Modifier.weight(1f))
+                            Label(Cats.chipName(b.cat, data.cats), D.OnSurface, 19.sp, FontWeight.ExtraBold, Modifier.weight(1f))
                             when (r.state) {
                                 BudgetState.NEAR -> Pill("قريب من الحد", Mustard, D.Ink)
                                 BudgetState.OVER -> Label("تجاوزت الحد بـ " + UiText.amount(r.over, b.c), Brick, 14.sp, FontWeight.ExtraBold)
@@ -1241,7 +1258,7 @@ private fun BudgetSheet(data: LedgerData, existing: Budget?, newId: () -> String
 
 // ----- goals -----
 
-private val GoalIcons = listOf("car" to "سيارة", "transport" to "سفر", "health" to "طوارئ", "home" to "بيت", "edu" to "تعليم", "money" to "ادخار")
+private val GoalIcons = listOf("car" to "سيارة", "transport" to "سفر", "flag" to "طوارئ", "home" to "بيت", "edu" to "تعليم", "money" to "ادخار")
 private val GoalFill = listOf(Color(0xFF42553A) to Color.White, Color(0xFF33302D) to Color.White, Mustard to D.Ink)
 
 @Composable

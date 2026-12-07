@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 (unreleased)
+
+- Budgets: a monthly cap on a category (a group like طعام وشراب counts its sub-categories, or one sub-category like بقالة). Each budget is in dollars or lira. The screen shows the month total card, then each category with spent, remaining, a bar, a yellow "قريب من الحد" from 80% and a red "تجاوزت الحد بـ" over the cap. Month arrows move between months. A budget in lira shows "≈" at the typed rate
+- Goals: a savings target with a name, icon, currency, amount and a target month. The goal page has a progress ring, what is left, what to put aside each month, and the contributions. "إضافة مبلغ" records a contribution from an account, in dollars or lira. A contribution in the other currency is converted at the typed rate, and the amount and rate used are kept with it ("≈" shown). Without a rate only the goal's own currency is allowed. A contribution is a record only: it does not change the account balance
+- Reports (drawer): spending donut with the total in the centre for this month, 3 months or a year, six months of income against expense, and a comparison with last month including the category that rose most
+- The drawer has all eight rows enabled: الرئيسية, الحركات, الميزانيات, الأهداف, الديون, التقارير, سعر الصرف, الإعدادات
+- The backup file adds `budgets` and `goals` (with their contributions). `v` stays 1. Older backups restore with none. Debts, accounts and movements are read exactly as before
+
 ## 1.5.0 (2026-12-07)
 
 - New look, "دفتر الألوان" (the approved Stitch option B): flat earthy account cards (olive, mustard, dark green, teal, blue), 2px ink outlines with a hard offset shadow, round coloured category icons, bold rounded Arabic type (Cairo, bundled, SIL OFL), no gradients. It covers every screen: home, add, categories, accounts, movements, settings, reports and the debts screens

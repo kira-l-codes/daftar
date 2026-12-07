@@ -34,3 +34,6 @@
 - **The drawer lists only what exists (1.5).** The Wallet reference had more entries. Goals and budgets are shown as "قريباً" and do nothing, so the drawer does not promise features.
 - **Debts untouched (1.5).** The debts data, keys and wording ("لي عنده / له عندي") did not change, only the paint.
 
+- **Budgets and goals (1.6).** A budget is one category and one currency, with no conversion, so the numbers on the card are the real spending. The month card adds dollar budgets and converts lira budgets at the typed rate only when there is one. The warning starts at 80% of the cap.
+- **Goal contributions are records (1.6).** They do not move money between accounts, so a balance can never be broken from the goals screen. A contribution in the other currency than the goal keeps its own amount, the converted value and the rate used, so old contributions do not change when the rate does. Without a rate, only the goal's currency is accepted.
+- **Reports show spending only (1.6).** Debts keep their own report from the debts screen.
