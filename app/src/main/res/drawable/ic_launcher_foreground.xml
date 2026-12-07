@@ -1,20 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- A closed ledger book: cover, spine line and two ruled lines, cream on ink. Inside the 66dp safe zone. -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FBF8F2"
-        android:strokeWidth="5"
-        android:strokeLineJoin="round"
-        android:pathData="M36,34 h32 a4,4 0 0,1 4,4 v32 a4,4 0 0,1 -4,4 h-32 a4,4 0 0,1 -4,-4 v-32 a4,4 0 0,1 4,-4 z" />
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FBF8F2"
-        android:strokeWidth="5"
-        android:strokeLineCap="round"
-        android:pathData="M44,34 v40 M52,48 h12 M52,58 h12" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- soft shadow -->
+    <path android:fillColor="#33000000" android:pathData="M36,34.5h34a4,4 0 0 1 4,4v34a4,4 0 0 1 -4,4h-34z" />
+    <!-- page -->
+    <path android:fillColor="#FFFBF0" android:pathData="M38,31h32a4,4 0 0 1 4,4v34a4,4 0 0 1 -4,4h-32z" />
+    <!-- ink spine -->
+    <path android:fillColor="#221E1A" android:pathData="M34,31h6v42h-6z" />
+    <!-- ruled lines -->
+    <path android:strokeColor="#D6CCB2" android:strokeWidth="1.8" android:strokeLineCap="round" android:pathData="M46,41h20M46,49h20M46,57h20M46,65h12" />
 </vector>

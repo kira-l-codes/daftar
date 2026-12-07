@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New app icon: a cream notebook with an ink spine on a green and red diagonal (green for لي, red for عليّ). It is an adaptive icon, so it fits round and rounded-square launchers and takes the phone's colour when themed icons are on (Android 13 and later)
+
 ## 1.6.1 (2026-12-07)
 
 - Icons you choose: a grid of 24 round icons (star, car, travel, home, phone, laptop, games, gift, health, heart, education, savings, wallet, bank, shopping, food, coffee, transport, fun, gym, pet, kids, repairs, flag) for a goal, an account and your own categories. Budgets show the icon of their category. A new goal starts with a star, not a car. Goals, accounts and categories you already have keep what they show now
