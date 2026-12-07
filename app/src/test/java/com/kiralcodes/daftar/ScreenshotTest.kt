@@ -172,11 +172,11 @@ class ScreenshotTest {
     private val planData = financeData.copy(
         txs = financeData.txs + listOf(
             Tx("p1", TxKind.EXPENSE, "a1", "", Cur.USD, 32_000, "food.grocery", "2026-12-02"),
-            Tx("p2", TxKind.EXPENSE, "a1", "", Cur.USD, 17_000, "food.restaurant", "2026-12-03"),
+            Tx("p2", TxKind.EXPENSE, "a1", "", Cur.USD, 17_000, "food.restaurant", "2026-12-03", "", "14:05"),
             Tx("p3", TxKind.EXPENSE, "a2", "", Cur.USD, 22_500, "shop", "2026-12-03"),
             Tx("p4", TxKind.EXPENSE, "a2", "", Cur.USD, 9_000, "shop", "2026-11-20"),
             Tx("p5", TxKind.INCOME, "a3", "", Cur.USD, 90_000, "salary", "2026-11-02"),
-            Tx("k1", TxKind.GOAL, "a2", "g1", Cur.USD, 20_000, "", "2026-12-18"),
+            Tx("k1", TxKind.GOAL, "a2", "g1", Cur.USD, 20_000, "", "2026-12-18", "", "18:42"),
         ),
         budgets = listOf(Budget("b1", "food.grocery", Cur.USD, 40_000), Budget("b2", "food.restaurant", Cur.USD, 20_000), Budget("b3", "shop", Cur.USD, 20_000)),
         goals = listOf(

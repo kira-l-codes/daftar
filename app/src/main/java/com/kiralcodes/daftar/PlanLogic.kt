@@ -62,9 +62,9 @@ object Plans {
     }
 
     /** Adds a contribution that really comes out of its account: the contribution and the goal movement share one id. */
-    fun contribute(data: LedgerData, goalId: String, c: Contribution): LedgerData =
+    fun contribute(data: LedgerData, goalId: String, c: Contribution, tm: String = ""): LedgerData =
         data.copy(
-            txs = data.txs + Tx(c.id, TxKind.GOAL, c.acc, goalId, c.c, c.a, "", c.d),
+            txs = data.txs + Tx(c.id, TxKind.GOAL, c.acc, goalId, c.c, c.a, "", c.d, "", tm),
             goals = data.goals.map { g -> if (g.id == goalId) g.copy(contribs = g.contribs + c.copy(lk = true)) else g },
         )
 

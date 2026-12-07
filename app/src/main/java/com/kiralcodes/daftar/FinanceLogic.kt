@@ -25,7 +25,7 @@ enum class TxKind(val id: String) {
  */
 data class Tx(
     val id: String, val kind: TxKind, val acc: String, val to: String, val c: Cur, val a: Long,
-    val cat: String, val d: String, val n: String = "",
+    val cat: String, val d: String, val n: String = "", val tm: String = "",
 )
 
 /** A category the user added. [parent] is the id of a top-level category (built in or custom), empty for a top-level one. */
@@ -231,7 +231,13 @@ object Finance {
     }
 
     /** Newest date first; on the same day the one added last comes first. */
-    fun newestFirst(txs: List<Tx>): List<Tx> = txs.reversed().sortedByDescending { it.d }
+    fun newestFirst(txs: List<Tx>): List<Tx> = txs.reversed().sortedWith(compareByDescending<Tx> { it.d }.thenByDescending { it.tm })
+
+    /** "HH:mm" 24 hour, or empty for a movement saved before 1.6.1 (it has a date only). */
+    fun validTime(s: String): Boolean = s.length == 5 && s[2] == ':' && s.substring(0, 2).toIntOrNull()?.let { it in 0..23 } == true && s.substring(3).toIntOrNull()?.let { it in 0..59 } == true
+
+    /** Digits "1842" typed to "18:42", or null when not a time. */
+    fun timeFromDigits(d: String): String? = if (d.length == 4 && d.all { it in '0'..'9' }) (d.substring(0, 2) + ":" + d.substring(2)).takeIf { validTime(it) } else null
 
     fun recent(txs: List<Tx>, n: Int): List<Tx> = newestFirst(txs).take(n)
 
@@ -266,11 +272,11 @@ object Finance {
         return when {
             d == today -> "اليوم"
             d == today.minusDays(1) -> "أمس"
-            else -> arabicDate(iso)
+            else -> Plans.dmy(iso)
         }
     }
 
-    fun monthName(date: LocalDate): String = Months[date.monthValue - 1]
+    fun monthName(date: LocalDate): String = "%02d/%04d".format(date.monthValue, date.year)
 
     /** Lira (whole) to US cents at [rate] lira per dollar, rounded half up. Only for the optional combined total. */
     fun usdCents(lbp: Long, rate: Long): Long =

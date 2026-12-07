@@ -321,7 +321,7 @@ object Ledger {
         data.accounts.forEach { a -> accounts.put(JSONObject().put("id", a.id).put("name", a.name).put("ou", a.openUsd).put("ol", a.openLbp).apply { if (a.ic.isNotEmpty()) put("ic", a.ic) }) }
         val txs = JSONArray()
         data.txs.forEach { t ->
-            txs.put(JSONObject().put("id", t.id).put("k", t.kind.id).put("acc", t.acc).put("to", t.to).put("c", t.c.id).put("a", t.a).put("cat", t.cat).put("d", t.d).put("n", t.n))
+            txs.put(JSONObject().put("id", t.id).put("k", t.kind.id).put("acc", t.acc).put("to", t.to).put("c", t.c.id).put("a", t.a).put("cat", t.cat).put("d", t.d).put("n", t.n).apply { if (t.tm.isNotEmpty()) put("tm", t.tm) })
         }
         val cats = JSONArray()
         data.cats.forEach { c -> cats.put(JSONObject().put("id", c.id).put("name", c.name).put("parent", c.parent).put("inc", c.income).apply { if (c.ic.isNotEmpty()) put("ic", c.ic) }) }
@@ -390,7 +390,7 @@ object Ledger {
                 if (id.isEmpty() || id in txIds || acc !in accIds || a <= 0 || !validDate(d)) continue
                 if (kind == TxKind.TRANSFER && (to !in accIds || to == acc)) continue
                 txIds.add(id)
-                txs.add(Tx(id, kind, acc, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) to.take(60) else "", cur, a, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) "" else o.optString("cat", "").take(60), d, o.optString("n", "").take(200)))
+                txs.add(Tx(id, kind, acc, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) to.take(60) else "", cur, a, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) "" else o.optString("cat", "").take(60), d, o.optString("n", "").take(200), o.optString("tm", "").takeIf { Finance.validTime(it) } ?: ""))
             }
             val cats = ArrayList<Category>()
             val catIds = HashSet<String>()

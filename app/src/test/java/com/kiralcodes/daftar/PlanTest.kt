@@ -208,4 +208,35 @@ class PlanTest {
         assertEquals("coffee", Cats.icon("c1", back.cats))
         assertEquals("", Ledger.decode("""{"v":1,"accounts":[{"id":"a1","name":"x"}]}""")!!.accounts[0].ic)
     }
+
+    @Test fun timesAreTwentyFourHourAndOptional() {
+        assertTrue(Finance.validTime("00:00") && Finance.validTime("23:59") && Finance.validTime("09:05"))
+        assertTrue(!Finance.validTime("24:00") && !Finance.validTime("12:60") && !Finance.validTime("9:05") && !Finance.validTime(""))
+        assertEquals("18:42", Finance.timeFromDigits("1842"))
+        assertNull(Finance.timeFromDigits("184")); assertNull(Finance.timeFromDigits("2561"))
+    }
+
+    @Test fun sameDayMovementsGoByTimeAndOldOnesWithoutATimeComeLast() {
+        val txs = listOf(
+            Tx("a", TxKind.EXPENSE, "a1", "", Cur.USD, 1, "food", "2026-12-05"),
+            Tx("b", TxKind.EXPENSE, "a1", "", Cur.USD, 1, "food", "2026-12-05", "", "09:00"),
+            Tx("c", TxKind.EXPENSE, "a1", "", Cur.USD, 1, "food", "2026-12-05", "", "18:30"),
+            Tx("d", TxKind.EXPENSE, "a1", "", Cur.USD, 1, "food", "2026-12-06"),
+        )
+        assertEquals(listOf("d", "c", "b", "a"), Finance.newestFirst(txs).map { it.id })
+    }
+
+    @Test fun theTimeSurvivesABackupAndOldMovementsHaveNone() {
+        val d = LedgerData(accounts = listOf(Account("a1", "كاش")), txs = listOf(Tx("t1", TxKind.EXPENSE, "a1", "", Cur.USD, 5, "food", "2026-12-05", "", "18:42")))
+        assertEquals(d, Ledger.decode(Ledger.encode(d)))
+        val old = Ledger.decode("""{"v":1,"accounts":[{"id":"a1","name":"x"}],"txs":[{"id":"t1","k":"e","acc":"a1","c":"usd","a":5,"cat":"food","d":"2026-12-05"},{"id":"t2","k":"e","acc":"a1","c":"usd","a":5,"cat":"food","d":"2026-12-05","tm":"99:99"}]}""")!!
+        assertEquals(listOf("", ""), old.txs.map { it.tm })
+    }
+
+    @Test fun datesAreNumericEverywhere() {
+        assertEquals("05/12/2026", arabicDate("2026-12-05"))
+        assertEquals("01/12/2026", Finance.dayText("2026-12-01", LocalDate.of(2026, 12, 20)))
+        assertEquals("اليوم", Finance.dayText("2026-12-20", LocalDate.of(2026, 12, 20)))
+        assertEquals("12/2026", Finance.monthName(LocalDate.of(2026, 12, 20)))
+    }
 }

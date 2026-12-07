@@ -52,17 +52,17 @@ private val AddRedBg = Color(0xFFFFDAD6)
 private val AddRedText = Color(0xFF410002)
 internal val Months = listOf("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")
 
-/** "24 أيار 2024": day, Arabic month name, year, Western digits. Falls back to the stored text for a bad date. */
+/** "24/05/2024": day/month/year, Western digits. Falls back to the stored text for a bad date. */
 internal fun arabicDate(iso: String): String {
     if (!Ledger.validDate(iso)) return iso
     val d = LocalDate.parse(iso)
-    return d.dayOfMonth.toString() + " " + Months[d.monthValue - 1] + " " + d.year
+    return "%02d/%02d/%04d".format(d.dayOfMonth, d.monthValue, d.year)
 }
 
 private fun arabicMonth(iso: String): String {
     if (!Ledger.validDate(iso)) return iso
     val d = LocalDate.parse(iso)
-    return Months[d.monthValue - 1] + " " + d.year
+    return "%02d/%04d".format(d.monthValue, d.year)
 }
 
 @Composable

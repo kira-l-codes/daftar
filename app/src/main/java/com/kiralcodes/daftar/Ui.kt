@@ -673,12 +673,12 @@ private fun EditorScreen(
             }
         }
         Labeled("التاريخ") {
-            Boxed { Text(date.toString(), color = Palette.Ink, fontSize = 17.sp, modifier = Modifier.fillMaxWidth().clickable { picking = true }.padding(vertical = 14.dp)) }
+            Boxed { Text(Plans.dmy(date.toString()), color = Palette.Ink, fontSize = 17.sp, modifier = Modifier.fillMaxWidth().clickable { picking = true }.padding(vertical = 14.dp)) }
         }
         Labeled("تاريخ الاستحقاق (اختياري)") {
             Boxed {
                 Row(Modifier.fillMaxWidth().clickable { pickingDue = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(due?.toString() ?: "اختر تاريخ الاستحقاق...", color = if (due != null) Palette.Ink else Palette.Muted, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                    Text(due?.let { Plans.dmy(it.toString()) } ?: "اختر تاريخ الاستحقاق...", color = if (due != null) Palette.Ink else Palette.Muted, fontSize = 17.sp, modifier = Modifier.weight(1f))
                     if (due != null) Text("مسح", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.clickable { due = null }.padding(6.dp))
                 }
             }

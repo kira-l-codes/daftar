@@ -385,7 +385,7 @@ internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, onClick: () -> Uni
     val title = when (t.kind) { TxKind.TRANSFER -> "تحويل"; TxKind.GOAL -> "مساهمة في هدف: " + (goal?.name ?: "هدف محذوف"); else -> Cats.name(t.cat, data.cats) }
     val icon = when (t.kind) { TxKind.TRANSFER -> "transfer"; TxKind.GOAL -> goal?.icon ?: "flag"; else -> Cats.icon(t.cat, data.cats) }
     val where = if (t.kind == TxKind.TRANSFER) accName + " ← " + (data.accounts.firstOrNull { it.id == t.to }?.name ?: "؟") else accName
-    val sub = where + " · " + Finance.dayText(t.d, today) + (if (t.n.isNotEmpty()) " · " + t.n else "")
+    val sub = where + " · " + Finance.dayText(t.d, today) + (if (t.tm.isNotEmpty()) " " + t.tm else "") + (if (t.n.isNotEmpty()) " · " + t.n else "")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RoundIcon(icon)
         Column(Modifier.weight(1f)) {
@@ -939,6 +939,7 @@ internal fun TxEditor(
     var cat by remember { mutableStateOf(existing?.cat ?: "") }
     var date by remember { mutableStateOf(existing?.let { LocalDate.parse(it.d) } ?: today()) }
     var note by remember { mutableStateOf(existing?.n ?: "") }
+    var timeText by remember { mutableStateOf(if (existing != null) existing.tm.replace(":", "") else java.time.LocalTime.now().let { "%02d%02d".format(it.hour, it.minute) }) }
     var error by remember { mutableStateOf("") }
     var pickAcc by remember { mutableStateOf(0) }
     var pickCat by remember { mutableStateOf(startInCategories) }
@@ -960,10 +961,11 @@ internal fun TxEditor(
             accounts.none { it.id == acc } -> { error = "اختر حساباً (أو أضف واحداً)."; return }
             kind == TxKind.TRANSFER && accounts.none { it.id == to } -> { error = "التحويل بدو حسابين."; return }
             kind == TxKind.TRANSFER && to == acc -> { error = "اختر حسابين مختلفين."; return }
+            timeText.isNotEmpty() && Finance.timeFromDigits(timeText) == null -> { error = "اكتب الوقت صح، مثلاً 18:30."; return }
         }
         val tx = Tx(
             existing?.id ?: newId(), kind, acc, if (kind == TxKind.TRANSFER) to else "", cur, minor!!,
-            if (kind == TxKind.TRANSFER) "" else cat, date.toString(), note.trim(),
+            if (kind == TxKind.TRANSFER) "" else cat, date.toString(), note.trim(), Finance.timeFromDigits(timeText) ?: "",
         )
         onLastCur(cur)
         onSave(data.copy(txs = if (existing == null) data.txs + tx else data.txs.map { if (it.id == tx.id) tx else it }))
@@ -1039,6 +1041,9 @@ internal fun TxEditor(
                 ) {
                     CalendarIcon()
                     Label(Finance.dayText(date.toString(), today()), D.OnSurface, 13.sp)
+                }
+                Box(Modifier.height(44.dp).width(78.dp).hard(D.Low).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    TextBox(timeText, { timeText = it.filter { ch -> ch in '0'..'9' }.take(4); error = "" }, "HH:mm", Modifier.fillMaxWidth().testTag("tx-time"), keyboard = KeyboardType.Number, size = 15, transform = TimeTransform)
                 }
             }
             if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
@@ -1212,7 +1217,7 @@ private fun CategoryPicker(
 // ---------- budgets, goals, reports (1.6) ----------
 
 private fun monthKeyOf(d: LocalDate): String = "%04d-%02d".format(d.year, d.monthValue)
-private fun monthLabelOf(d: LocalDate): String = Months[d.monthValue - 1] + " " + d.year
+private fun monthLabelOf(d: LocalDate): String = "%02d/%04d".format(d.monthValue, d.year)
 
 /** The flat bar: ink outline, fill from the start edge (the right side in RTL). */
 @Composable
@@ -1401,6 +1406,20 @@ internal fun GoalsScreen(data: LedgerData, onBack: () -> Unit, onOpen: (String) 
 
 private fun arabicMonthOf(iso: String): String = if (Ledger.validDate(iso)) monthLabelOf(LocalDate.parse(iso)) else iso
 
+/** Shows typed digits as HH:mm. */
+private object TimeTransform : androidx.compose.ui.text.input.VisualTransformation {
+    override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
+        val d = text.text
+        val out = StringBuilder()
+        d.forEachIndexed { i, ch -> if (i == 2) out.append(':'); out.append(ch) }
+        val map = object : androidx.compose.ui.text.input.OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = offset + (if (offset > 2) 1 else 0)
+            override fun transformedToOriginal(offset: Int): Int = (offset - (if (offset > 2) 1 else 0)).coerceIn(0, d.length)
+        }
+        return androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(out.toString()), map)
+    }
+}
+
 /** Shows typed digits as DD/MM/YYYY. */
 private object DateTransform : androidx.compose.ui.text.input.VisualTransformation {
     override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
@@ -1586,7 +1605,7 @@ private fun ContributionSheet(data: LedgerData, g: Goal, now: LocalDate, newId: 
                         val counted = v?.let { Plans.convert(it, cur, g.c, data.rate) }
                         if (acc.isEmpty()) error = "اختر حساباً."
                         else if (v == null || v <= 0L || counted == null || counted <= 0L) error = "اكتب المبلغ."
-                        else onSave(Plans.contribute(data, g.id, Contribution(newId(), acc, cur, v, now.toString(), counted, if (cur == g.c) 0L else data.rate)))
+                        else onSave(Plans.contribute(data, g.id, Contribution(newId(), acc, cur, v, now.toString(), counted, if (cur == g.c) 0L else data.rate), java.time.LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) }))
                     }, contentAlignment = Alignment.Center) { Label("حفظ", Color.White, 17.sp, FontWeight.ExtraBold) }
                     Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Label("إلغاء", D.OnSurface, 17.sp, FontWeight.ExtraBold) }
                 }
@@ -1676,7 +1695,7 @@ internal fun FinanceReportsScreen(data: LedgerData, today: () -> LocalDate, onBa
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        flow.forEach { (k, _, _) -> Label(Months[k.substring(5).toInt() - 1], D.OnVariant, 10.sp) }
+                        flow.forEach { (k, _, _) -> Label(k.substring(5), D.OnVariant, 11.sp) }
                     }
                 }
             }

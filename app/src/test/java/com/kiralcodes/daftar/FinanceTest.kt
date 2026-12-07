@@ -145,7 +145,7 @@ class FinanceTest {
         val today = LocalDate.of(2026, 12, 3)
         assertEquals("اليوم", Finance.dayText("2026-12-03", today))
         assertEquals("أمس", Finance.dayText("2026-12-02", today))
-        assertEquals("1 كانون الأول 2026", Finance.dayText("2026-12-01", today))
+        assertEquals("01/12/2026", Finance.dayText("2026-12-01", today))
     }
 
     // ---------- the keypad ----------
