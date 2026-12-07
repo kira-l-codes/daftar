@@ -6,11 +6,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** The three kinds of copy kept in the app's private Drive folder. Each kind keeps only its newest few. */
-enum class CopyKind(val id: String, val keep: Int, val label: String) {
-    AUTO("auto", 14, "تلقائية"),
-    MANUAL("manual", 14, "يدوية"),
-    SAFETY("safety", 3, "نسخة أمان"),
+/** The three kinds of copy kept in the app's private Drive folder. */
+enum class CopyKind(val id: String, val label: String) {
+    AUTO("auto", "تلقائية"),
+    MANUAL("manual", "يدوية"),
+    SAFETY("safety", "نسخة أمان"),
 }
 
 data class DriveCopy(val id: String, val name: String, val kind: CopyKind, val atMs: Long, val size: Long)
@@ -45,9 +45,18 @@ object DriveLogic {
         return out.sortedByDescending { it.atMs }
     }
 
-    /** Ids of the copies to delete: everything past the newest few of each kind. */
-    fun toPrune(copies: List<DriveCopy>): List<String> =
-        CopyKind.values().flatMap { k -> copies.filter { it.kind == k }.sortedByDescending { it.atMs }.drop(k.keep).map { it.id } }
+    /** Newest daily and manual copies kept (together). Drive never holds more than this many of them. */
+    const val KEEP_COPIES = 7
+
+    /** Newest safety copies kept, apart from the 7, so a restore can still be undone a week later. */
+    const val KEEP_SAFETY = 2
+
+    /** Ids of the copies to delete: past the newest 7 daily/manual copies, and past the newest 2 safety copies. */
+    fun toPrune(copies: List<DriveCopy>): List<String> {
+        val regular = copies.filter { it.kind != CopyKind.SAFETY }.sortedByDescending { it.atMs }.drop(KEEP_COPIES)
+        val safety = copies.filter { it.kind == CopyKind.SAFETY }.sortedByDescending { it.atMs }.drop(KEEP_SAFETY)
+        return (regular + safety).map { it.id }
+    }
 
     fun metadata(name: String): String = JSONObject().put("name", name).put("parents", JSONArray().put("appDataFolder")).toString()
 

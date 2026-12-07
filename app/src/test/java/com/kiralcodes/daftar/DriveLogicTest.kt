@@ -30,11 +30,13 @@ class DriveLogicTest {
     }
 
     @Test fun onlyTheNewestOfEachKindAreKept() {
-        val autos = (1..16).map { DriveCopy("a$it", "x", CopyKind.AUTO, it * 1000L, 1L) }
-        val safeties = (1..5).map { DriveCopy("s$it", "x", CopyKind.SAFETY, it * 1000L, 1L) }
-        val manuals = (1..3).map { DriveCopy("m$it", "x", CopyKind.MANUAL, it * 1000L, 1L) }
+        val autos = (1..9).map { DriveCopy("a$it", "x", CopyKind.AUTO, it * 1000L, 1L) }
+        val safeties = (1..4).map { DriveCopy("s$it", "x", CopyKind.SAFETY, it * 1000L, 1L) }
+        val manuals = listOf(DriveCopy("m1", "x", CopyKind.MANUAL, 20000L, 1L))
         val prune = DriveLogic.toPrune(autos + safeties + manuals)
-        assertEquals(setOf("a1", "a2", "s1", "s2"), prune.toSet())
+        // 10 daily/manual copies: the 3 oldest go, the newest 7 stay. 4 safety copies: the 2 oldest go.
+        assertEquals(setOf("a1", "a2", "a3", "s1", "s2"), prune.toSet())
+        assertEquals(emptyList<String>(), DriveLogic.toPrune(autos.take(7)))
     }
 
     @Test fun uploadBodyHasTheFolderAndTheFile() {

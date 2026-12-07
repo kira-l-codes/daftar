@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1 (2026-12-07)
+
+- Drive keeps only the latest 7 copies. After each successful upload the app deletes the older ones (never before the new copy is saved). Safety copies made before a restore are kept apart: the latest 2
+- 1.10.0 kept 14 daily and 14 manual copies; this replaces that rule
+
 ## 1.10.0 (2026-12-07)
 
 - Backup to Google Drive. In الإعدادات there is a new card "النسخ الاحتياطي على Google Drive". "ربط Google Drive" links your own Google account once; any Google account works
