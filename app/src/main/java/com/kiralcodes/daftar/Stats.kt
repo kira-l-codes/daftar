@@ -231,6 +231,9 @@ internal fun TrendBlock(values: List<Long>, cur: Cur, from: LocalDate, color: Co
     val last = values.lastOrNull() ?: 0L
     val lo = minOf(0L, values.minOrNull() ?: 0L)
     val hi = maxOf(0L, values.maxOrNull() ?: 0L)
+    // The labels show the period's real high and low; the scale itself is anchored at zero.
+    val dataMax = values.maxOrNull() ?: 0L
+    val dataMin = values.minOrNull() ?: 0L
     val shown = if (selected == null) first else values[selected!!.coerceIn(0, n - 1)]
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -245,8 +248,8 @@ internal fun TrendBlock(values: List<Long>, cur: Cur, from: LocalDate, color: Co
         }
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.width(80.dp).height(150.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                LtrText((if (hi < 0) "-" else "") + UiText.amount(Math.abs(hi), cur), D.OnVariant, 10.sp)
-                LtrText((if (lo < 0) "-" else "") + UiText.amount(Math.abs(lo), cur), D.OnVariant, 10.sp)
+                LtrText((if (dataMax < 0) "-" else "") + UiText.amount(Math.abs(dataMax), cur), D.OnVariant, 10.sp)
+                LtrText((if (dataMin < 0) "-" else "") + UiText.amount(Math.abs(dataMin), cur), D.OnVariant, 10.sp)
             }
             Canvas(
                 Modifier.weight(1f).height(150.dp).testTag("trend-chart")
