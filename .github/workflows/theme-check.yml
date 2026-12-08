@@ -47,7 +47,7 @@ jobs:
           rm -rf app
           git checkout 4addaae -- app
           rm -rf app/build/outputs/screens
-          for a in 1 2 3; do ./gradlew :app:testDebugUnitTest --tests '*ScreenshotTest' --tests '*NotifyScreensTest' --tests '*SixMonthScreensTest' --tests '*IconTest' --console=plain && break; sleep 20; done
+          for a in 1 2 3; do ./gradlew --no-build-cache :app:testDebugUnitTest --tests '*ScreenshotTest' --tests '*NotifyScreensTest' --tests '*SixMonthScreensTest' --tests '*IconTest' --console=plain && break; sleep 20; done
           mkdir -p "$RUNNER_TEMP/before" && cp -r app/build/outputs/screens/. "$RUNNER_TEMP/before/"
           rm -rf app
           git checkout "$GITHUB_SHA" -- app
@@ -56,14 +56,14 @@ jobs:
         run: |
           set -uo pipefail
           rm -rf app/build/outputs/screens
-          for a in 1 2 3; do ./gradlew :app:testDebugUnitTest --tests '*ScreenshotTest' --tests '*NotifyScreensTest' --tests '*SixMonthScreensTest' --tests '*IconTest' --console=plain && break; sleep 20; done
+          for a in 1 2 3; do ./gradlew --no-build-cache :app:testDebugUnitTest --tests '*ScreenshotTest' --tests '*NotifyScreensTest' --tests '*SixMonthScreensTest' --tests '*IconTest' --console=plain && break; sleep 20; done
           mkdir -p "$RUNNER_TEMP/after" && cp -r app/build/outputs/screens/. "$RUNNER_TEMP/after/"
       - name: Draw screens in dark
         shell: bash
         run: |
           set -uo pipefail
           mkdir -p "$RUNNER_TEMP/dark"
-          for a in 1 2 3; do ./gradlew :app:testDebugUnitTest --tests '*ScreenshotTest' --tests '*NotifyScreensTest' --tests '*SixMonthScreensTest' --tests '*IconTest' -PdaftarTheme=dark -PscreensDir="$RUNNER_TEMP/dark" --console=plain && break; sleep 20; done
+          for a in 1 2 3; do ./gradlew --no-build-cache :app:testDebugUnitTest --tests '*ScreenshotTest' --tests '*NotifyScreensTest' --tests '*SixMonthScreensTest' --tests '*IconTest' -PdaftarTheme=dark -PscreensDir="$RUNNER_TEMP/dark" --console=plain && break; sleep 20; done
       - name: Compare light before and after
         shell: bash
         run: |
