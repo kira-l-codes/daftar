@@ -250,7 +250,7 @@ internal fun CatIcon(key: String, color: Color = D.OnVariant, size: Dp = 22.dp) 
 }
 
 @Composable
-private fun CheckIcon() = Glyph { u, c, w -> line(c, w * 1.2f, u, 4f, 12.5f, 9.5f, 18f); line(c, w * 1.2f, u, 9.5f, 18f, 20f, 6.5f) }
+internal fun CheckIcon() = Glyph { u, c, w -> line(c, w * 1.2f, u, 4f, 12.5f, 9.5f, 18f); line(c, w * 1.2f, u, 9.5f, 18f, 20f, 6.5f) }
 
 @Composable
 private fun CloseIcon() = Glyph { u, c, w -> line(c, w * 1.2f, u, 5f, 5f, 19f, 19f); line(c, w * 1.2f, u, 19f, 5f, 5f, 19f) }
