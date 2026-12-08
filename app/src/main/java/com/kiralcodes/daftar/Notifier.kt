@@ -121,6 +121,23 @@ object NotifyRun {
         val after = Recurrence.run(before, today)
         if (after !== before) Store.save(app, after)
         Notifier.evaluate(app, after, today, listOfNotNull(Notify.recurringCreated(before, after)))
+        checkUpdate(app)
+    }
+
+    /**
+     * 1.19.0: asks GitHub for the latest release (the same call the app makes when it opens) and announces a newer version once.
+     * Follows the "التحقق من التحديثات تلقائياً" switch. A failed check (no network, GitHub down) is silent and tried again at the next run.
+     */
+    fun checkUpdate(
+        app: Context,
+        fetch: () -> ReleaseInfo? = { UpdateClient.fetchLatest() },
+        current: String = BuildConfig.VERSION_NAME,
+    ) {
+        if (!UpdateStore.auto(app)) return
+        val info = try { fetch() } catch (e: Exception) { null } ?: return
+        if (!UpdateLogic.isNewer(info.version, current)) return
+        val today = LocalDate.now()
+        Notifier.evaluate(app, Store.load(app), today, listOf(Notify.updateAlert(info.version)), scan = false)
     }
 
     fun daily(app: Context) {

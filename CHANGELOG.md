@@ -4,6 +4,7 @@
 
 - The add and edit movement screen is redesigned. The amount sits in a large panel tinted by the type (green for income, red for expense, dark for transfer) with the calculator line and the currency switch inside it. The selected tab fills with its colour. A clear filled "حفظ" button sits in the top corner next to the title.
 - The most-used categories show their icons. The keypad has a wide key at the bottom: "=" while a sum is typed, "حفظ" otherwise, so the fast path is amount, category, save. The operator keys take the type's tint.
+- A notice when a new version of Daftar is out, even with the app closed. The background check that already runs (the 3-hour job and the 09:00, 13:00 and 18:00 alarms from 1.18.2) now also asks GitHub for the latest release and announces a newer one once, between 08:00 and 22:00. Tapping it opens Daftar, whose update card does the download. It follows the existing "التحقق من التحديثات تلقائياً" switch and has its own switch on the notifications page ("تحديث التطبيق"). If there is no network the check is silent and tried again at the next run.
 - Nothing else changed: calculator, currency switch, account, category, income link, the below-zero warning, light and dark, Western digits. Dollars and lira are still never mixed.
 
 ## 1.18.2 (2026-12-09)

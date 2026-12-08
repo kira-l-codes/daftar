@@ -292,4 +292,33 @@ class NotifyTest {
         AlarmScheduler.sync(ctx)
         assertEquals(1, am.scheduledAlarms.size)
     }
+
+    private fun release(v: String) = ReleaseInfo(v, "", "https://github.com/kira-l-codes/daftar/releases/download/v$v/app-release.apk", 1000L, null)
+
+    @Test fun newVersionIsAnnouncedOnceAndQuietlyWhenSame() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        NotifyRun.checkUpdate(ctx, { release("1.19.0") }, "1.19.0")
+        assertTrue(shown(ctx).isEmpty())
+        NotifyRun.checkUpdate(ctx, { release("1.20.0") }, "1.19.0")
+        assertEquals(1, shown(ctx).size)
+        NotifyRun.checkUpdate(ctx, { release("1.20.0") }, "1.19.0")
+        assertEquals(1, shown(ctx).size)
+        NotifyRun.checkUpdate(ctx, { release("1.20.1") }, "1.19.0")
+        assertEquals(2, shown(ctx).size)
+    }
+
+    @Test fun updateNoticeFailsQuietlyAndFollowsTheSwitches() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        NotifyRun.checkUpdate(ctx, { throw java.io.IOException("offline") }, "1.19.0")
+        NotifyRun.checkUpdate(ctx, { null }, "1.19.0")
+        assertTrue(shown(ctx).isEmpty())
+        UpdateStore.saveAuto(ctx, false)
+        NotifyRun.checkUpdate(ctx, { release("9.0.0") }, "1.19.0")
+        assertTrue(shown(ctx).isEmpty())
+        UpdateStore.saveAuto(ctx, true)
+        val s = NotifySettings()
+        Store.setNotifySettings(ctx, s.copy(on = s.on + (NType.UPDATE to false)))
+        NotifyRun.checkUpdate(ctx, { release("9.0.0") }, "1.19.0")
+        assertTrue(shown(ctx).isEmpty())
+    }
 }

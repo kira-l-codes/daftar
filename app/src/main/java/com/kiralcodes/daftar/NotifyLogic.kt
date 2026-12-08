@@ -12,6 +12,7 @@ enum class NType(val id: String, val title: String, val sub: String, val default
     DAILY("daily", "تذكير يومي", "بالمسا، لتسجّل مصاريفك", false),
     BACKUP("bak", "فشل النسخ على Drive", "إذا ما انحفظت النسخة التلقائية", true),
     BACKUP_OK("bakok", "نجاح النسخ على Drive", "إشعار هادي (بدون صوت) لما تنحفظ النسخة التلقائية", true),
+    UPDATE("upd", "تحديث التطبيق", "لما تنزل نسخة جديدة من دفتر، حتى لو التطبيق مسكّر", true),
 }
 
 /** What the user chose on the notifications page. Stored on the phone, not in the backup file. */
@@ -128,6 +129,10 @@ object Notify {
     fun backupFailed(today: LocalDate, needsReconnect: Boolean): Alert =
         if (needsReconnect) Alert(NType.BACKUP, "bak:$today", "النسخ على Drive وقف", "لازم تعيد ربط Google Drive", "النسخ على Drive وقف")
         else Alert(NType.BACKUP, "bak:$today", "ما انحفظت النسخة على Drive", "فشلت النسخة التلقائية. رح نعيد المحاولة", "ما انحفظت النسخة على Drive")
+
+    /** 1.19.0: a new version of the app is out. One notice per version (the key carries the version). */
+    fun updateAlert(version: String): Alert =
+        Alert(NType.UPDATE, "upd:$version", "في تحديث جديد لدفتر", "النسخة $version جاهزة. افتح دفتر لتنزيلها وتثبيتها.", "في تحديث جديد لدفتر")
 
     /** Seen keys are kept as "key@epochDay" and forgotten after 90 days. */
     fun parseSeen(raw: Set<String>, today: LocalDate): Set<String> =
