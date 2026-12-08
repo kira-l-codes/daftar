@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.1 (2026-12-08)
+
+- تطوّر الرصيد is redrawn: one currency at a time with a $ / ل.ل switch (the two lines on two hidden scales are gone), one step per day instead of a guessed line, the scale anchored at zero, and the start and end values, highest and lowest, and dates printed on the chart. Drag or tap the chart to read the exact balance of any day
+- الرصيد حسب الحساب: each currency now has its own bar scale. Before, dollars and lira shared one scale, so a small lira balance could look huge next to the dollars
+- The charts move: the trend line, the donut and the weekly bars draw themselves in when a tab opens, tapping a donut part shows its category and amount in the center, and tapping a weekly bar shows that week's total
+- تفاصيل الحساب: the 30-day chart gets the same treatment (one currency at a time, drag to read a day)
+- The balance numbers themselves are unchanged; new unit tests pin them day by day
+
 ## 1.11.0 (2026-12-08)
 
 - New section "الإحصائيات" in the side menu, with three tabs. Periods: شهر، 3 أشهر، سنة

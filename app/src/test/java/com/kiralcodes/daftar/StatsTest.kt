@@ -53,6 +53,30 @@ class StatsTest {
         assertEquals(Stats.balanceOn(base, Cur.USD, LocalDate.parse("2026-12-08")), s.last())
     }
 
+    @Test fun dailySeriesHasOneValuePerDay() {
+        val s = Stats.dailySeries({ d -> Stats.balanceOn(base, Cur.USD, d) }, LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-08"))
+        assertEquals(8, s.size)
+        assertEquals(300000L, s[0]) // Dec 1: opening + income
+        assertEquals(Stats.balanceOn(base, Cur.USD, LocalDate.parse("2026-12-08")), s[7])
+        assertEquals(listOf(Stats.balanceOn(base, Cur.USD, LocalDate.parse("2026-12-08"))), Stats.dailySeries({ d -> Stats.balanceOn(base, Cur.USD, d) }, LocalDate.parse("2026-12-08"), LocalDate.parse("2026-12-08")))
+    }
+
+    @Test fun dayDeltaEqualsThatDaysMovements() {
+        // Each day's balance is the day before plus that day's signed movements: income in, expenses and
+        // goal moves out, transfers neutral across accounts, and tied debts moving their amount out or in.
+        var prev = Stats.balanceOn(base, Cur.USD, LocalDate.parse("2026-11-30"))
+        for (i in 1..8) {
+            val d = LocalDate.parse("2026-11-30").plusDays(i.toLong())
+            val cur = Stats.balanceOn(base, Cur.USD, d)
+            val txDelta = base.txs.filter { it.c == Cur.USD && it.d == d.toString() }.sumOf {
+                when (it.kind) { TxKind.INCOME -> it.a; TxKind.EXPENSE, TxKind.GOAL -> -it.a; TxKind.TRANSFER -> 0L }
+            }
+            val debtDelta = base.entries.filter { it.acc.isNotEmpty() && it.c == Cur.USD && it.d == d.toString() }.sumOf { it.s * it.a }
+            assertEquals(prev + txDelta - debtDelta, cur)
+            prev = cur
+        }
+    }
+
     @Test fun weekStartsOnMonday() {
         assertEquals(LocalDate.parse("2026-12-07"), Stats.weekStart(LocalDate.parse("2026-12-08"))) // Tuesday
         assertEquals(LocalDate.parse("2026-12-07"), Stats.weekStart(LocalDate.parse("2026-12-13"))) // Sunday

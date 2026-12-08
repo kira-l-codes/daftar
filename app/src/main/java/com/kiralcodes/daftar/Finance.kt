@@ -1077,14 +1077,12 @@ internal fun AccountView(data: LedgerData, accId: String, today: () -> LocalDate
                     Card(padding = 16.dp) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Label("آخر 30 يوم", D.OnSurface, 18.sp, FontWeight.ExtraBold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Legend(D.Green, "دولار: " + UiText.amount(Stats.accountBalanceOn(data, accId, Cur.USD, now), Cur.USD))
-                                Legend(Color(0xFF264B73), "ليرة: " + UiText.amount(Stats.accountBalanceOn(data, accId, Cur.LBP, now), Cur.LBP))
+                            var trendCur by remember { mutableStateOf(if ((acc?.open(Cur.USD) ?: 0L) != 0L || Finance.balance(data, accId, Cur.USD) != 0L) Cur.USD else Cur.LBP) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("$" to Cur.USD, "ل.ل" to Cur.LBP).forEach { (t, c) -> SmallChip(t, trendCur == c) { trendCur = c } }
                             }
-                            TrendChart(
-                                Stats.series({ d -> Stats.accountBalanceOn(data, accId, Cur.USD, d) }, now.minusDays(29), now, 10),
-                                Stats.series({ d -> Stats.accountBalanceOn(data, accId, Cur.LBP, d) }, now.minusDays(29), now, 10),
-                            )
+                            val vals = remember(data, trendCur) { Stats.dailySeries({ d -> Stats.accountBalanceOn(data, accId, trendCur, d) }, now.minusDays(29), now) }
+                            TrendBlock(vals, trendCur, now.minusDays(29), if (trendCur == Cur.USD) D.Green else Color(0xFF264B73))
                         }
                     }
                 }

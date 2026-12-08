@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -191,6 +192,21 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(1_000)
         shoot("82-stats-reports")
+    }
+    @Test fun statsOverviewLbp() {
+        show(financeData, route = Route.Stats, day = finDay)
+        compose.onNodeWithTag("stats-trend-cur-lbp").performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        shoot("83-stats-overview-lbp")
+    }
+    @Test fun statsOverviewScrub() {
+        show(financeData, route = Route.Stats, day = finDay)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("trend-chart").performTouchInput { down(center); moveTo(centerLeft); up() }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        shoot("84-stats-overview-scrub")
     }
 
     private val planData = financeData.copy(
