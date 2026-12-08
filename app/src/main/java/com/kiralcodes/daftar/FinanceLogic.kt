@@ -471,6 +471,17 @@ object Finance {
     fun balanceOf(data: LedgerData, accId: String?, c: Cur): Long =
         if (accId != null) balance(data, accId, c) else data.accounts.sumOf { balance(data, it.id, c) }
 
+    /**
+     * The balance of the account [tx] takes money from, in [tx]'s own currency, after [tx] is saved into [data]
+     * (added, or replacing the movement with the same id). Null for income, which only adds money.
+     * Used to warn before a save that would take a currency below zero; nothing is converted between currencies.
+     */
+    fun balanceAfterSave(data: LedgerData, tx: Tx): Long? {
+        if (tx.kind != TxKind.EXPENSE && tx.kind != TxKind.TRANSFER && tx.kind != TxKind.GOAL) return null
+        val next = data.copy(txs = data.txs.filterNot { it.id == tx.id } + tx)
+        return balance(next, tx.acc, tx.c)
+    }
+
     /** One total in US cents: dollars plus lira converted at the single rate. Null when no rate is set or the total is switched off. */
     fun combined(data: LedgerData, accId: String?): Long? {
         if (data.rate <= 0L || !data.showTotal) return null

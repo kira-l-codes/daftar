@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.18.1 (2026-12-08)
+
+- A warning before a save that would take an account's balance below zero in that currency. Example: the cash account holds $500 and no lira, and an expense is saved in lira — the app now asks first: "ما في ليرة بهالحساب" (or "الرصيد ما بيكفي" when there is some but not enough), with "كمل" to save anyway and "غيّر العملة" to flip the movement to the other currency. It covers expenses and transfers, new and edited; an edited movement frees its own amount before the check. The other currency is never touched and nothing is converted.
+
 ## 1.18.0 (2026-12-08)
 
 - Money trail ("مسار الدخل"): a new row in the side drawer shows every income with one bar: what was spent (red), what was moved to other accounts or goals (amber) and what is left (green), with the percentage left. Tap an income for the detail: the income, its expenses grouped by category (tap to fold), its transfers with the account they went to, and the net amount left.

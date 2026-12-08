@@ -92,6 +92,12 @@
 
 - Kira pressed "تسديد سريع" on a new entry and nothing happened. Three silent cases, all now answered on screen: no person chosen (it shows a line and one-tap chips of the people who have a non-zero balance), the person has no open balance (it says "ما في رصيد مفتوح باسم ..."), and a name typed by hand (the settle now applies from the typed name too, not only from the recent-people chips). The prefill itself is unchanged: the biggest open balance by absolute value, its currency, the opposite direction, and the fields stay editable.
 
+## 1.18.1: warn before a save takes a currency below zero, never convert
+
+- Kira asked (WhatsApp, 08/12/2026): cash holds $500 and no lira, an expense is entered in lira — is it deducted from the dollars? The answer was no: balances are per currency, so the lira balance went silently negative, which reads like a bug. His pick was a warning, not a block and not an automatic conversion (conversion would merge the currencies, against his standing rule, and the manual rate can be wrong).
+- `Finance.balanceAfterSave` answers "what does the account's balance in this currency become if this movement is saved" for the kinds that take money out (expense, transfer, goal contribution), replacing the same id first so an edit frees its own amount. The editor asks only when that number is below zero.
+- The dialog offers "كمل" (save anyway — an untracked lira spend is real money out) and "غيّر العملة" (flip the movement's currency, same as the currency toggle; the typed digits stay, exactly as the toggle behaves). Dismissing changes nothing and saves nothing.
+
 ## 1.18.0: money trail computed, not stored
 
 - Kira approved (WhatsApp, 08/12/2026): oldest-first auto-link with a manual override, transfers follow the same rule, old movements linked automatically once, and the trail in the income's own currency (USD and LBP never merged).

@@ -341,4 +341,70 @@ class FlowTest {
         compose.waitForIdle()
         assertTrue(saved!!.pins.isEmpty())
     }
+
+    // ---------- 1.18.1: warning before a save that takes a currency below zero ----------
+
+    @Test fun aLiraExpenseOnADollarsOnlyAccountAsksFirstAndNeverTouchesTheDollars() {
+        launch(twoAccounts, Route.TxEdit(null, TxKind.EXPENSE))
+        compose.onNodeWithText("ل.ل").performClick()
+        compose.onNodeWithText("2").performClick()
+        compose.onNodeWithText("5").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        assertEquals(null, saved)
+        compose.onNodeWithTag("overdraw-warn").assertExists()
+        compose.onNodeWithText("كمل").performClick()
+        compose.waitForIdle()
+        val tx = saved!!.txs.single()
+        assertEquals(Cur.LBP, tx.c)
+        assertEquals(25L, tx.a)
+        assertEquals(-25L, Finance.balance(saved!!, "a1", Cur.LBP))
+        assertEquals(10000L, Finance.balance(saved!!, "a1", Cur.USD))
+    }
+
+    @Test fun changingTheCurrencyFromTheWarningSavesNothing() {
+        launch(twoAccounts, Route.TxEdit(null, TxKind.EXPENSE))
+        compose.onNodeWithText("ل.ل").performClick()
+        compose.onNodeWithText("2").performClick()
+        compose.onNodeWithText("5").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("غيّر العملة").performClick()
+        compose.waitForIdle()
+        assertEquals(null, saved)
+        compose.onNodeWithTag("overdraw-warn").assertDoesNotExist()
+        // The movement is now in dollars; the same digits are within the balance and save with no warning.
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        val tx = saved!!.txs.single()
+        assertEquals(Cur.USD, tx.c)
+        assertEquals(10000 - 2500L, Finance.balance(saved!!, "a1", Cur.USD))
+    }
+
+    @Test fun aTransferThatDrainsTheSourceAsksFirst() {
+        launch(twoAccounts, Route.TxEdit(null, TxKind.TRANSFER))
+        compose.onNodeWithText("1").performClick()
+        compose.onNodeWithText("5").performClick()
+        compose.onNodeWithText("0").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        assertEquals(null, saved)
+        compose.onNodeWithTag("overdraw-warn").assertExists()
+        compose.onNodeWithText("كمل").performClick()
+        compose.waitForIdle()
+        val tx = saved!!.txs.single()
+        assertEquals(TxKind.TRANSFER, tx.kind)
+        assertEquals(-5000L, Finance.balance(saved!!, "a1", Cur.USD))
+        assertEquals(5000 + 15000L, Finance.balance(saved!!, "a2", Cur.USD))
+    }
+
+    @Test fun anExpenseWithinTheBalanceSavesWithNoWarning() {
+        launch(twoAccounts, Route.TxEdit(null, TxKind.EXPENSE))
+        compose.onNodeWithText("2").performClick()
+        compose.onNodeWithText("5").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("overdraw-warn").assertDoesNotExist()
+        assertEquals(1, saved!!.txs.size)
+    }
 }

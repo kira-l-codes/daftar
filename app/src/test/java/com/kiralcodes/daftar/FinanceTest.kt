@@ -303,4 +303,40 @@ class FinanceTest {
         )
         assertEquals(DueItem("p1", "2026-12-30"), Ledger.nextDue(people, es))
     }
+
+    // ---------- 1.18.1: the check behind the "balance goes below zero" warning ----------
+
+    private val warnAcc = LedgerData(accounts = listOf(Account("a1", "كاش", 50000, 0)))
+
+    @Test fun incomeNeverTriggersTheOverdrawCheck() {
+        val inc = Tx("n1", TxKind.INCOME, "a1", "", Cur.LBP, 999999, "", "2026-12-08")
+        assertNull(Finance.balanceAfterSave(warnAcc, inc))
+    }
+
+    @Test fun anExpenseWithinTheBalanceIsFine() {
+        val ex = Tx("n1", TxKind.EXPENSE, "a1", "", Cur.USD, 50000, "food", "2026-12-08")
+        assertEquals(0L, Finance.balanceAfterSave(warnAcc, ex))
+    }
+
+    @Test fun aLiraExpenseOnADollarsOnlyAccountLeavesTheDollarsAlone() {
+        val ex = Tx("n1", TxKind.EXPENSE, "a1", "", Cur.LBP, 100000, "food", "2026-12-08")
+        assertEquals(-100000L, Finance.balanceAfterSave(warnAcc, ex))
+        val next = warnAcc.copy(txs = warnAcc.txs + ex)
+        assertEquals(50000L, Finance.balance(next, "a1", Cur.USD))
+    }
+
+    @Test fun aTransferChecksTheSourceAccountOnly() {
+        val d = warnAcc.copy(accounts = warnAcc.accounts + Account("a2", "Whish"))
+        val big = Tx("n1", TxKind.TRANSFER, "a1", "a2", Cur.USD, 60000, "", "2026-12-08")
+        assertEquals(-10000L, Finance.balanceAfterSave(d, big))
+        val small = Tx("n2", TxKind.TRANSFER, "a1", "a2", Cur.USD, 40000, "", "2026-12-08")
+        assertEquals(10000L, Finance.balanceAfterSave(d, small))
+    }
+
+    @Test fun editingAMovementFreesItsOwnAmountBeforeTheCheck() {
+        val old = Tx("t1", TxKind.EXPENSE, "a1", "", Cur.USD, 49000, "food", "2026-12-01")
+        val d = warnAcc.copy(txs = listOf(old)) // the balance is 1000 with the old movement in place
+        assertEquals(0L, Finance.balanceAfterSave(d, old.copy(a = 51000)))
+        assertEquals(-500L, Finance.balanceAfterSave(d, old.copy(a = 50500)))
+    }
 }

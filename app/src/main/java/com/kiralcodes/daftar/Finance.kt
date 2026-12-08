@@ -1315,6 +1315,7 @@ internal fun TxEditor(
     var confirmDelete by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf(existing?.let { data.pins[it.id] } ?: "") }
     var pickLink by remember { mutableStateOf(false) }
+    var warnSave by remember { mutableStateOf<Pair<Tx, LedgerData>?>(null) }
 
     BackHandler(enabled = pickCat) { pickCat = false }
     if (pickCat) {
@@ -1340,7 +1341,11 @@ internal fun TxEditor(
         onLastCur(cur)
         val keepPin = pin.takeIf { kind == TxKind.EXPENSE || kind == TxKind.TRANSFER }.orEmpty()
         val pins = data.pins - tx.id + (if (keepPin.isNotEmpty()) mapOf(tx.id to keepPin) else emptyMap())
-        onSave(data.copy(txs = if (existing == null) data.txs + tx else data.txs.map { if (it.id == tx.id) tx else it }, pins = pins))
+        val next = data.copy(txs = if (existing == null) data.txs + tx else data.txs.map { if (it.id == tx.id) tx else it }, pins = pins)
+        // 1.18.1: a save that takes the account's balance in this currency below zero asks first. Nothing is converted or moved between currencies.
+        val after = Finance.balanceAfterSave(data, tx)
+        if (after != null && after < 0L) { warnSave = tx to next; return }
+        onSave(next)
     }
 
     fun ok() {
@@ -1474,6 +1479,30 @@ internal fun TxEditor(
             },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text("إلغاء") } },
         ) { DatePicker(state = state) }
+    }
+    // 1.18.1: "كمل" saves with the balance going below zero in this currency; "غيّر العملة" flips the movement's currency instead.
+    val pending = warnSave
+    if (pending != null) {
+        val (ptx, pnext) = pending
+        val curBare = if (ptx.c == Cur.LBP) "ليرة" else "دولار"
+        val curDef = if (ptx.c == Cur.LBP) "الليرة" else "الدولار"
+        val otherDef = if (ptx.c == Cur.LBP) "الدولار" else "الليرة"
+        val before = Finance.balance(data, ptx.acc, ptx.c)
+        val after = Finance.balance(pnext, ptx.acc, ptx.c)
+        val accName = accounts.firstOrNull { it.id == ptx.acc }?.name ?: ""
+        AlertDialog(
+            onDismissRequest = { warnSave = null },
+            modifier = Modifier.testTag("overdraw-warn"),
+            title = { Text(if (before <= 0L) "ما في $curBare بهالحساب" else "الرصيد ما بيكفي") },
+            text = {
+                Text(
+                    (if (before <= 0L) "حساب «$accName» ما فيه $curBare." else "حساب «$accName» فيه " + UiText.amount(before, ptx.c) + " بس.") +
+                        " اذا كملت، رصيد $curDef فيه رح يصير " + UiText.signed(after, ptx.c) + ". ما رح ينخصم من $otherDef شي."
+                )
+            },
+            confirmButton = { TextButton(onClick = { warnSave = null; onSave(pnext) }) { Text("كمل", color = Palette.Red) } },
+            dismissButton = { TextButton(onClick = { warnSave = null; cur = if (ptx.c == Cur.LBP) Cur.USD else Cur.LBP }) { Text("غيّر العملة") } },
+        )
     }
     if (confirmDelete && existing != null) {
         AlertDialog(

@@ -399,4 +399,20 @@ class ScreenshotTest {
         shoot("149-trail-sheet")
     }
     @Test fun trailEmpty() { show(LedgerData(), route = Route.Trail); shoot("150-trail-empty") }
+
+    // 1.18.1: the warning before a save that would take the account's balance in that currency below zero:
+    // a lira expense on a cash account that holds $500 and no lira. The dollars are never touched.
+    private val warnData = LedgerData(accounts = listOf(Account("a1", "كاش", 50000, 0, "cash")))
+    @Test fun overdrawWarn() {
+        show(warnData, route = Route.TxEdit(null, TxKind.EXPENSE), day = LocalDate.of(2026, 12, 21))
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("ل.ل").performClick()
+        compose.onNodeWithText("1").performClick()
+        repeat(5) { compose.onNodeWithText("0").performClick() }
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("overdraw-warn").assertExists()
+        shoot("155-overdraw-warn")
+    }
 }
