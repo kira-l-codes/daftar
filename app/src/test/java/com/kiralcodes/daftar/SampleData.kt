@@ -18,11 +18,11 @@ object SampleData {
         val r = Random(seed)
         val start = today.minusMonths(6)
         val accounts = listOf(
-            Account("a1", "كاش", 80_000, 12_000_000, "cash"),
-            Account("a2", "Whish", 150_000, 0),
-            Account("a3", "حساب البنك", 900_000, 40_000_000),
+            Account("a1", "كاش", 300_000, 60_000_000, "cash"),
+            Account("a2", "Whish", 700_000, 0),
+            Account("a3", "حساب البنك", 900_000, 140_000_000),
             Account("a4", "محفظة الدولار", 300_000, 0),
-            Account("a5", "الصندوق", 0, 25_000_000),
+            Account("a5", "الصندوق", 0, 130_000_000),
             Account("a6", "توفير", 1_500_000, 0),
         )
         val cats = listOf(
@@ -126,4 +126,13 @@ object SampleData {
 
     /** The sample with the recurring rules already caught up to [today], like a phone that has been opened. */
     fun live(seed: Long = 7L, today: LocalDate = TODAY, density: Int = 1): LedgerData = Recurrence.run(build(seed, today, density), today)
+}
+
+/** Timings are written next to the screenshots so they come back with the CI artifact. */
+object Perf {
+    fun log(line: String) {
+        println(line)
+        val dir = java.io.File(System.getProperty("screens.dir") ?: "build/outputs/screens").apply { mkdirs() }
+        java.io.File(dir, "perf.txt").appendText(line + "\n")
+    }
 }

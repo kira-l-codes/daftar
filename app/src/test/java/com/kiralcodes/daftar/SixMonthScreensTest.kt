@@ -45,7 +45,7 @@ class SixMonthScreensTest {
         }
         compose.mainClock.advanceTimeBy(500)
         after()
-        println("PERF screen $name composed in ${(System.nanoTime() - t0) / 1_000_000} ms")
+        Perf.log("PERF screen $name composed in ${(System.nanoTime() - t0) / 1_000_000} ms")
         shoot(name)
     }
 
@@ -69,4 +69,8 @@ class SixMonthScreensTest {
     @Test fun homeLira() = show("115-six-people-lira", Route.Debts, cur = Cur.LBP)
     @Test fun heavyMovements() = show("116-heavy-movements", Route.TxList, SampleData.live(density = 4))
     @Test fun heavyStatsYear() = show("117-heavy-stats-year", Route.Stats, SampleData.live(density = 4)) { tap("stats-period-2") }
+    private val huge = data.copy(accounts = data.accounts.map { if (it.id == "a5") it.copy(openLbp = 9_876_543_210L) else it })
+    @Test fun hugeLiraHome() = show("118-huge-lira-home", Route.Home, huge)
+    @Test fun hugeLiraAccount() = show("119-huge-lira-account", Route.AccountView("a5"), huge)
+    @Test fun hugeLiraPeople() = show("120-huge-lira-people", Route.Debts, huge.copy(entries = huge.entries + Entry("big1", "p2", Cur.LBP, 4_500_000_000L, 1, "2026-12-01")), cur = Cur.LBP)
 }

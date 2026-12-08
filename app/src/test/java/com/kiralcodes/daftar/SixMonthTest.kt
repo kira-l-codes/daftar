@@ -24,7 +24,7 @@ class SixMonthTest {
 
     private fun ms(label: String, f: () -> Unit): Long {
         val t0 = System.nanoTime(); f(); val t = (System.nanoTime() - t0) / 1_000_000
-        println("PERF $label: $t ms"); return t
+        Perf.log("PERF logic $label: $t ms"); return t
     }
 
     @Test fun sampleIsRealisticAndValid() {
@@ -254,7 +254,7 @@ class SixMonthTest {
 
     @Test fun heavyUseStaysQuick() {
         val heavy = SampleData.live(density = 4)
-        println("PERF heavy txs=${heavy.txs.size}")
+        Perf.log("PERF heavy txs=${heavy.txs.size}")
         val t1 = ms("heavy: year trend both currencies (fast)") { for (c in Cur.entries) Stats.dailyBalances(heavy, c, today.minusDays(364), today) }
         val t2 = ms("heavy: all-movements search") { repeat(5) { Finance.search(heavy, TxFilter(q = "كاش مطعم")) } }
         val t3 = ms("heavy: encode+decode") { Ledger.decode(Ledger.encode(heavy)) }

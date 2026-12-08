@@ -90,8 +90,13 @@ internal fun tone(balance: Long): Color = if (balance > 0) D.Green else if (bala
 /** Always read left to right, like the design's dir="ltr" numbers. */
 @Composable
 internal fun LtrText(text: String, color: Color, size: TextUnit, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, maxLines: Int = 1) {
+    // A long amount (hundreds of millions of lira) shrinks until it fits instead of losing its currency mark to the clip.
+    var fit by remember(text, size) { mutableStateOf(1f) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Text(text, color = color, fontFamily = Display, fontSize = size, fontWeight = weight, maxLines = maxLines, softWrap = false, overflow = TextOverflow.Clip, modifier = modifier)
+        Text(
+            text, color = color, fontFamily = Display, fontSize = size * fit, fontWeight = weight, maxLines = maxLines, softWrap = false, overflow = TextOverflow.Clip, modifier = modifier,
+            onTextLayout = { if (it.hasVisualOverflow && fit > 0.5f) fit *= 0.9f },
+        )
     }
 }
 
@@ -281,6 +286,10 @@ private fun PersonCard(p: Person, entries: List<Entry>, cur: Cur, now: LocalDate
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Label(p.name, D.Ink, 19.sp, FontWeight.ExtraBold, Modifier.weight(1f, fill = false))
+            }
+            // The due badge sits on the second line so a long amount never squeezes the name into "…".
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Label(if (settled) "حساب مغلق" else if (b > 0) "له عندي" else "عليّ", text, 14.sp, FontWeight.Medium)
                 if (due != null && !settled) {
                     val days = (LocalDate.parse(due).toEpochDay() - now.toEpochDay()).toInt()
                     Box(Modifier.clip(RoundedCornerShape(4.dp)).background(CardAmber).border(1.5.dp, D.Ink, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
@@ -288,7 +297,6 @@ private fun PersonCard(p: Person, entries: List<Entry>, cur: Cur, now: LocalDate
                     }
                 }
             }
-            Label(if (settled) "حساب مغلق" else if (b > 0) "له عندي" else "عليّ", text, 14.sp, FontWeight.Medium)
         }
         Spacer(Modifier.width(8.dp))
         if (settled) Box(Modifier.clip(RoundedCornerShape(6.dp)).background(TagPlain).border(1.5.dp, D.Ink, RoundedCornerShape(6.dp)).padding(horizontal = 12.dp, vertical = 5.dp)) {
