@@ -50,11 +50,11 @@ class BackupWorker(context: Context, params: WorkerParameters) : Worker(context,
         if (!Store.driveConnected(app)) return Result.success()
         val data = Store.load(app)
         if (data.people.isEmpty() && data.entries.isEmpty() && data.accounts.isEmpty() && data.txs.isEmpty()) return Result.success()
-        val auth = try { DriveAuth.quiet(app) } catch (e: Exception) { return Result.retry() }
+        val auth = try { DriveAuth.quiet(app) } catch (e: Exception) { return again() }
         val token = when (auth) {
             is AuthResult.Token -> auth.token
-            is AuthResult.Consent -> { Store.setDriveReconnect(app, true); return Result.success() }
-            is AuthResult.Failed -> return Result.retry()
+            is AuthResult.Consent -> { needsReconnect(app); return Result.success() }
+            is AuthResult.Failed -> return again()
         }
         return try {
             val now = System.currentTimeMillis()
@@ -63,10 +63,27 @@ class BackupWorker(context: Context, params: WorkerParameters) : Worker(context,
             Store.setDriveReconnect(app, false)
             Result.success()
         } catch (e: DriveApi.DriveException) {
-            if (e.code == 401 || e.code == 403) { Store.setDriveReconnect(app, true); Result.success() } else Result.retry()
+            if (e.code == 401 || e.code == 403) { needsReconnect(app); Result.success() } else again()
         } catch (e: IOException) {
-            Result.retry()
+            again()
         }
+    }
+
+    private fun needsReconnect(app: Context) {
+        val already = Store.driveReconnect(app)
+        Store.setDriveReconnect(app, true)
+        if (already) return // told once; the settings page keeps showing it
+        val today = java.time.LocalDate.now()
+        Notifier.evaluate(app, Store.load(app), today, listOf(Notify.backupFailed(today, true)), scan = false)
+    }
+
+    /** Retries with Android's back-off; from the third failed try on, the user is told once a day. */
+    private fun again(): Result {
+        if (runAttemptCount >= 2) {
+            val today = java.time.LocalDate.now()
+            Notifier.evaluate(applicationContext, Store.load(applicationContext), today, listOf(Notify.backupFailed(today, false)), scan = false)
+        }
+        return Result.retry()
     }
 }
 

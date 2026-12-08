@@ -19,6 +19,7 @@ object Store {
         return data
     }
 
+    @Synchronized
     fun save(context: Context, data: LedgerData) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, Ledger.encode(data)).apply()
     }
@@ -61,6 +62,27 @@ object Store {
     fun setDriveLastMs(context: Context, ms: Long) = prefs(context).edit().putLong("drive.lastMs", ms).apply()
     fun driveReconnect(context: Context): Boolean = prefs(context).getBoolean("drive.reconnect", false)
     fun setDriveReconnect(context: Context, on: Boolean) = prefs(context).edit().putBoolean("drive.reconnect", on).apply()
+
+    /** Notifications (1.13.0). Settings, what was already announced, and whether the first scan was done. Not part of the backup. */
+    fun notifySettings(context: Context): NotifySettings {
+        val p = prefs(context)
+        return NotifySettings(
+            on = NType.values().associateWith { p.getBoolean("notify.on." + it.id, it.defaultOn) },
+            dailyMinutes = p.getInt("notify.dailyMin", 21 * 60).coerceIn(0, 24 * 60 - 1),
+            showAmounts = p.getBoolean("notify.amounts", false),
+        )
+    }
+    fun setNotifySettings(context: Context, s: NotifySettings) {
+        val e = prefs(context).edit()
+        NType.values().forEach { e.putBoolean("notify.on." + it.id, s.enabled(it)) }
+        e.putInt("notify.dailyMin", s.dailyMinutes).putBoolean("notify.amounts", s.showAmounts).apply()
+    }
+    fun notifySeen(context: Context): Set<String> = prefs(context).getStringSet("notify.seen", emptySet())?.toSet() ?: emptySet()
+    fun setNotifySeen(context: Context, v: Set<String>) = prefs(context).edit().putStringSet("notify.seen", v).apply()
+    fun notifySeeded(context: Context): Boolean = prefs(context).getBoolean("notify.seeded", false)
+    fun setNotifySeeded(context: Context) = prefs(context).edit().putBoolean("notify.seeded", true).apply()
+    fun notifyAsked(context: Context): Boolean = prefs(context).getBoolean("notify.asked", false)
+    fun setNotifyAsked(context: Context) = prefs(context).edit().putBoolean("notify.asked", true).apply()
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

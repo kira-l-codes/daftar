@@ -1,0 +1,156 @@
+package com.kiralcodes.daftar
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
+
+/** The five kinds of notification (1.13.0). Everything is local to the phone: nothing is sent anywhere. */
+enum class NType(val id: String, val title: String, val sub: String, val defaultOn: Boolean) {
+    DEBT("debt", "تذكير الديون", "قبل يوم من الاستحقاق وبيومه، وإذا تأخر الدين", true),
+    RECURRING("rec", "الحركات المتكررة", "لما تنزل حركة متكررة، حتى لو التطبيق مسكّر", true),
+    BUDGET("bud", "الميزانيات", "لما توصل 80% من الميزانية ولما تتعداها", true),
+    DAILY("daily", "تذكير يومي", "بالمسا، لتسجّل مصاريفك", false),
+    BACKUP("bak", "فشل النسخ على Drive", "إذا ما انحفظت النسخة التلقائية", true),
+}
+
+/** What the user chose on the notifications page. Stored on the phone, not in the backup file. */
+data class NotifySettings(
+    val on: Map<NType, Boolean> = NType.values().associateWith { it.defaultOn },
+    /** Minutes after midnight for the daily reminder (default 21:00). */
+    val dailyMinutes: Int = 21 * 60,
+    /** Amounts on the lock screen are off unless the user turns them on. */
+    val showAmounts: Boolean = false,
+) {
+    fun enabled(t: NType): Boolean = on[t] ?: t.defaultOn
+}
+
+/**
+ * One notification to show. [key] is stable, so the same alert is never shown twice; [marks] are extra keys to treat as seen at the same time.
+ * [text] is the full text (with the amount). [publicText] is what the lock screen shows when amounts are hidden.
+ */
+data class Alert(val type: NType, val key: String, val title: String, val text: String, val publicText: String, val marks: List<String> = emptyList())
+
+object Notify {
+    /** Alerts are shown only between these hours, so a reminder never wakes anyone up. */
+    const val QUIET_FROM = 8
+    const val QUIET_TO = 22
+
+    /** A debt that is overdue by more than this many days is not announced (it was already known long ago). */
+    const val LATE_DAYS = 3
+
+    fun awake(hour: Int): Boolean = hour in QUIET_FROM until QUIET_TO
+
+    fun minutesText(m: Int): String = "%02d:%02d".format(m / 60, m % 60)
+
+    private fun nameOf(data: LedgerData, pid: String): String = data.people.firstOrNull { it.id == pid }?.name ?: "؟"
+
+    /**
+     * Debts with a due date whose person still owes (or is owed) in that currency: one alert the day before, one on the day, one after it passed.
+     * Only the stage that matches today is returned, so a phone that was off for a week does not get a pile of old reminders.
+     */
+    fun debts(data: LedgerData, today: LocalDate): List<Alert> {
+        val out = ArrayList<Alert>()
+        val seen = HashSet<String>()
+        for (e in data.entries) {
+            if (e.due.isEmpty() || !Ledger.validDate(e.due)) continue
+            val due = LocalDate.parse(e.due)
+            val days = (due.toEpochDay() - today.toEpochDay()).toInt()
+            val stage = when {
+                days == 1 -> "d1"
+                days == 0 -> "d0"
+                days < 0 && days >= -LATE_DAYS -> "late"
+                else -> continue
+            }
+            if (!seen.add(e.p + "|" + e.c.id + "|" + e.due)) continue
+            val bal = Ledger.balance(data.entries, e.p, e.c)
+            if (bal == 0L) continue
+            val who = nameOf(data, e.p)
+            val amount = Ledger.money(Math.abs(bal), e.c)
+            val side = if (bal > 0) "لي عنده" else "له عندي"
+            val (title, pub) = when (stage) {
+                "d1" -> "دين بيستحق بكرة" to "عندك دين بيستحق بكرة"
+                "d0" -> "دين بيستحق اليوم" to "عندك دين بيستحق اليوم"
+                else -> "دين متأخر" to "عندك دين متأخر"
+            }
+            out.add(Alert(NType.DEBT, "debt:$stage:${e.p}:${e.c.id}:${e.due}", title, "$who: $side $amount", pub))
+        }
+        return out
+    }
+
+    /** Budgets at 80% or more, and over the cap, for the month of [today]. An over-cap alert also covers the 80% one. */
+    fun budgets(data: LedgerData, today: LocalDate): List<Alert> {
+        val month = YearMonth.from(today).toString()
+        val out = ArrayList<Alert>()
+        for (r in Plans.rows(data, month)) {
+            val b = r.budget
+            val name = Cats.name(b.cat, data.cats)
+            val of = Ledger.money(r.spent, b.c) + " من " + Ledger.money(b.limit, b.c)
+            val near = "bud:${b.id}:$month:near"
+            when (r.state) {
+                BudgetState.OVER -> out.add(Alert(NType.BUDGET, "bud:${b.id}:$month:over", "تعدّيت الميزانية", "$name: $of", "تعدّيت ميزانية هالشهر", listOf(near)))
+                BudgetState.NEAR -> out.add(Alert(NType.BUDGET, near, "قربت توصل لسقف الميزانية", "$name: وصلت " + Plans.percentRaw(r.spent, b.limit) + "% ($of)", "قربت توصل لسقف ميزانية"))
+                BudgetState.OK -> {}
+            }
+        }
+        return out
+    }
+
+    /** The one alert for the movements a background run just created (null when none). */
+    fun recurringCreated(before: LedgerData, after: LedgerData): Alert? {
+        val old = before.txs.map { it.id }.toHashSet()
+        val added = after.txs.filter { Recurrence.isAuto(it) && it.id !in old }
+        if (added.isEmpty()) return null
+        val key = "rec:" + added.maxOf { it.id } + ":" + added.size
+        if (added.size > 1) return Alert(NType.RECURRING, key, "نزلت حركات متكررة", "نزلت ${added.size} حركات متكررة", "نزلت حركات متكررة")
+        val t = added[0]
+        val what = t.n.ifEmpty { Cats.name(t.cat, after.cats) }
+        val acc = after.accounts.firstOrNull { it.id == t.acc }?.name ?: "؟"
+        val sign = if (t.kind == TxKind.INCOME) "+" else "-"
+        val verb = if (t.kind == TxKind.INCOME) "نزل دخل متكرر" else "نزل مصروف متكرر"
+        return Alert(NType.RECURRING, key, verb, "$what: \u200E$sign" + Ledger.money(t.a, t.c) + "\u200E · $acc", verb)
+    }
+
+    /** The evening reminder. Skipped when something was already written today. */
+    fun daily(data: LedgerData, today: LocalDate): Alert? {
+        val d = today.toString()
+        if (data.txs.any { it.d == d && !Recurrence.isAuto(it) } || data.entries.any { it.d == d }) return null
+        return Alert(NType.DAILY, "daily:$d", "دفتر", "سجّلت مصاريف اليوم؟", "سجّلت مصاريف اليوم؟")
+    }
+
+    fun backupFailed(today: LocalDate, needsReconnect: Boolean): Alert =
+        if (needsReconnect) Alert(NType.BACKUP, "bak:$today", "النسخ على Drive وقف", "لازم تعيد ربط Google Drive", "النسخ على Drive وقف")
+        else Alert(NType.BACKUP, "bak:$today", "ما انحفظت النسخة على Drive", "فشلت النسخة التلقائية. رح نعيد المحاولة", "ما انحفظت النسخة على Drive")
+
+    /** Seen keys are kept as "key@epochDay" and forgotten after 90 days. */
+    fun parseSeen(raw: Set<String>, today: LocalDate): Set<String> =
+        raw.filter { it.substringAfterLast('@', "0").toLongOrNull()?.let { d -> today.toEpochDay() - d <= 90 } ?: false }.map { it.substringBeforeLast('@') }.toSet()
+
+    fun packSeen(old: Set<String>, add: Collection<String>, today: LocalDate): Set<String> {
+        val day = today.toEpochDay()
+        val keep = old.filter { it.substringAfterLast('@', "0").toLongOrNull()?.let { d -> day - d <= 90 } ?: false }
+        val have = keep.map { it.substringBeforeLast('@') }.toSet()
+        return keep.toSet() + add.filter { it !in have }.map { "$it@$day" }
+    }
+
+    /**
+     * The alerts to show now and every key to remember. Alerts of a switched-off type, and debts and budgets on the very first run
+     * ([seeding]), are remembered without showing, so turning a type on later never fires a pile of old news.
+     */
+    fun decide(candidates: List<Alert>, seen: Set<String>, settings: NotifySettings, seeding: Boolean): Pair<List<Alert>, List<String>> {
+        val show = ArrayList<Alert>()
+        val mark = ArrayList<String>()
+        for (a in candidates) {
+            if (a.key in seen) continue
+            mark.add(a.key); mark.addAll(a.marks)
+            val silent = seeding && (a.type == NType.DEBT || a.type == NType.BUDGET)
+            if (!silent && settings.enabled(a.type)) show.add(a)
+        }
+        return show to mark
+    }
+
+    /** The next moment the daily reminder is due: today at [minutes] if still ahead, otherwise tomorrow. */
+    fun nextAt(now: LocalDateTime, minutes: Int): LocalDateTime {
+        val t = now.toLocalDate().atTime(minutes / 60, minutes % 60)
+        return if (t.isAfter(now)) t else t.plusDays(1)
+    }
+}

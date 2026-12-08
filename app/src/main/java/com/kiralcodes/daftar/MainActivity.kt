@@ -30,6 +30,8 @@ class MainActivity : FragmentActivity() {
     private var bioOn by mutableStateOf(false)
     private var lastBackupMs by mutableStateOf(0L)
     private var recurringTick by mutableStateOf(0)
+    private var notifySettings by mutableStateOf(NotifySettings())
+    private var notifyAllowed by mutableStateOf(true)
     private var stoppedAt = 0L
     private var pdfPerson: Person? = null
     private var driveConnected by mutableStateOf(false)
@@ -49,6 +51,18 @@ class MainActivity : FragmentActivity() {
             if (a is AuthResult.Token) thread { action(a.token) } else driveDone("ما انربط Google Drive")
         } catch (e: Exception) {
             driveDone("ما انربط Google Drive")
+        }
+    }
+
+    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { notifyAllowed = Notifier.enabledBySystem(this) }
+
+    /** Asks Android for the notification permission (13+) once; after that, opens the app's notification settings instead. */
+    private fun allowNotifications() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !Store.notifyAsked(this)) {
+            Store.setNotifyAsked(this)
+            askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
         }
     }
 
@@ -275,13 +289,18 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         UpdateController.resumed(this)
-        // Repeating movements that came due while the app sat in the background.
-        val next = Recurrence.run(current, LocalDate.now())
-        if (next !== current) {
+        // A background run may have created repeating movements while the app was closed: read what is saved, bring it up to date.
+        AppState.foreground = true
+        val stored = Store.load(applicationContext)
+        val next = Recurrence.run(stored, LocalDate.now())
+        if (next !== stored) Store.save(applicationContext, next)
+        if (next != current) {
             current = next
-            Store.save(applicationContext, next)
             recurringTick++
         }
+        notifyAllowed = Notifier.enabledBySystem(applicationContext)
+        val snapshot = current
+        thread { Notifier.evaluate(applicationContext, snapshot, LocalDate.now()) }
         // The daily worker may have saved a copy while the app was closed.
         driveLastMs = Store.driveLastMs(applicationContext)
         driveReconnect = Store.driveReconnect(applicationContext)
@@ -289,6 +308,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
+        AppState.foreground = false
         stoppedAt = System.currentTimeMillis()
     }
 
@@ -313,6 +333,12 @@ class MainActivity : FragmentActivity() {
         driveLastMs = Store.driveLastMs(appContext)
         driveReconnect = Store.driveReconnect(appContext)
         if (driveConnected) BackupScheduler.enable(appContext)
+        notifySettings = Store.notifySettings(appContext)
+        NotifyScheduler.sync(appContext)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !Store.notifyAsked(appContext) && !Notifier.enabledBySystem(appContext)) {
+            Store.setNotifyAsked(appContext)
+            askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         locked = lockOn
         ScreenSecurity.apply(window, lockOn)
         setContent {
@@ -329,6 +355,7 @@ class MainActivity : FragmentActivity() {
                 data = next
                 current = next
                 Store.save(appContext, next)
+                thread { Notifier.evaluate(appContext, next, LocalDate.now()) }
             }
             if (locked) {
                 val canBio = bioOn && bioAvailable()
@@ -390,6 +417,11 @@ class MainActivity : FragmentActivity() {
                     onDriveCopiesDismiss = { driveCopies = null },
                     backupRemind = backupRemind,
                     onBackupRemind = { on -> backupRemind = on; Store.setBackupRemind(appContext, on) },
+                    notifySettings = notifySettings,
+                    notifyAllowed = notifyAllowed,
+                    onNotifySettings = { n -> notifySettings = n; Store.setNotifySettings(appContext, n); NotifyScheduler.sync(appContext) },
+                    onNotifyAllow = { allowNotifications() },
+                    onNotifyTest = { Notifier.test(appContext) },
                     soundsOn = soundsOn,
                     onSoundsOn = { on -> soundsOn = on; Store.setSoundsOn(appContext, on); if (on) Sounds.event(appContext, Sfx.SAVE) },
                     lastCur = lastCur,

@@ -119,7 +119,12 @@ sealed interface Route {
     data class GoalEdit(val id: String?) : Route
     data class GoalView(val id: String) : Route
     data object Updates : Route
+    data object Notifications : Route
 }
+
+/** The menu row under "الإشعارات": how many kinds are on, or that Android blocks them. */
+internal fun notifySummary(s: NotifySettings, allowed: Boolean): String =
+    if (!allowed) "مقفلة من أندرويد" else NType.values().count { s.enabled(it) }.let { n -> if (n == 0) "كلها مطفية" else "$n من ${NType.values().size} شغّالة" }
 
 object UiText {
     fun amount(minor: Long, cur: Cur): String = if (cur == Cur.USD) "$" + Ledger.formatAmount(minor, cur) else Ledger.formatAmount(minor, cur) + " " + cur.symbol
@@ -161,6 +166,11 @@ fun DaftarScreen(
     lastBackupMs: Long = 0L,
     backupRemind: Boolean = true,
     onBackupRemind: (Boolean) -> Unit = {},
+    notifySettings: NotifySettings = NotifySettings(),
+    notifyAllowed: Boolean = true,
+    onNotifySettings: (NotifySettings) -> Unit = {},
+    onNotifyAllow: () -> Unit = {},
+    onNotifyTest: () -> Unit = {},
     soundsOn: Boolean = true,
     onSoundsOn: (Boolean) -> Unit = {},
     lastCur: Cur? = null,
@@ -211,7 +221,7 @@ fun DaftarScreen(
             is Route.PersonPage -> Route.Debts
             Route.Reports -> reportsBack
             is Route.GoalEdit, is Route.GoalView -> Route.Goals
-            Route.Updates -> Route.Menu
+            Route.Updates, Route.Notifications -> Route.Menu
             Route.Menu -> menuBack
             is Route.TxEdit -> txBack
             Route.Rate -> rateBack
@@ -311,7 +321,8 @@ fun DaftarScreen(
                             data = data, version = currentVersion, hasUpdate = updates.phase == UpdatePhase.AVAILABLE,
                             onBack = { route = menuBack },
                             onReports = { reportsBack = Route.Menu; route = Route.Reports }, onBackup = onBackup, onRestore = onRestore, onExport = onExport,
-                            onUpdates = { route = Route.Updates },
+                            onUpdates = { route = Route.Updates }, onNotifications = { route = Route.Notifications },
+                            notifySummary = notifySummary(notifySettings, notifyAllowed),
                             lastBackupMs = lastBackupMs, backupRemind = backupRemind, onBackupRemind = onBackupRemind,
                             soundsOn = soundsOn, onSoundsOn = onSoundsOn,
                             lockOn = lockOn, bioOn = bioOn, bioAvailable = bioAvailable,
@@ -336,6 +347,10 @@ fun DaftarScreen(
                             onEdit = { route = Route.GoalEdit(r.id) }, onSave = { next -> onChange(next); if (next.goals.none { it.id == r.id }) route = Route.Goals },
                         )
                         Route.Reports -> ReportsScreen(data = data, onBack = { route = reportsBack }, onOpen = { route = Route.PersonPage(it) })
+                        Route.Notifications -> NotificationsScreen(
+                            settings = notifySettings, systemAllowed = notifyAllowed, onChange = onNotifySettings,
+                            onAllow = onNotifyAllow, onTest = onNotifyTest, onBack = { route = Route.Menu },
+                        )
                         Route.Updates -> UpdatesScreen(
                             state = updates, auto = updateAuto, currentVersion = currentVersion, onAuto = onUpdateAuto,
                             onCheck = onCheckUpdate, onInstall = onInstallUpdate, onCancel = onCancelUpdate, onBack = { route = Route.Menu },
@@ -388,12 +403,12 @@ fun DaftarScreen(
 // ---------- shared pieces ----------
 
 @Composable
-private fun Hairline() {
+internal fun Hairline() {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Line))
 }
 
 @Composable
-private fun Paper(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun Paper(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier.fillMaxWidth().hard(Palette.Card)) { content() }
 }
 
@@ -816,7 +831,7 @@ private fun DirOption(title: String, sub: String, on: Boolean, color: Color, sof
 // ---------- menu, reports, updates ----------
 
 @Composable
-private fun MenuRow(title: String, sub: String?, onClick: () -> Unit) {
+internal fun MenuRow(title: String, sub: String?, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 60.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Palette.Ink, fontSize = 17.sp)
@@ -827,12 +842,12 @@ private fun MenuRow(title: String, sub: String?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SectionHeader(title: String) {
+internal fun SectionHeader(title: String) {
     Text(title, color = Palette.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, top = 18.dp, bottom = 8.dp))
 }
 
 @Composable
-private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Palette.Ink, fontSize = 17.sp)
@@ -846,6 +861,7 @@ private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (
 private fun MenuScreen(
     data: LedgerData, version: String, hasUpdate: Boolean, onBack: () -> Unit,
     onReports: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onExport: () -> Unit, onUpdates: () -> Unit,
+    onNotifications: () -> Unit = {}, notifySummary: String = "",
     lastBackupMs: Long, backupRemind: Boolean, onBackupRemind: (Boolean) -> Unit,
     soundsOn: Boolean = true, onSoundsOn: (Boolean) -> Unit = {},
     lockOn: Boolean, bioOn: Boolean, bioAvailable: Boolean,
@@ -925,6 +941,7 @@ private fun MenuScreen(
         SectionHeader("التطبيق")
         Paper {
             Column {
+                MenuRow("الإشعارات", notifySummary, onNotifications); Hairline()
                 ToggleRow("الأصوات", "نقرة خفيفة وصوت للحفظ والحذف، بتسكت مع وضع الصامت", soundsOn, onSoundsOn); Hairline()
                 MenuRow("تحديث التطبيق", if (hasUpdate) "في نسخة جديدة" else "الإصدار $version", onUpdates)
             }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.0 (2026-12-08)
+
+- New notifications, all local to the phone (no server, nothing leaves your data). A new "الإشعارات" page in the settings turns each kind on or off:
+  - Debt reminders: the day before a due date, on the day, and once when a debt is overdue (only while the balance is still open)
+  - Repeating movements: a notification when one lands ("نزل مصروف متكرر: إيجار البيت"). They are now also created in the background every few hours, so you no longer have to open the app for them to land
+  - Budgets: when a budget reaches 80% and when it goes over
+  - An optional evening reminder to write down your spending, at a time you choose (off by default; skipped on a day you already wrote something)
+  - A notice if the automatic Google Drive backup fails (once a day at most)
+- Privacy: on a locked screen a notification only says that there is something to look at. Amounts show there only if you turn on "إظهار المبلغ على شاشة القفل"
+- Android asks for the notification permission once, the first time. If it is blocked, the page says so and opens Android's settings
+- Nothing is sent between 10 pm and 8 am except the evening reminder at its own time. The first time the app starts with this version it only notes the debts and budgets already due, so you are not hit by old news
+- The app opens with what the background run saved. Existing data, the app lock and backups are untouched
+
 ## 1.12.1 (2026-12-08)
 
 - Tested with six months of made-up data (about 460 movements, 14 people, 6 accounts, dollars and lira, debts, budgets, goals, transfers and recurring rules). Balances, statistics, backup and restore, and the recurring catch-up all matched an independent recount
