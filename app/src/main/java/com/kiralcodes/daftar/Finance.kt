@@ -1694,7 +1694,7 @@ private fun BudgetSheet(data: LedgerData, existing: Budget?, newId: () -> String
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Label(if (existing == null) "إضافة ميزانية" else "تعديل الميزانية", D.OnSurface, 22.sp, FontWeight.ExtraBold)
                 Label("اختر الفئة", D.OnVariant, 14.sp, FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("budget-cats"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (if (existing != null) choices.filter { it.id == existing.cat } else free).forEach { g ->
                         val on = g.id == cat
                         Row(
