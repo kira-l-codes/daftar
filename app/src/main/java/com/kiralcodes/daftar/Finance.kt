@@ -1275,7 +1275,7 @@ private fun PickBox(label: String, modifier: Modifier, icon: String? = null, onC
 @Composable
 internal fun SmallChip(text: String, on: Boolean, icon: String? = null, onClick: () -> Unit) {
     Row(
-        Modifier.hard(if (on) D.Ink else D.Low, shadow = 0.dp, radius = 18.dp, thick = 1.5.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.hard(if (on) D.Ink else D.Low, shadow = 0.dp, radius = 18.dp, thick = 1.5.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) CatIcon(icon, if (on) Theme.OnAccent else D.OnVariant, 16.dp)
