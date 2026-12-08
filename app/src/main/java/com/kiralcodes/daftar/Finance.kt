@@ -469,7 +469,7 @@ internal fun FinanceHome(
     data: LedgerData, today: () -> LocalDate,
     onAccount: (String?) -> Unit, onTx: (String) -> Unit, onAllTx: () -> Unit, onDebts: () -> Unit,
     onAdd: (TxKind) -> Unit, onMenu: () -> Unit, onReports: () -> Unit, onStats: () -> Unit, onRate: () -> Unit,
-    onBudgets: () -> Unit = {}, onGoals: () -> Unit = {}, onRecurring: () -> Unit = {}, onCategories: () -> Unit = {},
+    onBudgets: () -> Unit = {}, onGoals: () -> Unit = {}, onRecurring: () -> Unit = {}, onCategories: () -> Unit = {}, onTrail: () -> Unit = {},
     banner: ReleaseInfo?, onUpdate: () -> Unit, onLater: () -> Unit,
     lastBackupMs: Long, backupRemind: Boolean, initialSheet: Boolean = false, initialDrawer: Boolean = false,
 ) {
@@ -632,6 +632,7 @@ internal fun FinanceHome(
                 DrawerItem("الميزانيات", "wallet") { drawer = false; onBudgets() }
                 DrawerItem("الأهداف", "flag") { drawer = false; onGoals() }
                 DrawerItem("المتكررة", "transfer") { drawer = false; onRecurring() }
+                DrawerItem("مسار الدخل", "wallet") { drawer = false; onTrail() }
                 DrawerItem("الديون", "money") { drawer = false; onDebts() }
                 DrawerItem("التقارير", "chart") { drawer = false; onReports() }
                 DrawerItem("الإحصائيات", "chart") { drawer = false; onStats() }
@@ -1294,7 +1295,7 @@ internal fun TxEditor(
     data: LedgerData, txId: String?, kind0: TxKind, lastCur: Cur?, onLastCur: (Cur) -> Unit, startInCategories: Boolean = false, accPreset: String = "",
     today: () -> LocalDate, newId: () -> String,
     onClose: () -> Unit, onSave: (LedgerData) -> Unit, onChangeData: (LedgerData) -> Unit, onNewAccount: () -> Unit,
-    onManageCats: (Boolean) -> Unit = {},
+    onManageCats: (Boolean) -> Unit = {}, onTrail: (String) -> Unit = {},
 ) {
     val existing = data.txs.firstOrNull { it.id == txId }
     val accounts = data.accounts
@@ -1312,6 +1313,8 @@ internal fun TxEditor(
     var pickCat by remember { mutableStateOf(startInCategories) }
     var pickDate by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var pin by remember { mutableStateOf(existing?.let { data.pins[it.id] } ?: "") }
+    var pickLink by remember { mutableStateOf(false) }
 
     BackHandler(enabled = pickCat) { pickCat = false }
     if (pickCat) {
@@ -1335,7 +1338,9 @@ internal fun TxEditor(
             if (kind == TxKind.TRANSFER) "" else cat, date.toString(), note.trim(), Finance.timeFromDigits(timeText) ?: "",
         )
         onLastCur(cur)
-        onSave(data.copy(txs = if (existing == null) data.txs + tx else data.txs.map { if (it.id == tx.id) tx else it }))
+        val keepPin = pin.takeIf { kind == TxKind.EXPENSE || kind == TxKind.TRANSFER }.orEmpty()
+        val pins = data.pins - tx.id + (if (keepPin.isNotEmpty()) mapOf(tx.id to keepPin) else emptyMap())
+        onSave(data.copy(txs = if (existing == null) data.txs + tx else data.txs.map { if (it.id == tx.id) tx else it }, pins = pins))
     }
 
     fun ok() {
@@ -1397,6 +1402,14 @@ internal fun TxEditor(
                     Finance.mostUsed(data.txs, inKind, data.cats, 4).forEach { id -> SmallChip(Cats.chipName(id, data.cats), cat == id) { cat = id } }
                 }
             }
+            val linkChoices = if (kind == TxKind.EXPENSE || kind == TxKind.TRANSFER) Trail.choices(data, existing?.id ?: "", cur, date.toString()) else emptyList()
+            val pinned = linkChoices.firstOrNull { it.income.id == pin }
+            if (linkChoices.isNotEmpty()) {
+                PickBox("الدخل: " + (pinned?.let { incomeTitle(it.income, data) } ?: "تلقائي (الأقدم أولاً)"), Modifier.fillMaxWidth().testTag("tx-link")) { pickLink = true }
+            }
+            if (kind == TxKind.INCOME && existing != null) {
+                PickBox("مسار هذا الدخل", Modifier.fillMaxWidth().testTag("tx-trail")) { onTrail(existing.id) }
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     TextBox(note, { note = it.take(200) }, "ملاحظة (اختياري)", Modifier.fillMaxWidth().padding(vertical = 10.dp), size = 15)
@@ -1427,6 +1440,9 @@ internal fun TxEditor(
         }
     }
 
+    if (pickLink) {
+        LinkSheet(data, Trail.choices(data, existing?.id ?: "", cur, date.toString()), pin, onDone = { pin = it; pickLink = false }, onClose = { pickLink = false })
+    }
     if (pickAcc != 0) {
         AlertDialog(
             onDismissRequest = { pickAcc = 0 },
@@ -1463,7 +1479,7 @@ internal fun TxEditor(
             onDismissRequest = { confirmDelete = false },
             title = { Text("حذف هالحركة؟") },
             text = { Text("بيرجع رصيد الحساب كأنها ما صارت.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onSave(data.copy(txs = data.txs.filterNot { it.id == existing.id })) }) { Text("حذف", color = Palette.Red) } },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; onSave(data.copy(txs = data.txs.filterNot { it.id == existing.id }, pins = data.pins - existing.id)) }) { Text("حذف", color = Palette.Red) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } },
         )
     }

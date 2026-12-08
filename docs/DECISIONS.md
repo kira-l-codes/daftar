@@ -91,3 +91,10 @@
 ## 1.17.2: quick settle gives feedback and offers the people with open balances
 
 - Kira pressed "تسديد سريع" on a new entry and nothing happened. Three silent cases, all now answered on screen: no person chosen (it shows a line and one-tap chips of the people who have a non-zero balance), the person has no open balance (it says "ما في رصيد مفتوح باسم ..."), and a name typed by hand (the settle now applies from the typed name too, not only from the recent-people chips). The prefill itself is unchanged: the biggest open balance by absolute value, its currency, the opposite direction, and the fields stay editable.
+
+## 1.18.0: money trail computed, not stored
+
+- Kira approved (WhatsApp, 08/12/2026): oldest-first auto-link with a manual override, transfers follow the same rule, old movements linked automatically once, and the trail in the income's own currency (USD and LBP never merged).
+- The links are not stored. `Trail.compute` (TrailLogic.kt) works them out from the movements every time: pinned movements first, then every movement takes the oldest income dated on or before it that still has money left. So there is no migration step, old movements are linked by the same rule, and deleting or editing a movement frees its money with no cleanup. The cost is that a change to an old income can move later links; that is the rule working, and a manual pin fixes a choice.
+- Only the manual choices are saved: `LedgerData.pins` (movement id to income id), written as an optional "pins" object in the JSON ("v" stays 1). Decode drops a pin whose movement or income is gone, or whose currencies differ. Older apps ignore the key.
+- An expense counts as "spent". A transfer and money put into a goal count as "moved". A movement can only draw on an income dated on or before it; whatever no income covers stays unlinked and shows nowhere.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.0 (2026-12-08)
+
+- Money trail ("مسار الدخل"): a new row in the side drawer shows every income with one bar: what was spent (red), what was moved to other accounts or goals (amber) and what is left (green), with the percentage left. Tap an income for the detail: the income, its expenses grouped by category (tap to fold), its transfers with the account they went to, and the net amount left.
+- The link is automatic. Each expense and transfer takes its money from the oldest income that still has some left, and moves on to the next income when that one runs out. Old movements are linked by the same rule the first time you open the trail, with nothing converted or changed in your data.
+- Manual choice: when adding or editing an expense or transfer a new "الدخل" row opens the "ربط بدخل" sheet: "تلقائي: الأقدم أولاً" or one chosen income with what it has left. Editing an income also has a "مسار هذا الدخل" row.
+- Deleting or editing a movement frees its money again. Dollars and lira are never mixed: each income only pays for movements in its own currency.
+- Backups: the few manual choices are saved as an optional "pins" list. Old backups and old versions open as before.
+
 ## 1.17.2 (2026-12-08)
 
 - The quick settle ("تسديد سريع") answers back. Pressing it with no person chosen used to change nothing on the screen; now it says to pick a person and offers the people who actually have an open balance as one-tap chips. It also prefills when the name is typed by hand (before, only the recent-people chips triggered it), and pressing it for a person with no open balance says so instead of staying silent. Nothing is saved by itself; the fields stay editable before saving.

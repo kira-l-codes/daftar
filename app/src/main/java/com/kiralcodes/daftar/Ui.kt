@@ -154,6 +154,8 @@ sealed interface Route {
     data object Budgets : Route
     data object Goals : Route
     data object Recurring : Route
+    data object Trail : Route
+    data class TrailDetail(val id: String) : Route
     data class GoalEdit(val id: String?) : Route
     data class GoalView(val id: String) : Route
     data object Updates : Route
@@ -274,6 +276,7 @@ fun DaftarScreen(
             is Route.PersonPage -> Route.Debts
             Route.Reports -> reportsBack
             is Route.GoalEdit, is Route.GoalView -> Route.Goals
+            is Route.TrailDetail -> Route.Trail
             Route.Updates, Route.Notifications, Route.Crash -> Route.Menu
             is Route.Categories -> Route.Menu
             is Route.CategoryEdit -> back2(r)
@@ -306,7 +309,7 @@ fun DaftarScreen(
                             onReports = { route = Route.FinReports },
                             onStats = { route = Route.Stats },
                             onRate = { rateBack = Route.Home; route = Route.Rate },
-                            onBudgets = { route = Route.Budgets }, onGoals = { route = Route.Goals }, onRecurring = { route = Route.Recurring },
+                            onBudgets = { route = Route.Budgets }, onGoals = { route = Route.Goals }, onRecurring = { route = Route.Recurring }, onTrail = { route = Route.Trail },
                             onCategories = { route = Route.Categories() },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
                             onUpdate = { route = Route.Updates },
@@ -333,6 +336,7 @@ fun DaftarScreen(
                             onChangeData = onChange,
                             onNewAccount = { accBack = Route.Home; route = Route.AccountEdit(null) },
                             onManageCats = { inc -> route = Route.Categories(inc) },
+                            onTrail = { route = Route.TrailDetail(it) },
                         )
                         is Route.AccountEdit -> AccountForm(
                             data = data, accId = r.id, newId = newId,
@@ -395,6 +399,8 @@ fun DaftarScreen(
                         Route.Stats -> StatsScreen(data = data, today = today, onBack = { route = Route.Home })
                         Route.Recurring -> RecurringScreen(data = data, today = today, newId = newId, onBack = { route = Route.Home }, onSave = onChange)
                         Route.Budgets -> BudgetsScreen(data = data, today = today, newId = newId, onBack = { route = Route.Home }, onSave = onChange)
+                        Route.Trail -> TrailScreen(data = data, onBack = { route = Route.Home }, onOpen = { route = Route.TrailDetail(it) })
+                        is Route.TrailDetail -> TrailDetail(data = data, incomeId = r.id, onBack = { route = Route.Trail }, onOpenTx = { txBack = r; route = openTx(it) })
                         Route.Goals -> GoalsScreen(data = data, onBack = { route = Route.Home }, onOpen = { route = Route.GoalView(it) }, onNew = { route = Route.GoalEdit(null) })
                         is Route.GoalEdit -> GoalForm(
                             data = data, goalId = r.id, today = today, newId = newId,

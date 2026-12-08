@@ -1,5 +1,6 @@
 package com.kiralcodes.daftar
 
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -299,5 +300,44 @@ class FlowTest {
         compose.onNodeWithTag("save-goal").performClick()
         compose.waitForIdle()
         assertEquals("game", saved!!.goals[0].icon)
+    }
+
+    private val trailLedger = LedgerData(
+        accounts = listOf(Account("a1", "كاش", 0, 0, "cash"), Account("a2", "Whish", 0, 0)),
+        txs = listOf(
+            Tx("i1", TxKind.INCOME, "a1", "", Cur.USD, 100000, "salary", "2026-11-01", "راتب"),
+            Tx("i2", TxKind.INCOME, "a1", "", Cur.USD, 50000, "freelance", "2026-11-10", "عمل حر"),
+            Tx("x1", TxKind.EXPENSE, "a1", "", Cur.USD, 12000, "food.grocery", "2026-11-12"),
+        ),
+    )
+
+    @Test fun trailListOpensDetailAndBack() {
+        launch(trailLedger, Route.Trail)
+        compose.onNodeWithTag("trail-i1").assertExists()
+        compose.onNodeWithTag("trail-i1").performClick()
+        compose.onNodeWithTag("trail-left").assertExists()
+        compose.onNodeWithText("\$880", substring = true).assertExists()
+    }
+
+    @Test fun newExpenseCanBePinnedToAChosenIncome() {
+        launch(trailLedger, Route.TxEdit(null, TxKind.EXPENSE))
+        typeAmount("50")
+        compose.onNodeWithTag("tx-link").performScrollTo().performClick()
+        compose.onNodeWithTag("link-i2").performClick()
+        compose.onNodeWithTag("link-confirm").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        val d = saved!!
+        val newTx = d.txs.first { it.id !in setOf("i1", "i2", "x1") }
+        assertEquals("i2", d.pins[newTx.id])
+        assertEquals(5000L, Trail.compute(d).first { it.income.id == "i2" }.spentTotal)
+    }
+
+    @Test fun autoIsTheDefaultAndSavesNoPin() {
+        launch(trailLedger, Route.TxEdit(null, TxKind.EXPENSE))
+        typeAmount("50")
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        assertTrue(saved!!.pins.isEmpty())
     }
 }

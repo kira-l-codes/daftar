@@ -369,4 +369,30 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(500)
         shoot("146-crash-dialog")
     }
+
+    // 1.18 money trail: three incomes in dollars, shaped like the approved Stitch screens.
+    private val trailData = LedgerData(
+        accounts = listOf(Account("a1", "كاش", 0, 0, "cash"), Account("a2", "Whish", 0, 0)),
+        txs = listOf(
+            Tx("i1", TxKind.INCOME, "a1", "", Cur.USD, 100000, "salary", "2026-12-01", "راتب كانون الأول"),
+            Tx("i2", TxKind.INCOME, "a1", "", Cur.USD, 40000, "freelance", "2026-12-15", "عمل حر - تصميم"),
+            Tx("i3", TxKind.INCOME, "a1", "", Cur.USD, 25000, "", "2026-12-20", "دخل إضافي"),
+            Tx("x1", TxKind.EXPENSE, "a1", "", Cur.USD, 12000, "food.grocery", "2026-12-02"),
+            Tx("x2", TxKind.EXPENSE, "a1", "", Cur.USD, 8000, "car", "2026-12-03"),
+            Tx("x3", TxKind.EXPENSE, "a1", "", Cur.USD, 6000, "food.restaurant", "2026-12-04"),
+            Tx("x4", TxKind.EXPENSE, "a1", "", Cur.USD, 36000, "bills", "2026-12-05"),
+            Tx("t1", TxKind.TRANSFER, "a1", "a2", Cur.USD, 20000, "", "2026-12-06"),
+            Tx("x5", TxKind.EXPENSE, "a1", "", Cur.USD, 33000, "shop", "2026-12-16"),
+            Tx("t2", TxKind.TRANSFER, "a1", "a2", Cur.USD, 20000, "", "2026-12-17"),
+            Tx("x6", TxKind.EXPENSE, "a1", "", Cur.USD, 10000, "food.grocery", "2026-12-21"),
+        ),
+    )
+    @Test fun trailList() { show(trailData, route = Route.Trail, day = LocalDate.of(2026, 12, 21)); shoot("147-trail-list") }
+    @Test fun trailDetail() { show(trailData, route = Route.TrailDetail("i1"), day = LocalDate.of(2026, 12, 21)); shoot("148-trail-detail") }
+    @Test fun trailSheet() {
+        show(trailData, route = Route.TxEdit(null, TxKind.EXPENSE), day = LocalDate.of(2026, 12, 21))
+        compose.onNodeWithTag("tx-link").performClick()
+        shoot("149-trail-sheet")
+    }
+    @Test fun trailEmpty() { show(LedgerData(), route = Route.Trail); shoot("150-trail-empty") }
 }
