@@ -356,6 +356,7 @@ object Finance {
             entries = data.entries.map { if (it.acc == id) it.copy(acc = "") else it },
             txs = data.txs.filterNot { it.acc == id || (it.kind == TxKind.TRANSFER && it.to == id) },
             goals = data.goals.map { g -> g.copy(contribs = g.contribs.filterNot { it.acc == id }) },
+            recurring = data.recurring.filterNot { it.acc == id },
         )
 
     /** Deletes one movement. A goal movement takes its contribution with it, so the goal total follows the balance. */

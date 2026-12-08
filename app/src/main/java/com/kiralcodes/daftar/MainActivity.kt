@@ -29,6 +29,7 @@ class MainActivity : FragmentActivity() {
     private var lockOn by mutableStateOf(false)
     private var bioOn by mutableStateOf(false)
     private var lastBackupMs by mutableStateOf(0L)
+    private var recurringTick by mutableStateOf(0)
     private var stoppedAt = 0L
     private var pdfPerson: Person? = null
     private var driveConnected by mutableStateOf(false)
@@ -274,6 +275,13 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         UpdateController.resumed(this)
+        // Repeating movements that came due while the app sat in the background.
+        val next = Recurrence.run(current, LocalDate.now())
+        if (next !== current) {
+            current = next
+            Store.save(applicationContext, next)
+            recurringTick++
+        }
         // The daily worker may have saved a copy while the app was closed.
         driveLastMs = Store.driveLastMs(applicationContext)
         driveReconnect = Store.driveReconnect(applicationContext)
@@ -308,7 +316,9 @@ class MainActivity : FragmentActivity() {
         locked = lockOn
         ScreenSecurity.apply(window, lockOn)
         setContent {
-            var data by remember { mutableStateOf(Store.load(appContext)) }
+            var data by remember { mutableStateOf(Store.load(appContext).let { d -> Recurrence.run(d, LocalDate.now()).also { if (it !== d) Store.save(appContext, it) } }) }
+            val reload = recurringTick
+            androidx.compose.runtime.LaunchedEffect(reload) { if (reload > 0) data = Store.load(appContext) }
             var updateAuto by remember { mutableStateOf(UpdateStore.auto(appContext)) }
             var backupRemind by remember { mutableStateOf(Store.backupRemind(appContext)) }
             var soundsOn by remember { mutableStateOf(Store.soundsOn(appContext)) }

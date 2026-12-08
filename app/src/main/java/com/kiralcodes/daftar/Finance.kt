@@ -428,7 +428,7 @@ internal fun FinanceHome(
     data: LedgerData, today: () -> LocalDate,
     onAccount: (String?) -> Unit, onTx: (String) -> Unit, onAllTx: () -> Unit, onDebts: () -> Unit,
     onAdd: (TxKind) -> Unit, onMenu: () -> Unit, onReports: () -> Unit, onStats: () -> Unit, onRate: () -> Unit,
-    onBudgets: () -> Unit = {}, onGoals: () -> Unit = {},
+    onBudgets: () -> Unit = {}, onGoals: () -> Unit = {}, onRecurring: () -> Unit = {},
     banner: ReleaseInfo?, onUpdate: () -> Unit, onLater: () -> Unit,
     lastBackupMs: Long, backupRemind: Boolean, initialSheet: Boolean = false, initialDrawer: Boolean = false,
 ) {
@@ -590,6 +590,7 @@ internal fun FinanceHome(
                 DrawerItem("الحركات", "bills") { drawer = false; onAllTx() }
                 DrawerItem("الميزانيات", "wallet") { drawer = false; onBudgets() }
                 DrawerItem("الأهداف", "flag") { drawer = false; onGoals() }
+                DrawerItem("المتكررة", "transfer") { drawer = false; onRecurring() }
                 DrawerItem("الديون", "money") { drawer = false; onDebts() }
                 DrawerItem("التقارير", "chart") { drawer = false; onReports() }
                 DrawerItem("الإحصائيات", "chart") { drawer = false; onStats() }
@@ -2045,5 +2046,133 @@ private fun CompareCell(title: String, pct: Int?, up: Color, down: Color, modifi
         Label(title, D.OnVariant, 13.sp)
         if (pct == null) LtrText("-", D.OnVariant, 24.sp, FontWeight.ExtraBold)
         else LtrText((if (pct > 0) "+" else "") + "$pct%", if (pct > 0) up else if (pct < 0) down else D.OnVariant, 24.sp, FontWeight.ExtraBold)
+    }
+}
+
+// ----- recurring (1.12.0) -----
+
+@Composable
+internal fun RecurringScreen(data: LedgerData, today: () -> LocalDate, newId: () -> String, onBack: () -> Unit, onSave: (LedgerData) -> Unit) {
+    var editing by remember { mutableStateOf<String?>(null) } // "" = new, else rule id
+    Box(Modifier.fillMaxSize().background(D.Surface)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            ScreenHeader("المتكررة", onBack)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                data.recurring.forEach { r ->
+                    val income = r.kind == TxKind.INCOME
+                    val title = if (r.n.isNotBlank()) r.n else Cats.name(r.cat, data.cats)
+                    Column(Modifier.fillMaxWidth().testTag("rec-" + r.id).hard(D.Low).clickable { editing = r.id }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            RoundIcon(Cats.icon(r.cat, data.cats), 44.dp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Label(title, D.OnSurface, 18.sp, FontWeight.ExtraBold)
+                                Label(data.accounts.firstOrNull { it.id == r.acc }?.name ?: "", D.OnVariant, 13.sp)
+                            }
+                            Label((if (income) "+" else "-") + UiText.amount(r.a, r.c), if (income) D.Green else D.Red, 18.sp, FontWeight.ExtraBold)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Label(Recurrence.when_(r), D.OnSurface, 14.sp, FontWeight.Bold, Modifier.weight(1f))
+                            if (r.on) Label("الجاي: " + Plans.dmy(r.next), D.OnVariant, 13.sp) else Pill("متوقف", Mustard, D.Ink)
+                        }
+                    }
+                }
+                if (data.recurring.isEmpty()) Label("الإيجار، الراتب، الاشتراكات: سجّلها مرة وبتنزل لحالها بموعدها كل شهر أو كل أسبوع.", D.OnVariant, 14.sp)
+                if (data.accounts.isEmpty()) Label("أضف حساباً أول شي.", D.OnVariant, 14.sp)
+                else DashedAdd("+ حركة متكررة", "add-recurring") { editing = "" }
+                Label("بتنزل الحركات لما تفتح التطبيق. لو ما فتحته كم يوم، بتنزل كلها بتواريخها.", D.OnVariant, 12.sp)
+            }
+        }
+        val e = editing
+        if (e != null) RecurringSheet(data, data.recurring.firstOrNull { it.id == e }, today, newId, onClose = { editing = null }, onSave = { next -> editing = null; onSave(next) })
+    }
+}
+
+@Composable
+private fun RecurringSheet(data: LedgerData, existing: Recurring?, today: () -> LocalDate, newId: () -> String, onClose: () -> Unit, onSave: (LedgerData) -> Unit) {
+    var income by remember { mutableStateOf(existing?.kind == TxKind.INCOME) }
+    var acc by remember { mutableStateOf(existing?.acc ?: data.accounts.firstOrNull()?.id ?: "") }
+    var cur by remember { mutableStateOf(existing?.c ?: Cur.USD) }
+    var amount by remember { mutableStateOf(existing?.let { Calc.fromMinor(it.a, it.c) } ?: "") }
+    var cat by remember { mutableStateOf(existing?.cat ?: "") }
+    var note by remember { mutableStateOf(existing?.n ?: "") }
+    var weekly by remember { mutableStateOf(existing?.weekly ?: false) }
+    var day by remember { mutableStateOf(existing?.day?.toString() ?: today().dayOfMonth.toString()) }
+    var wday by remember { mutableStateOf(existing?.takeIf { it.weekly }?.day ?: today().dayOfWeek.value) }
+    var on by remember { mutableStateOf(existing?.on ?: true) }
+    var error by remember { mutableStateOf("") }
+    val choices = Cats.groups(if (income) TxKind.INCOME else TxKind.EXPENSE, data.cats).flatMap { g -> listOf(CatNode(g.id, g.name, g.icon, emptyList())) + g.subs.filter { it.first != g.id }.map { CatNode(it.first, it.second, g.icon, emptyList()) } }
+    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClick = onClose))
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag("recurring-sheet").background(D.Surface).navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().height(2.dp).background(D.Ink))
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Label(if (existing == null) "حركة متكررة جديدة" else "تعديل الحركة المتكررة", D.OnSurface, 22.sp, FontWeight.ExtraBold)
+                Segment(listOf("مصروف", "دخل"), if (income) 1 else 0, { income = it == 1; cat = "" }, Modifier.fillMaxWidth().testTag("rec-kind"))
+                Label("المبلغ", D.OnVariant, 14.sp, FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().hard(D.Low).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Segment(listOf("$", "ل.ل"), if (cur == Cur.USD) 0 else 1, { cur = if (it == 0) Cur.USD else Cur.LBP; amount = "" }, Modifier.width(110.dp))
+                    TextBox(amount, { amount = Ledger.cleanTyping(it, cur); error = "" }, "0", Modifier.weight(1f).testTag("rec-amount"), keyboard = KeyboardType.Decimal, size = 28, transform = ThousandsTransform)
+                }
+                Label("الحساب", D.OnVariant, 14.sp, FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    data.accounts.forEach { a -> SmallChip(a.name, a.id == acc) { acc = a.id } }
+                }
+                Label("الفئة", D.OnVariant, 14.sp, FontWeight.Bold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    choices.forEach { g ->
+                        val sel = g.id == cat
+                        Row(
+                            Modifier.testTag("rcat-" + g.id).clip(RoundedCornerShape(50)).background(catColor(g.icon)).border(if (sel) 4.dp else 2.dp, D.Ink, RoundedCornerShape(50))
+                                .clickable { cat = if (sel) "" else g.id }.padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) { CatIcon(g.icon, Color.White, 18.dp); Label(g.name, Color.White, 15.sp, FontWeight.ExtraBold) }
+                    }
+                }
+                Label("الاسم (اختياري)، مثلاً إيجار البيت", D.OnVariant, 14.sp, FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().hard(D.Low).padding(12.dp)) { TextBox(note, { note = it.take(200) }, "", Modifier.fillMaxWidth().testTag("rec-note"), size = 17) }
+                Label("كل قديش", D.OnVariant, 14.sp, FontWeight.Bold)
+                Segment(listOf("كل شهر", "كل أسبوع"), if (weekly) 1 else 0, { weekly = it == 1; error = "" }, Modifier.fillMaxWidth().testTag("rec-freq"))
+                if (weekly) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Recurrence.WEEKDAYS.forEachIndexed { i, n -> SmallChip(n, wday == i + 1) { wday = i + 1 } }
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().hard(D.Low).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Label("يوم", D.OnSurface, 16.sp, FontWeight.Bold)
+                        TextBox(day, { day = it.filter { ch -> ch in '0'..'9' }.take(2); error = "" }, "1", Modifier.weight(1f).testTag("rec-day"), keyboard = KeyboardType.Number, size = 22)
+                    }
+                    Label("بالشهر القصير بينزل آخر يوم فيه.", D.OnVariant, 12.sp)
+                }
+                if (existing != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Label("شغّالة", D.OnSurface, 16.sp, FontWeight.Bold, Modifier.weight(1f))
+                        Segment(listOf("نعم", "متوقفة"), if (on) 0 else 1, { on = it == 0 }, Modifier.width(150.dp).testTag("rec-on"))
+                    }
+                }
+                if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.testTag("save-recurring").weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
+                        val v = Ledger.parseAmount(amount, cur)
+                        val d = if (weekly) wday else day.toIntOrNull() ?: 0
+                        if (v == null || v <= 0L) error = "اكتب المبلغ."
+                        else if (acc.isEmpty() || data.accounts.none { it.id == acc }) error = "اختر حساباً."
+                        else if (!Recurrence.validDay(weekly, d)) error = "اكتب يوماً من 1 إلى 31."
+                        else {
+                            val t = today()
+                            val same = existing != null && existing.weekly == weekly && existing.day == d
+                            // A rule that is edited keeps its next date unless the day changed; a resumed rule starts from today, never back-filling the pause.
+                            val next = if (existing != null && same && existing.on == on || existing != null && same && !on) existing.next
+                            else Recurrence.firstOnOrAfter(weekly, d, t)
+                            val r = Recurring(existing?.id ?: newId(), if (income) TxKind.INCOME else TxKind.EXPENSE, acc, cur, v, cat, note.trim(), weekly, d, next, on)
+                            onSave(data.copy(recurring = if (existing == null) data.recurring + r else data.recurring.map { if (it.id == r.id) r else it }))
+                        }
+                    }, contentAlignment = Alignment.Center) { Label("حفظ", Color.White, 17.sp, FontWeight.ExtraBold) }
+                    Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Label("إلغاء", D.OnSurface, 17.sp, FontWeight.ExtraBold) }
+                }
+                if (existing != null) {
+                    Label("حذف (الحركات اللي نزلت بتبقى)", D.Red, 15.sp, FontWeight.Bold, Modifier.testTag("delete-recurring").clickable { onSave(data.copy(recurring = data.recurring.filterNot { it.id == existing.id })) }.padding(8.dp))
+                }
+            }
+        }
     }
 }

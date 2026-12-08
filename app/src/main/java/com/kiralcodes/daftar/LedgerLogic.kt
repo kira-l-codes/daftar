@@ -55,6 +55,8 @@ data class LedgerData(
     /** Monthly caps and savings goals, new in 1.6. */
     val budgets: List<Budget> = emptyList(),
     val goals: List<Goal> = emptyList(),
+    /** Repeating expenses and income, new in 1.12. */
+    val recurring: List<Recurring> = emptyList(),
 )
 
 data class Totals(val owed: Long, val owe: Long, val net: Long)
@@ -370,8 +372,10 @@ object Ledger {
             g.contribs.forEach { c -> cs.put(JSONObject().put("id", c.id).put("acc", c.acc).put("c", c.c.id).put("a", c.a).put("d", c.d).put("v", c.v).put("r", c.r).apply { if (c.lk) put("lk", true) }) }
             goals.put(JSONObject().put("id", g.id).put("name", g.name).put("icon", g.icon).put("c", g.c.id).put("t", g.target).put("d", g.date).put("cs", cs))
         }
+        val recurring = JSONArray()
+        data.recurring.forEach { r -> recurring.put(JSONObject().put("id", r.id).put("k", r.kind.id).put("acc", r.acc).put("c", r.c.id).put("a", r.a).put("cat", r.cat).put("n", r.n).put("w", r.weekly).put("day", r.day).put("next", r.next).put("on", r.on)) }
         // "v" stays 1: the debts part is read the same way by every version, and older apps ignore the extra lists.
-        return JSONObject().put("v", 1).put("people", people).put("entries", entries).put("accounts", accounts).put("txs", txs).put("cats", cats).put("rate", data.rate).put("showTotal", data.showTotal).put("budgets", budgets).put("goals", goals).toString()
+        return JSONObject().put("v", 1).put("people", people).put("entries", entries).put("accounts", accounts).put("txs", txs).put("cats", cats).put("rate", data.rate).put("showTotal", data.showTotal).put("budgets", budgets).put("goals", goals).put("recurring", recurring).toString()
     }
 
     /** Null when the text cannot be read at all. Bad rows are dropped. */
@@ -487,7 +491,23 @@ object Ledger {
                 }
                 goals.add(Goal(id, name.take(40), o.optString("icon", "other").take(20), cur, t, d, cs))
             }
-            LedgerData(people, entriesChecked, accounts, txs, cats, root.optLong("rate", 0L).coerceIn(0L, 100_000_000L), root.optBoolean("showTotal", true), budgets, goals)
+            val recurring = ArrayList<Recurring>()
+            val recIds = HashSet<String>()
+            val ra = root.optJSONArray("recurring") ?: JSONArray()
+            for (i in 0 until ra.length()) {
+                val o = ra.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                val kind = TxKind.of(o.optString("k", "")) ?: continue
+                val cur = Cur.of(o.optString("c", "")) ?: continue
+                val acc = o.optString("acc", "")
+                val a = o.optLong("a", 0L)
+                val weekly = o.optBoolean("w", false)
+                val day = o.optInt("day", 0)
+                val next = o.optString("next", "")
+                if (id.isEmpty() || !recIds.add(id) || (kind != TxKind.EXPENSE && kind != TxKind.INCOME) || acc !in accIds || a <= 0 || !Recurrence.validDay(weekly, day) || !validDate(next)) continue
+                recurring.add(Recurring(id, kind, acc, cur, a, o.optString("cat", "").take(60), o.optString("n", "").take(200), weekly, day, next, o.optBoolean("on", true)))
+            }
+            LedgerData(people, entriesChecked, accounts, txs, cats, root.optLong("rate", 0L).coerceIn(0L, 100_000_000L), root.optBoolean("showTotal", true), budgets, goals, recurring)
         } catch (e: Exception) {
             null
         }

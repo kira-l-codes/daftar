@@ -225,6 +225,21 @@ class ScreenshotTest {
             Goal("g3", "طوارئ", "heart", Cur.USD, 500_000, "2027-03-01", listOf(Contribution("k4", "a3", Cur.USD, 400_000, "2026-11-01"))),
         ),
     )
+    private val recData = planData.copy(recurring = listOf(
+        Recurring("r1", TxKind.EXPENSE, "a1", Cur.USD, 30_000, "home", "إيجار البيت", false, 5, "2027-01-05"),
+        Recurring("r2", TxKind.INCOME, "a3", Cur.USD, 90_000, "salary", "راتب", false, 1, "2027-01-01"),
+        Recurring("r3", TxKind.EXPENSE, "a1", Cur.LBP, 1_500_000, "net", "اشتراك الإنترنت", true, 5, "2026-12-11"),
+        Recurring("r4", TxKind.EXPENSE, "a2", Cur.USD, 1_200, "fun", "نتفلكس", false, 17, "2026-12-17", false),
+    ))
+    @Test fun recurringList() { show(recData, route = Route.Recurring, day = finDay); shoot("90-recurring") }
+    @Test fun recurringEmpty() { show(planData, route = Route.Recurring, day = finDay); shoot("91-recurring-empty") }
+    @Test fun recurringNewSheet() {
+        show(recData, route = Route.Recurring, day = finDay)
+        compose.onNodeWithTag("add-recurring").performClick()
+        compose.waitForIdle()
+        shoot("92-recurring-new")
+    }
+    @Test fun recurringDrawer() { show(recData, route = Route.Home, day = finDay, drawer = true); shoot("93-drawer-recurring") }
     @Test fun budgets() { show(planData, route = Route.Budgets, day = finDay); shoot("52-budgets") }
     @Test fun goals() { show(planData, route = Route.Goals, day = finDay); shoot("53-goals") }
     @Test fun goalDetail() { show(planData, route = Route.GoalView("g1"), day = finDay); shoot("54-goal-detail") }

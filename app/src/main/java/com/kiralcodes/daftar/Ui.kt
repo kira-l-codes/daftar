@@ -115,6 +115,7 @@ sealed interface Route {
     data object Stats : Route
     data object Budgets : Route
     data object Goals : Route
+    data object Recurring : Route
     data class GoalEdit(val id: String?) : Route
     data class GoalView(val id: String) : Route
     data object Updates : Route
@@ -240,7 +241,7 @@ fun DaftarScreen(
                             onReports = { route = Route.FinReports },
                             onStats = { route = Route.Stats },
                             onRate = { rateBack = Route.Home; route = Route.Rate },
-                            onBudgets = { route = Route.Budgets }, onGoals = { route = Route.Goals },
+                            onBudgets = { route = Route.Budgets }, onGoals = { route = Route.Goals }, onRecurring = { route = Route.Recurring },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
                             onUpdate = { route = Route.Updates },
                             onLater = { dismissedOpen = opens },
@@ -322,6 +323,7 @@ fun DaftarScreen(
                         )
                         Route.FinReports -> FinanceReportsScreen(data = data, today = today, onBack = { route = Route.Home })
                         Route.Stats -> StatsScreen(data = data, today = today, onBack = { route = Route.Home })
+                        Route.Recurring -> RecurringScreen(data = data, today = today, newId = newId, onBack = { route = Route.Home }, onSave = onChange)
                         Route.Budgets -> BudgetsScreen(data = data, today = today, newId = newId, onBack = { route = Route.Home }, onSave = onChange)
                         Route.Goals -> GoalsScreen(data = data, onBack = { route = Route.Home }, onOpen = { route = Route.GoalView(it) }, onNew = { route = Route.GoalEdit(null) })
                         is Route.GoalEdit -> GoalForm(

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0 (2026-12-08)
+
+- New "المتكررة" in the side menu: expenses and income that repeat by themselves, like rent, a salary or a subscription. Each one has an amount, currency, account, category, an optional name, and a schedule: every month on a day (a short month uses its last day) or every week on a weekday
+- The movements are created when you open the app, with their own dates. If you did not open it for a few days, all the missed ones are created, each on its date. Running twice never doubles a movement
+- Edit, pause or delete a rule at any time. Movements already created stay, and a changed amount only affects the next ones. Deleting an account deletes its rules
+- Rules are part of the backup file and the Drive copies; older backups open as before
+
 ## 1.11.1 (2026-12-08)
 
 - تطوّر الرصيد is redrawn: one currency at a time with a $ / ل.ل switch (the two lines on two hidden scales are gone), one step per day instead of a guessed line, the scale anchored at zero, and the start and end values, highest and lowest, and dates printed on the chart. Drag or tap the chart to read the exact balance of any day
