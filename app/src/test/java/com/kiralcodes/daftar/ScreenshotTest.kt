@@ -391,10 +391,10 @@ class ScreenshotTest {
     @Test fun trailDetail() { show(trailData, route = Route.TrailDetail("i1"), day = LocalDate.of(2026, 12, 21)); shoot("148-trail-detail") }
     @Test fun trailSheet() {
         show(trailData, route = Route.TxEdit(null, TxKind.EXPENSE), day = LocalDate.of(2026, 12, 21))
+        compose.mainClock.autoAdvance = true
         compose.onNodeWithTag("tx-link").performClick()
-        compose.mainClock.advanceTimeByFrame()
-        compose.mainClock.advanceTimeBy(500)
         compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
         compose.onNodeWithTag("link-sheet").assertExists()
         shoot("149-trail-sheet")
     }
