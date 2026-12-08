@@ -336,7 +336,8 @@ class FinanceTest {
     @Test fun editingAMovementFreesItsOwnAmountBeforeTheCheck() {
         val old = Tx("t1", TxKind.EXPENSE, "a1", "", Cur.USD, 49000, "food", "2026-12-01")
         val d = warnAcc.copy(txs = listOf(old)) // the balance is 1000 with the old movement in place
-        assertEquals(0L, Finance.balanceAfterSave(d, old.copy(a = 51000)))
+        // Editing it to 50000 lands exactly on zero: a naive "balance minus amount" check would wrongly warn.
+        assertEquals(0L, Finance.balanceAfterSave(d, old.copy(a = 50000)))
         assertEquals(-500L, Finance.balanceAfterSave(d, old.copy(a = 50500)))
     }
 }
