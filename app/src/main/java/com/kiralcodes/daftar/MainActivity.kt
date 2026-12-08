@@ -33,6 +33,8 @@ class MainActivity : FragmentActivity() {
     private var recurringTick by mutableStateOf(0)
     private var notifySettings by mutableStateOf(NotifySettings())
     private var notifyAllowed by mutableStateOf(true)
+    private var notifyUnrestricted by mutableStateOf(true)
+    private var notifyLastRun by mutableStateOf(0L)
     private var themeMode by mutableStateOf(ThemeMode.AUTO)
     private var crashTick by mutableStateOf(0)
     private var stoppedAt = 0L
@@ -66,6 +68,15 @@ class MainActivity : FragmentActivity() {
             askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         } else {
             startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+    }
+
+    /** Opens Android's battery-optimisation list (no extra permission needed); falls back to the app's own settings page. */
+    private fun openBatterySettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (e: Exception) {
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:$packageName")))
         }
     }
 
@@ -302,6 +313,8 @@ class MainActivity : FragmentActivity() {
             recurringTick++
         }
         notifyAllowed = Notifier.enabledBySystem(applicationContext)
+        notifyUnrestricted = Notifier.unrestricted(applicationContext)
+        notifyLastRun = Store.notifyLastRun(applicationContext)
         val snapshot = current
         thread { Notifier.evaluate(applicationContext, snapshot, LocalDate.now()) }
         // The daily worker may have saved a copy while the app was closed.
@@ -436,7 +449,17 @@ class MainActivity : FragmentActivity() {
                     notifyAllowed = notifyAllowed,
                     onNotifySettings = { n -> notifySettings = n; Store.setNotifySettings(appContext, n); NotifyScheduler.sync(appContext) },
                     onNotifyAllow = { allowNotifications() },
-                    onNotifyTest = { Notifier.test(appContext) },
+                    onNotifyTest = {
+                        if (Notifier.test(appContext)) {
+                            Toast.makeText(this, "انبعت إشعار تجريبي. إذا ما ظهر، شوف إعدادات الإشعارات والبطارية", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(this, "الإشعارات مقفلة من أندرويد. فعّلها وجرّب مرة تانية", Toast.LENGTH_LONG).show()
+                            allowNotifications()
+                        }
+                    },
+                    notifyUnrestricted = notifyUnrestricted,
+                    onNotifyBattery = { openBatterySettings() },
+                    notifyLastRunMs = notifyLastRun,
                     themeMode = themeMode,
                     onThemeMode = { m -> themeMode = m; Store.setThemeMode(appContext, m) },
                     soundsOn = soundsOn,

@@ -78,6 +78,8 @@ jobs:
           # Screens whose content legitimately changed: the account form gained a colour picker (1.15.0),
           # and the settings menu gained the "تقرير الأعطال" row (1.16.0). Nothing else may.
           settings = {"38-account-new.png", "39-account-edit.png", "59-account-new.png", "10-menu.png", "75-settings-sounds.png", "133-notify-settings-menu.png"}
+          # 1.18.2: the notifications page gained the status block (Android permission, battery, last background run) and the explanation line.
+          notifypage = {"130-notify-page.png", "131-notify-page-daily.png", "132-notify-page-blocked.png"}
           # The three "add movement" pictures print the real time of day (a minute apart between the two runs). Checked by hand: only those digits differ.
           clock = {"33-add-expense.png", "34-add-income.png", "35-add-transfer.png"}
           # 1.17.0 categories: ready-made subs got their own icons (the grocery basket, and so on), groups show a chevron, and stats rows can open. Checked by hand on 65 and 37; the rest show the same rows.
@@ -85,9 +87,9 @@ jobs:
           # 1.17.1: the drawer gained the "الفئات" row. The category sheet bottom row also gained "تعديل الفئات" (already in cats above), and the icon library groups were fixed (same screens as 1.17.0). Checked by eye: 82 and 112 differ only in the "عمل حر" income icon (money bag -> laptop, on purpose).
           drawer = {"42-drawer.png", "57-drawer.png", "93-drawer-recurring.png", "82-stats-reports.png", "112-six-account.png"}
           alld = [f for f in both if h(f"{t}/before/{f}") != h(f"{t}/after/{f}")]
-          diff = [f for f in alld if f not in settings and f not in clock and f not in cats and f not in drawer]
+          diff = [f for f in alld if f not in settings and f not in notifypage and f not in clock and f not in cats and f not in drawer]
           print(f"### Light screens: {len(both)} compared, {len(both) - len(alld)} identical, {len(alld) - len(diff)} changed as expected (account form, settings menu, clock digits), {len(diff)} other differences, {len(b - a)} only before, {len(a - b)} only after")
-          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DRAWER (1.17.1 الفئات row)" if f in drawer else "DIFF", f)
+          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "NOTIFY PAGE (1.18.2 status block)" if f in notifypage else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DRAWER (1.17.1 الفئات row)" if f in drawer else "DIFF", f)
           for f in sorted(b - a): print("MISSING after", f)
           sys.exit(1 if diff or (b - a) or not both else 0)
           PY

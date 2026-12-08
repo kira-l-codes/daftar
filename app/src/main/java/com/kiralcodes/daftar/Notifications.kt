@@ -28,6 +28,10 @@ fun NotificationsScreen(
     onAllow: () -> Unit,
     onTest: () -> Unit,
     onBack: () -> Unit,
+    unrestricted: Boolean = true,
+    onBattery: () -> Unit = {},
+    lastRunMs: Long = 0L,
+    nowMs: Long = System.currentTimeMillis(),
 ) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
@@ -39,6 +43,26 @@ fun NotificationsScreen(
                     Text("الإشعارات مقفلة من إعدادات أندرويد، فما رح توصلك.", color = Palette.Red, fontSize = 15.sp)
                     Spacer(Modifier.height(10.dp))
                     InkButton("تفعيل الإشعارات", onAllow, Modifier.fillMaxWidth())
+                }
+            }
+        }
+        SectionHeader("حالة الإشعارات")
+        Paper {
+            Column(Modifier.fillMaxWidth().padding(16.dp).testTag("notif-status")) {
+                Text(if (systemAllowed) "إذن أندرويد: شغّال" else "إذن أندرويد: مقفل", color = if (systemAllowed) Palette.Ink else Palette.Red, fontSize = 15.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (unrestricted) "البطارية: التطبيق غير مقيّد" else "البطارية: أندرويد ممكن يأخّر أو يمنع الفحص بالخلفية",
+                    color = if (unrestricted) Palette.Ink else Palette.Red, fontSize = 15.sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (lastRunMs <= 0L) "آخر فحص بالخلفية: لسا ما صار" else "آخر فحص بالخلفية: " + java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.US).format(java.util.Date(lastRunMs)),
+                    color = if (Notify.stale(lastRunMs, nowMs)) Palette.Red else Palette.Ink, fontSize = 15.sp,
+                )
+                if (!unrestricted) {
+                    Spacer(Modifier.height(10.dp))
+                    InkButton("فتح إعدادات البطارية", onBattery, Modifier.fillMaxWidth(), filled = false)
                 }
             }
         }
@@ -70,7 +94,7 @@ fun NotificationsScreen(
             }
         }
         Text(
-            "كل الإشعارات محلية على تلفونك، ما في سيرفر وما بيطلع شي من بياناتك. ما بتوصل إشعارات بين الساعة 10 بالليل و8 الصبح (غير التذكير اليومي بوقتك).",
+            "الإشعارات بتوصل بس لما يصير شي يستاهل: دين إلو تاريخ استحقاق، ميزانية وصلت 80%، حركة متكررة، أو نتيجة النسخ على Drive. إذا ما في شي من هيدا، ما رح يجيك شي. جرّب الزر فوق للتأكد إنو الإشعارات شغّالة. كل الإشعارات محلية على تلفونك، ما في سيرفر وما بيطلع شي من بياناتك. ما بتوصل إشعارات بين الساعة 10 بالليل و8 الصبح (غير التذكير اليومي بوقتك).",
             color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 12.dp),
         )
     }

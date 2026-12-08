@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.2 (2026-12-09)
+
+- Notifications you can check: the notifications page now opens with a status block: whether Android allows notifications, whether the battery setting may delay the background check (with a button that opens Android's battery list), and the time of the last background check. A red line means something is likely stopping notices.
+- The test button now answers: a message says the test was sent, or that Android has notifications blocked and opens its settings.
+- A quiet notice (no sound) when the automatic Google Drive copy is saved, once a day, with its own switch on the page ("نجاح النسخ على Drive"). Before, only a failed copy produced a notice, so a good copy showed nothing.
+- The page now says plainly when notices come: a debt with a due date, a budget at 80%, a repeating movement, or a Drive copy result. With none of these there is nothing to announce.
+
 ## 1.18.1 (2026-12-08)
 
 - A warning before a save that would take an account's balance below zero in that currency. Example: the cash account holds $500 and no lira, and an expense is saved in lira — the app now asks first: "ما في ليرة بهالحساب" (or "الرصيد ما بيكفي" when there is some but not enough), with "كمل" to save anyway and "غيّر العملة" to flip the movement to the other currency. It covers expenses and transfers, new and edited; an edited movement frees its own amount before the check. The other currency is never touched and nothing is converted.

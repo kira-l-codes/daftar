@@ -11,6 +11,7 @@ enum class NType(val id: String, val title: String, val sub: String, val default
     BUDGET("bud", "الميزانيات", "لما توصل 80% من الميزانية ولما تتعداها", true),
     DAILY("daily", "تذكير يومي", "بالمسا، لتسجّل مصاريفك", false),
     BACKUP("bak", "فشل النسخ على Drive", "إذا ما انحفظت النسخة التلقائية", true),
+    BACKUP_OK("bakok", "نجاح النسخ على Drive", "إشعار هادي (بدون صوت) لما تنحفظ النسخة التلقائية", true),
 }
 
 /** What the user chose on the notifications page. Stored on the phone, not in the backup file. */
@@ -116,6 +117,13 @@ object Notify {
         if (data.txs.any { it.d == d && !Recurrence.isAuto(it) } || data.entries.any { it.d == d }) return null
         return Alert(NType.DAILY, "daily:$d", "دفتر", "سجّلت مصاريف اليوم؟", "سجّلت مصاريف اليوم؟")
     }
+
+    /** The quiet "the automatic copy was saved" notice, at most one a day. */
+    fun backupDone(today: LocalDate): Alert =
+        Alert(NType.BACKUP_OK, "bakok:$today", "انحفظت النسخة على Drive", "النسخة التلقائية انحفظت بنجاح", "انحفظت النسخة على Drive")
+
+    /** True when a background run should be called late: nothing ran for over [hours] hours. */
+    fun stale(lastRunMs: Long, nowMs: Long, hours: Int = 8): Boolean = lastRunMs <= 0L || nowMs - lastRunMs > hours * 3_600_000L
 
     fun backupFailed(today: LocalDate, needsReconnect: Boolean): Alert =
         if (needsReconnect) Alert(NType.BACKUP, "bak:$today", "النسخ على Drive وقف", "لازم تعيد ربط Google Drive", "النسخ على Drive وقف")

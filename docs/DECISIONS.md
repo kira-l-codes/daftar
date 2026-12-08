@@ -104,3 +104,9 @@
 - The links are not stored. `Trail.compute` (TrailLogic.kt) works them out from the movements every time: pinned movements first, then every movement takes the oldest income dated on or before it that still has money left. So there is no migration step, old movements are linked by the same rule, and deleting or editing a movement frees its money with no cleanup. The cost is that a change to an old income can move later links; that is the rule working, and a manual pin fixes a choice.
 - Only the manual choices are saved: `LedgerData.pins` (movement id to income id), written as an optional "pins" object in the JSON ("v" stays 1). Decode drops a pin whose movement or income is gone, or whose currencies differ. Older apps ignore the key.
 - An expense counts as "spent". A transfer and money put into a goal count as "moved". A movement can only draw on an income dated on or before it; whatever no income covers stays unlinked and shows nowhere.
+
+## 1.18.2: notifications you can check
+
+- Diagnosis from the code, not from the phone: the only paths that post are debt due dates, budgets at 80%, repeating movements, the optional evening reminder and Drive copy failure. A successful Drive copy posted nothing by design (1.13.0), which looked like a bug. Background work is WorkManager (no exact alarm permission is used or needed), so Samsung battery restriction can delay it; the first scan on a phone also stays silent on purpose.
+- Added: a status block on the notifications page (permission, battery, last background run), a test button that reports a block, and a quiet low-importance "copy saved" notice, once a day, switchable. The last-run time is written at the start of every background run and kept on the phone only.
+

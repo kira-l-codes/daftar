@@ -236,4 +236,38 @@ class NotifyTest {
         Notifier.evaluate(ctx, data(), today.plusDays(1), listOf(Notify.backupFailed(today.plusDays(1), false)), scan = false)
         assertEquals(2, shown(ctx).size)
     }
+
+    @Test fun backupSuccessIsQuietAndOncePerDay() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        Notifier.evaluate(ctx, data(), today, listOf(Notify.backupDone(today)), scan = false)
+        Notifier.evaluate(ctx, data(), today, listOf(Notify.backupDone(today)), scan = false)
+        assertEquals(1, shown(ctx).size)
+        val ch = ctx.getSystemService(NotificationManager::class.java).getNotificationChannel("daftar_bakok")
+        assertEquals(NotificationManager.IMPORTANCE_LOW, ch.importance)
+        Notifier.evaluate(ctx, data(), today.plusDays(1), listOf(Notify.backupDone(today.plusDays(1))), scan = false)
+        assertEquals(2, shown(ctx).size)
+    }
+
+    @Test fun backupSuccessSwitchOffPostsNothing() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val s = NotifySettings()
+        Store.setNotifySettings(ctx, s.copy(on = s.on + (NType.BACKUP_OK to false)))
+        Notifier.evaluate(ctx, data(), today, listOf(Notify.backupDone(today)), scan = false)
+        assertTrue(shown(ctx).isEmpty())
+    }
+
+    @Test fun testNoticeSaysWhenAndroidBlocks() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        assertTrue(Notifier.test(ctx))
+        assertEquals(1, shown(ctx).size)
+        shadowOf(ctx.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
+        assertFalse(Notifier.test(ctx))
+    }
+
+    @Test fun staleBackgroundRun() {
+        val now = 100L * 3_600_000L
+        assertTrue(Notify.stale(0L, now))
+        assertTrue(Notify.stale(now - 9 * 3_600_000L, now))
+        assertFalse(Notify.stale(now - 4 * 3_600_000L, now))
+    }
 }

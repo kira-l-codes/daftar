@@ -35,7 +35,7 @@ object Notifier {
     private fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         for (t in NType.values()) {
-            val importance = if (t == NType.DAILY) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT
+            val importance = if (t == NType.DAILY || t == NType.BACKUP_OK) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT
             nm.createNotificationChannel(NotificationChannel(channelId(t), t.title, importance))
         }
     }
@@ -85,10 +85,18 @@ object Notifier {
         }
     }
 
-    fun test(context: Context) {
+    /** Sends the test notice. Returns false (and posts nothing) when Android blocks notifications, so the screen can say so. */
+    fun test(context: Context): Boolean {
+        val app = context.applicationContext
+        if (!enabledBySystem(app)) return false
         val a = Alert(NType.DEBT, "test", "دين بيستحق بكرة", "تجربة: أحمد، لي عنده \$50", "عندك دين بيستحق بكرة")
-        post(context.applicationContext, a, Store.notifySettings(context.applicationContext))
+        post(app, a, Store.notifySettings(app))
+        return true
     }
+
+    /** True when Android lets the app run freely in the background (no battery restriction). */
+    fun unrestricted(context: Context): Boolean =
+        context.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) ?: true
 }
 
 /**
@@ -97,6 +105,7 @@ object Notifier {
  */
 class NotifyWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
+        Store.setNotifyLastRun(applicationContext, System.currentTimeMillis())
         if (AppState.foreground) return Result.success()
         if (!Notify.awake(LocalDateTime.now().hour)) return Result.success()
         val app = applicationContext

@@ -85,6 +85,8 @@ object Store {
     fun setNotifySeen(context: Context, v: Set<String>) = prefs(context).edit().putStringSet("notify.seen", v).apply()
     fun notifySeeded(context: Context): Boolean = prefs(context).getBoolean("notify.seeded", false)
     fun setNotifySeeded(context: Context) = prefs(context).edit().putBoolean("notify.seeded", true).apply()
+    fun notifyLastRun(context: Context): Long = prefs(context).getLong("notify.lastRun", 0L)
+    fun setNotifyLastRun(context: Context, ms: Long) = prefs(context).edit().putLong("notify.lastRun", ms).apply()
     fun notifyAsked(context: Context): Boolean = prefs(context).getBoolean("notify.asked", false)
     fun setNotifyAsked(context: Context) = prefs(context).edit().putBoolean("notify.asked", true).apply()
 

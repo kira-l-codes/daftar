@@ -61,6 +61,8 @@ class BackupWorker(context: Context, params: WorkerParameters) : Worker(context,
             DriveApi.uploadAndPrune(token, CopyKind.AUTO, Ledger.encode(data), now)
             Store.setDriveLastMs(app, now)
             Store.setDriveReconnect(app, false)
+            val today = java.time.LocalDate.now()
+            Notifier.evaluate(app, data, today, listOf(Notify.backupDone(today)), scan = false)
             Result.success()
         } catch (e: DriveApi.DriveException) {
             if (e.code == 401 || e.code == 403) { needsReconnect(app); Result.success() } else again()
