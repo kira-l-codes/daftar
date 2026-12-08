@@ -158,6 +158,7 @@ sealed interface Route {
     data class GoalView(val id: String) : Route
     data object Updates : Route
     data object Notifications : Route
+    data object Crash : Route
 }
 
 /** The menu row under "الإشعارات": how many kinds are on, or that Android blocks them. */
@@ -236,6 +237,9 @@ fun DaftarScreen(
     restoreSafety: Boolean = false,
     themeMode: ThemeMode = DefaultTheme.mode,
     onThemeMode: (ThemeMode) -> Unit = {},
+    crashReport: String? = null,
+    onCrashShare: () -> Unit = {},
+    onCrashDelete: () -> Unit = {},
 ) {
     val dark = resolveDark(themeMode)
     Theme.dark = dark
@@ -263,7 +267,7 @@ fun DaftarScreen(
             is Route.PersonPage -> Route.Debts
             Route.Reports -> reportsBack
             is Route.GoalEdit, is Route.GoalView -> Route.Goals
-            Route.Updates, Route.Notifications -> Route.Menu
+            Route.Updates, Route.Notifications, Route.Crash -> Route.Menu
             Route.Menu -> menuBack
             is Route.TxEdit -> txBack
             Route.Rate -> rateBack
@@ -373,6 +377,7 @@ fun DaftarScreen(
                             onRate = { rateBack = Route.Menu; route = Route.Rate },
                             driveConnected = driveConnected, driveEmail = driveEmail, driveLastMs = driveLastMs, driveBusy = driveBusy, driveReconnect = driveReconnect,
                             onDriveConnect = onDriveConnect, onDriveDisconnect = onDriveDisconnect, onDriveBackup = onDriveBackup, onDriveRestore = onDriveRestore,
+                            crashSummary = if (crashReport != null) "في تقرير محفوظ" else "ما في تقرير", onCrash = { route = Route.Crash },
                         )
                         Route.FinReports -> FinanceReportsScreen(data = data, today = today, onBack = { route = Route.Home })
                         Route.Stats -> StatsScreen(data = data, today = today, onBack = { route = Route.Home })
@@ -392,6 +397,9 @@ fun DaftarScreen(
                         Route.Notifications -> NotificationsScreen(
                             settings = notifySettings, systemAllowed = notifyAllowed, onChange = onNotifySettings,
                             onAllow = onNotifyAllow, onTest = onNotifyTest, onBack = { route = Route.Menu },
+                        )
+                        Route.Crash -> CrashReportScreen(
+                            report = crashReport, onShare = onCrashShare, onDelete = onCrashDelete, onBack = { route = Route.Menu },
                         )
                         Route.Updates -> UpdatesScreen(
                             state = updates, auto = updateAuto, currentVersion = currentVersion, onAuto = onUpdateAuto,
@@ -912,6 +920,7 @@ private fun MenuScreen(
     onStatementPdf: (String) -> Unit, today: () -> LocalDate, onRate: () -> Unit = {},
     driveConnected: Boolean = false, driveEmail: String = "", driveLastMs: Long = 0L, driveBusy: Boolean = false, driveReconnect: Boolean = false,
     onDriveConnect: () -> Unit = {}, onDriveDisconnect: () -> Unit = {}, onDriveBackup: () -> Unit = {}, onDriveRestore: () -> Unit = {},
+    crashSummary: String = "", onCrash: () -> Unit = {},
 ) {
     var disconnecting by remember { mutableStateOf(false) }
     var settingUp by remember { mutableStateOf(false) }
@@ -993,7 +1002,8 @@ private fun MenuScreen(
             Column {
                 MenuRow("الإشعارات", notifySummary, onNotifications); Hairline()
                 ToggleRow("الأصوات", "نقرة خفيفة وصوت للحفظ والحذف، بتسكت مع وضع الصامت", soundsOn, onSoundsOn); Hairline()
-                MenuRow("تحديث التطبيق", if (hasUpdate) "في نسخة جديدة" else "الإصدار $version", onUpdates)
+                MenuRow("تحديث التطبيق", if (hasUpdate) "في نسخة جديدة" else "الإصدار $version", onUpdates); Hairline()
+                MenuRow("تقرير الأعطال", crashSummary, onCrash)
             }
         }
         Text(

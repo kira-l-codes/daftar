@@ -13,6 +13,7 @@ A simple Arabic ledger for tracking who owes you and who you owe. Android app, w
 - Backup to Google Drive (hidden app folder, one-time link, daily automatic copy (only the latest 7 are kept), "back up now", restore on a new phone, safety copy before every restore). Privacy policy: https://kira-l-codes.github.io/privacy.html
 - Backup to a JSON file, restore from one (with a preview), export all entries as CSV. The home screen shows a red line when a backup is overdue.
 - Optional app lock: a PIN (4-8 digits, stored as a salted hash) or the fingerprint. Off by default.
+- Local crash reports: if the app crashes, a screen in its own process offers to share a small technical report by hand (error type and its place in the code, app and Android versions, phone model; never amounts or names). The saved report also sits in the settings under "تقرير الأعطال". Nothing is sent by itself; no new permissions.
 - Single user, all data stays on the phone. No accounts, ads or analytics.
 - Checks GitHub Releases for a newer version every time the app opens and installs it in place.
 

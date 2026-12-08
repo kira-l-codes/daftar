@@ -4,3 +4,8 @@
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
 # WorkManager builds BackupWorker by name from its class and (Context, WorkerParameters) constructor.
 -keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
+
+# Crash reports (1.16.0) read the app's own frames: keep the names and the file/line readable.
+# keepnames does not stop shrinking or optimization of what is unused; the classes below are all used.
+-keepnames class com.kiralcodes.daftar.** { *; }
+-keepattributes SourceFile,LineNumberTable

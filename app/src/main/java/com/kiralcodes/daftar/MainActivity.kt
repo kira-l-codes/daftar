@@ -34,6 +34,7 @@ class MainActivity : FragmentActivity() {
     private var notifySettings by mutableStateOf(NotifySettings())
     private var notifyAllowed by mutableStateOf(true)
     private var themeMode by mutableStateOf(ThemeMode.AUTO)
+    private var crashTick by mutableStateOf(0)
     private var stoppedAt = 0L
     private var pdfPerson: Person? = null
     private var driveConnected by mutableStateOf(false)
@@ -306,6 +307,8 @@ class MainActivity : FragmentActivity() {
         // The daily worker may have saved a copy while the app was closed.
         driveLastMs = Store.driveLastMs(applicationContext)
         driveReconnect = Store.driveReconnect(applicationContext)
+        // A crash may have been reported while the app was closed.
+        crashTick++
     }
 
     override fun onStop() {
@@ -359,6 +362,7 @@ class MainActivity : FragmentActivity() {
             var backupRemind by remember { mutableStateOf(Store.backupRemind(appContext)) }
             var soundsOn by remember { mutableStateOf(Store.soundsOn(appContext)) }
             var lastCur by remember { mutableStateOf(Store.lastCur(appContext)) }
+            val crashReport = remember(crashTick) { CrashStore.load(appContext) }
             current = data
             fun apply(next: LedgerData) {
                 SoundLogic.forChange(data, next)?.let { Sounds.event(appContext, it) }
@@ -442,6 +446,9 @@ class MainActivity : FragmentActivity() {
                     lockOn = lockOn,
                     bioOn = bioOn,
                     bioAvailable = bioAvailable(),
+                    crashReport = crashReport,
+                    onCrashShare = { crashReport?.let { share(it) } },
+                    onCrashDelete = { CrashStore.clear(appContext); crashTick++ },
                     onSetLock = { pin ->
                         val salt = LockLogic.newSalt()
                         Store.setLock(appContext, salt, LockLogic.hash(pin, salt))

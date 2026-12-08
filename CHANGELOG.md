@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.0 (2026-12-08)
+
+- Crash reports that stay on the phone. If the app ever crashes, the report is written on the phone at that moment and a small screen opens in its own process, offering to share the report by hand (WhatsApp and so on). That works even when the app itself cannot reopen.
+- The report is technical only: the error type and its place in the code, the app version, the phone model and the Android version. Never an amount, a name or anything from the ledger, and nothing is sent anywhere by itself.
+- The saved report is kept in the settings under "تقرير الأعطال": read it, share it or delete it.
+- No new permissions, no server. The crash screen stops opening after three crashes in two minutes so it cannot loop, and it falls back to plain text so it cannot crash itself.
+- The settings menu gained the "تقرير الأعطال" row; every other screen is unchanged (the test run compares the light pictures byte for byte).
+
 ## 1.15.0 (2026-12-08)
 
 - Account card colours. When you add or edit an account there is a new "لون البطاقة" row with 10 ready colours; the chosen one shows a tick. The card, its dot in the lists and the account chips use it. All the colours read well in light and in dark

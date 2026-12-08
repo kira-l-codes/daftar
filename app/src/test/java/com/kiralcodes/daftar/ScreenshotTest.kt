@@ -306,4 +306,38 @@ class ScreenshotTest {
     @Test fun accountColorsEditPicked() { show(coloredData, route = Route.AccountEdit("a1"), day = finDay); shoot("141-account-colors-edit") }
     @Test fun accountColorsEditOld() { show(coloredData, route = Route.AccountEdit("a3"), day = finDay); shoot("142-account-colors-edit-old") }
     @Test fun accountColorsNew() { show(coloredData, route = Route.AccountEdit(null), day = finDay); shoot("143-account-colors-new") }
+
+    // ---------- crash report (1.16.0) ----------
+    private val crashSample = CrashLogic.report(
+        IllegalStateException().apply {
+            stackTrace = arrayOf(
+                StackTraceElement("com.kiralcodes.daftar.FinanceKt", "saveMovement", "Finance.kt", 812),
+                StackTraceElement("com.kiralcodes.daftar.MainActivity", "apply", "MainActivity.kt", 365),
+            )
+        },
+        CrashLogic.Meta("1.16.0", 27, "samsung SM-A525F", "14", 34, 1733755845000L, ZoneId.of("Asia/Beirut")),
+        "main",
+    )
+    @Test fun crashReportPage() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            DaftarScreen(data = data, onChange = {}, today = today, initialRoute = Route.Crash, currentVersion = "1.16.0", crashReport = crashSample)
+        }
+        compose.mainClock.advanceTimeBy(500)
+        shoot("144-crash-report")
+    }
+    @Test fun crashReportEmpty() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            DaftarScreen(data = data, onChange = {}, today = today, initialRoute = Route.Crash, currentVersion = "1.16.0")
+        }
+        compose.mainClock.advanceTimeBy(500)
+        shoot("145-crash-none")
+    }
+    @Test fun crashDialog() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { CrashDialogScreen(report = crashSample) }
+        compose.mainClock.advanceTimeBy(500)
+        shoot("146-crash-dialog")
+    }
 }
