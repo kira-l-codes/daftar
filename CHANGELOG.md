@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0 (2026-12-09)
+
+- The add and edit movement screen is redesigned. The amount sits in a large panel tinted by the type (green for income, red for expense, dark for transfer) with the calculator line and the currency switch inside it. The selected tab fills with its colour. A clear filled "حفظ" button sits in the top corner next to the title.
+- The most-used categories show their icons. The keypad has a wide key at the bottom: "=" while a sum is typed, "حفظ" otherwise, so the fast path is amount, category, save. The operator keys take the type's tint.
+- Nothing else changed: calculator, currency switch, account, category, income link, the below-zero warning, light and dark, Western digits. Dollars and lira are still never mixed.
+
 ## 1.18.2 (2026-12-09)
 
 - Notifications you can check: the notifications page now opens with a status block: whether Android allows notifications, whether the battery setting may delay the background check (with a button that opens Android's battery list), and the time of the last background check. A red line means something is likely stopping notices.

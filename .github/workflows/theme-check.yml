@@ -86,10 +86,12 @@ jobs:
           cats = {"100-six-home.png", "101-six-movements.png", "105-six-stats-spending.png", "106-six-stats-reports.png", "107-six-budgets.png", "116-heavy-movements.png", "118-huge-lira-home.png", "36-edit-expense.png", "37-categories.png", "40-all-movements.png", "43-account-details.png", "52-budgets.png", "55-goal-new.png", "58-movements-goal.png", "64-movements-with-debts.png", "65-home-debts-card.png", "71-search-results.png", "72-search-filter-sheet.png", "81-stats-spending.png", "92-recurring-new.png"}
           # 1.17.1: the drawer gained the "الفئات" row. The category sheet bottom row also gained "تعديل الفئات" (already in cats above), and the icon library groups were fixed (same screens as 1.17.0). Checked by eye: 82 and 112 differ only in the "عمل حر" income icon (money bag -> laptop, on purpose).
           drawer = {"42-drawer.png", "57-drawer.png", "93-drawer-recurring.png", "82-stats-reports.png", "112-six-account.png"}
+          # 1.19.0: the add / edit movement screen was redesigned (type-coloured tabs and amount panel, a filled save button, icons on the most-used chips, a wide "=" / save key). Only the four add / edit movement pictures change.
+          addmove = {"33-add-expense.png", "34-add-income.png", "35-add-transfer.png", "36-edit-expense.png"}
           alld = [f for f in both if h(f"{t}/before/{f}") != h(f"{t}/after/{f}")]
-          diff = [f for f in alld if f not in settings and f not in notifypage and f not in clock and f not in cats and f not in drawer]
+          diff = [f for f in alld if f not in settings and f not in notifypage and f not in clock and f not in cats and f not in drawer and f not in addmove]
           print(f"### Light screens: {len(both)} compared, {len(both) - len(alld)} identical, {len(alld) - len(diff)} changed as expected (account form, settings menu, clock digits), {len(diff)} other differences, {len(b - a)} only before, {len(a - b)} only after")
-          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "NOTIFY PAGE (1.18.2 status block)" if f in notifypage else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DRAWER (1.17.1 الفئات row)" if f in drawer else "DIFF", f)
+          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "NOTIFY PAGE (1.18.2 status block)" if f in notifypage else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DRAWER (1.17.1 الفئات row)" if f in drawer else "ADD MOVEMENT (1.19.0 redesign)" if f in addmove else "DIFF", f)
           for f in sorted(b - a): print("MISSING after", f)
           sys.exit(1 if diff or (b - a) or not both else 0)
           PY

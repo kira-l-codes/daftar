@@ -110,3 +110,7 @@
 - Diagnosis from the code, not from the phone: the only paths that post are debt due dates, budgets at 80%, repeating movements, the optional evening reminder and Drive copy failure. A successful Drive copy posted nothing by design (1.13.0), which looked like a bug. Background work is WorkManager (no exact alarm permission is used or needed), so Samsung battery restriction can delay it; the first scan on a phone also stays silent on purpose.
 - Added: a status block on the notifications page (permission, battery, last background run), a test button that reports a block, and a quiet low-importance "copy saved" notice, once a day, switchable. The last-run time is written at the start of every background run and kept on the phone only.
 
+
+## 1.19.0: add movement screen redesign
+
+Kira asked for a more beautiful and more practical entry screen (2026-12-09), designed first on Stitch and approved. The logic is untouched: only the layout of `TxEditor` changed. The type colour now fills the selected tab, the amount panel and the save button, so the type is clear before the amount is typed. The bottom key is "=" while a sum is open and "حفظ" otherwise: the fastest path is amount, a most-used category, save. The save button keeps its test tag `save-record`.

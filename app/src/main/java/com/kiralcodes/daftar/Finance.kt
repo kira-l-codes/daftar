@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -1272,18 +1273,21 @@ private fun PickBox(label: String, modifier: Modifier, icon: String? = null, onC
 }
 
 @Composable
-internal fun SmallChip(text: String, on: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.hard(if (on) D.Ink else D.Low, shadow = 0.dp, radius = 18.dp, thick = 1.5.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
-    ) { Label(text, if (on) Theme.OnAccent else D.OnSurface, 13.sp, FontWeight.Bold) }
+internal fun SmallChip(text: String, on: Boolean, icon: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.hard(if (on) D.Ink else D.Low, shadow = 0.dp, radius = 18.dp, thick = 1.5.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) CatIcon(icon, if (on) Theme.OnAccent else D.OnVariant, 16.dp)
+        Label(text, if (on) Theme.OnAccent else D.OnSurface, 13.sp, FontWeight.Bold)
+    }
 }
 
 @Composable
-private fun Key(k: String, modifier: Modifier, onPress: () -> Unit) {
+private fun Key(k: String, modifier: Modifier, tint: Color = Color.Unspecified, onPress: () -> Unit) {
     val op = k == "÷" || k == "×" || k == "-" || k == "+"
     Box(
-        modifier.height(49.dp).hard(if (op) D.Container else Theme.Raised).clickable(onClick = onPress),
+        modifier.height(50.dp).hard(if (op) tint.copy(alpha = 0.22f).compositeOver(D.Container) else Theme.Raised).clickable(onClick = onPress),
         contentAlignment = Alignment.Center,
     ) {
         if (k == "⌫") BackspaceIcon() else Text(k, color = D.OnSurface, fontFamily = Display, fontSize = if (op) 20.sp else 22.sp, fontWeight = FontWeight.SemiBold)
@@ -1364,16 +1368,26 @@ internal fun TxEditor(
     Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             IconBox(onClose) { CloseIcon() }
-            if (existing != null) IconBox({ confirmDelete = true }) { TrashGlyph() }
-            IconBox({ ok() }, tag = "save-record") { CheckIcon() }
+            Label(if (existing != null) "تعديل الحركة" else "حركة جديدة", D.OnSurface, 17.sp, FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (existing != null) IconBox({ confirmDelete = true }) { TrashGlyph() }
+                Row(
+                    Modifier.height(40.dp).hard(accent, radius = 10.dp).clickable { ok() }.testTag("save-record").padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Glyph(18.dp, Theme.OnAccent) { u, c, w -> line(c, w * 1.4f, u, 4f, 12.5f, 9.5f, 18f); line(c, w * 1.4f, u, 9.5f, 18f, 20f, 6.5f) }
+                    Label("حفظ", Theme.OnAccent, 15.sp, FontWeight.Bold)
+                }
+            }
         }
         Rule()
         Row(Modifier.fillMaxWidth().padding(16.dp).hard(D.Low).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             listOf(TxKind.INCOME to "دخل", TxKind.EXPENSE to "مصروف", TxKind.TRANSFER to "تحويل").forEach { (k, label) ->
                 val on = k == kind
-                val color = if (!on) D.OnVariant else when (k) { TxKind.EXPENSE, TxKind.GOAL -> D.Red; TxKind.INCOME -> D.Green; TxKind.TRANSFER -> D.Ink }
+                val fill = when (k) { TxKind.EXPENSE, TxKind.GOAL -> D.Red; TxKind.INCOME -> D.Green; TxKind.TRANSFER -> D.Ink }
+                val color = if (on) Theme.OnAccent else D.OnVariant
                 Box(
-                    Modifier.weight(1f).height(40.dp).clip(D.Cell).then(if (on) Modifier.background(D.Surface).border(1.dp, D.Outline, D.Cell) else Modifier)
+                    Modifier.weight(1f).height(42.dp).clip(D.Cell).then(if (on) Modifier.background(fill) else Modifier)
                         .clickable {
                             if ((k == TxKind.INCOME) != (kind == TxKind.INCOME)) cat = ""
                             kind = k; error = ""
@@ -1382,7 +1396,7 @@ internal fun TxEditor(
                 ) { Label(label, color, 15.sp, FontWeight.SemiBold) }
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).hard(accent.copy(alpha = 0.16f).compositeOver(D.Surface)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             val shown = Calc.display(expr)
             LtrText(shown, accent, if (shown.length > 16) 30.sp else if (shown.length > 10) 40.sp else 56.sp, FontWeight.Bold)
             if (Calc.hasOperator(expr)) {
@@ -1391,7 +1405,6 @@ internal fun TxEditor(
             Spacer(Modifier.height(10.dp))
             CurToggle(cur) { cur = it }
         }
-        Rule()
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (kind == TxKind.TRANSFER) {
                 PickBox("من: " + accLabel(acc), Modifier.fillMaxWidth()) { pickAcc = 1 }
@@ -1405,7 +1418,7 @@ internal fun TxEditor(
                 val inKind = if (kind == TxKind.INCOME) TxKind.INCOME else TxKind.EXPENSE
                 Label("الأكثر استخداماً", D.OnVariant, 12.sp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Finance.mostUsed(data.txs, inKind, data.cats, 4).forEach { id -> SmallChip(Cats.chipName(id, data.cats), cat == id) { cat = id } }
+                    Finance.mostUsed(data.txs, inKind, data.cats, 4).forEach { id -> SmallChip(Cats.chipName(id, data.cats), cat == id, icon = Cats.icon(id, data.cats)) { cat = id } }
                 }
             }
             val linkChoices = if (kind == TxKind.EXPENSE || kind == TxKind.TRANSFER) Trail.choices(data, existing?.id ?: "", cur, date.toString()) else emptyList()
@@ -1439,8 +1452,11 @@ internal fun TxEditor(
             Column(Modifier.fillMaxWidth().background(D.Low).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(listOf("7", "8", "9", "÷"), listOf("4", "5", "6", "×"), listOf("1", "2", "3", "-"), listOf(".", "0", "⌫", "+")).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { k -> Key(k, Modifier.weight(1f)) { expr = Calc.press(expr, k); error = "" } }
+                        row.forEach { k -> Key(k, Modifier.weight(1f), accent) { expr = Calc.press(expr, k); error = "" } }
                     }
+                }
+                Box(Modifier.fillMaxWidth().height(48.dp).hard(accent, radius = 10.dp).clickable { ok() }.testTag("key-equals"), contentAlignment = Alignment.Center) {
+                    Text(if (Calc.hasOperator(expr)) "=" else "حفظ", color = Theme.OnAccent, fontFamily = Display, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
