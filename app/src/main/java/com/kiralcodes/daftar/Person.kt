@@ -119,7 +119,7 @@ internal fun PersonView(
                     ActionButton("+", "رجّعلي", AddGreenBg, D.Green, AddGreenText, Modifier.weight(1f)) { onAdd(DebtKind.GOT) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ActionButton(null, "تسديد", D.Low, D.Outline, D.OnSurface, Modifier.weight(1f), icon = { CheckIcon() }, onClick = onSettle)
+                    ActionButton(null, "تسديد", D.Low, D.Outline, D.OnSurface, Modifier.weight(1f), icon = { PersonCheckIcon() }, onClick = onSettle)
                     ActionButton(null, "تذكير واتساب", D.Low, D.Outline, D.OnSurface, Modifier.weight(1.1f), icon = { WhatsAppIcon() }, onClick = onWhatsApp)
                     Box(Modifier.size(44.dp).hard(D.Low).clickable(onClick = onStatement), contentAlignment = Alignment.Center) { ShareIcon() }
                 }
@@ -293,7 +293,7 @@ private fun TrashIcon() {
 }
 
 @Composable
-private fun CheckIcon() {
+private fun PersonCheckIcon() {
     Canvas(Modifier.size(18.dp)) {
         val u = size.width / 24f
         val c = D.OnSurface
