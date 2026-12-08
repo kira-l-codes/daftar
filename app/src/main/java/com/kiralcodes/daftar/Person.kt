@@ -46,10 +46,10 @@ import java.time.LocalDate
  * header, one balance card per currency, balance chart, entries by month, and the action bar.
  * Colors and sizes come from [D] (the home design tokens). The add buttons use the design's light green and light red.
  */
-private val AddGreenBg = Color(0xFFADEEC7)
-private val AddGreenText = Color(0xFF002112)
-private val AddRedBg = Color(0xFFFFDAD6)
-private val AddRedText = Color(0xFF410002)
+private val AddGreenBg: Color get() = if (Theme.dark) Color(0xFF2B3926) else Color(0xFFADEEC7)
+private val AddGreenText: Color get() = if (Theme.dark) Color(0xFFC3E8AC) else Color(0xFF002112)
+private val AddRedBg: Color get() = if (Theme.dark) Color(0xFF45282A) else Color(0xFFFFDAD6)
+private val AddRedText: Color get() = if (Theme.dark) Color(0xFFFFB9AA) else Color(0xFF410002)
 internal val Months = listOf("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")
 
 /** "24/05/2024": day/month/year, Western digits. Falls back to the stored text for a bad date. */
@@ -156,12 +156,12 @@ internal fun PersonView(
                     Modifier.fillMaxWidth().clip(D.Cell).background(D.Ink).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Label("تم حذف القيد", Color.White, 15.sp, modifier = Modifier.weight(1f))
-                    Text("تراجع", color = Color.White, fontFamily = Display, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                    Label("تم حذف القيد", Theme.OnAccent, 15.sp, modifier = Modifier.weight(1f))
+                    Text("تراجع", color = Theme.OnAccent, fontFamily = Display, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                         onChange(data.copy(entries = data.entries + e))
                         undoEntry = null
                     }.padding(6.dp))
-                    Text("✕", color = Color(0xFFB9B2A6), fontSize = 15.sp, modifier = Modifier.clickable { undoEntry = null }.padding(6.dp))
+                    Text("✕", color = if (Theme.dark) Color(0xFF6B6154) else Color(0xFFB9B2A6), fontSize = 15.sp, modifier = Modifier.clickable { undoEntry = null }.padding(6.dp))
                 }
             }
         }
@@ -214,7 +214,7 @@ private fun EntriesCard(list: List<Entry>, accounts: List<Account>, today: () ->
                 lastMonth = month
                 Label(arabicMonth(e.d), D.OnVariant, 12.sp, FontWeight.Medium, Modifier.padding(top = 14.dp, bottom = 8.dp))
             }
-            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).hard(Color.White)) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).hard(Theme.Raised)) {
                 EntryRow(e, accounts, today, onEdit, onLink, onDelete)
             }
         }

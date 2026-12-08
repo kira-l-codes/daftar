@@ -14,6 +14,7 @@ import kotlin.concurrent.thread
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ class MainActivity : FragmentActivity() {
     private var recurringTick by mutableStateOf(0)
     private var notifySettings by mutableStateOf(NotifySettings())
     private var notifyAllowed by mutableStateOf(true)
+    private var themeMode by mutableStateOf(ThemeMode.AUTO)
     private var stoppedAt = 0L
     private var pdfPerson: Person? = null
     private var driveConnected by mutableStateOf(false)
@@ -334,6 +336,7 @@ class MainActivity : FragmentActivity() {
         driveReconnect = Store.driveReconnect(appContext)
         if (driveConnected) BackupScheduler.enable(appContext)
         notifySettings = Store.notifySettings(appContext)
+        themeMode = Store.themeMode(appContext)
         NotifyScheduler.sync(appContext)
         if (android.os.Build.VERSION.SDK_INT >= 33 && !Store.notifyAsked(appContext) && !Notifier.enabledBySystem(appContext)) {
             Store.setNotifyAsked(appContext)
@@ -342,6 +345,13 @@ class MainActivity : FragmentActivity() {
         locked = lockOn
         ScreenSecurity.apply(window, lockOn)
         setContent {
+            val darkNow = resolveDark(themeMode)
+            androidx.compose.runtime.SideEffect {
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable((if (darkNow) androidx.compose.ui.graphics.Color(0xFF161310) else androidx.compose.ui.graphics.Color(0xFFFBF8F2)).toArgb()))
+                val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = !darkNow
+                bars.isAppearanceLightNavigationBars = !darkNow
+            }
             var data by remember { mutableStateOf(Store.load(appContext).let { d -> Recurrence.run(d, LocalDate.now()).also { if (it !== d) Store.save(appContext, it) } }) }
             val reload = recurringTick
             androidx.compose.runtime.LaunchedEffect(reload) { if (reload > 0) data = Store.load(appContext) }
@@ -361,6 +371,7 @@ class MainActivity : FragmentActivity() {
                 val canBio = bioOn && bioAvailable()
                 androidx.compose.runtime.LaunchedEffect(canBio) { if (canBio) showBiometric() }
                 LockScreen(
+                    themeMode = themeMode,
                     onUnlock = { pin ->
                         val now = System.currentTimeMillis()
                         if (LockLogic.remainingMs(Store.lockFails(appContext), Store.lockLastFailMs(appContext), now) > 0) {
@@ -422,6 +433,8 @@ class MainActivity : FragmentActivity() {
                     onNotifySettings = { n -> notifySettings = n; Store.setNotifySettings(appContext, n); NotifyScheduler.sync(appContext) },
                     onNotifyAllow = { allowNotifications() },
                     onNotifyTest = { Notifier.test(appContext) },
+                    themeMode = themeMode,
+                    onThemeMode = { m -> themeMode = m; Store.setThemeMode(appContext, m) },
                     soundsOn = soundsOn,
                     onSoundsOn = { on -> soundsOn = on; Store.setSoundsOn(appContext, on); if (on) Sounds.event(appContext, Sfx.SAVE) },
                     lastCur = lastCur,

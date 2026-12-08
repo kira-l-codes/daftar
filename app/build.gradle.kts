@@ -31,8 +31,8 @@ android {
         applicationId = "com.kiralcodes.daftar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "1.13.0"
+        versionCode = 25
+        versionName = "1.14.0"
     }
 
     if (!keystoreProperties.isEmpty) {
@@ -101,6 +101,9 @@ kotlin {
 
 // Robolectric on JDK 17+ has to reach into jdk.internal.access to fake file descriptors.
 tasks.withType<Test>().configureEach {
+    // Screen-capture runs: -PdaftarTheme=dark draws the dark look, -PscreensDir=... picks where the PNGs go.
+    providers.gradleProperty("daftarTheme").orNull?.let { systemProperty("daftar.theme", it) }
+    providers.gradleProperty("screensDir").orNull?.let { systemProperty("screens.dir", it) }
     jvmArgs(
         "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
         "--add-opens=java.base/java.lang=ALL-UNNAMED",

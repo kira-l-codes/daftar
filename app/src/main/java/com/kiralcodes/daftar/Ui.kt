@@ -84,18 +84,56 @@ val Display: FontFamily = FontFamily(
     },
 )
 
-object Palette {
-    val Bg = Color(0xFFFCF7F1)
-    val Card = Color(0xFFFAF3EC)
-    val Ink = Color(0xFF1A1713)
-    val Muted = Color(0xFF6F665A)
-    val Line = Color(0xFFD9CCBA)
-    val Chip = Color(0xFFEFE5D7)
-    val Green = Color(0xFF4D6540)
-    val GreenSoft = Color(0xFFE4EBDC)
-    val Red = Color(0xFFA23C2B)
-    val RedSoft = Color(0xFFF3DFD8)
+/** Dark mode is a global switch the root composables set; every colour below reads it, so a change repaints everything. */
+object Theme {
+    var dark by mutableStateOf(false)
+    /** White-on-ink in light. In dark, ink is cream, so the text and icons on an ink fill turn dark. */
+    val OnAccent: Color get() = if (dark) Color(0xFF161310) else Color.White
+    val OnAccentSoft: Color get() = if (dark) Color(0xFF5A5046) else Color(0xFFD2C5B3)
+    /** The "white" paper of inputs, tabs and tiles. */
+    val Raised: Color get() = if (dark) Color(0xFF2A251F) else Color.White
+    /** Outlines and hard shadows: ink in light, a softer warm line in dark. */
+    val Edge: Color get() = if (dark) Color(0xFF6B6154) else Color(0xFF1A1713)
+    val Highlight: Color get() = if (dark) Color(0xFF5A4A1A) else Color(0xFFF5DF9B)
+    val LbpBlue: Color get() = if (dark) Color(0xFF7DA3D1) else Color(0xFF264B73)
+    val AmberText: Color get() = if (dark) Color(0xFFE5B85C) else Color(0xFF7A5200)
+    val Hint: Color get() = if (dark) Color(0xFF8B8274) else Color(0xFFB0A89C)
 }
+
+object Palette {
+    val Bg: Color get() = if (Theme.dark) Color(0xFF161310) else Color(0xFFFCF7F1)
+    val Card: Color get() = if (Theme.dark) Color(0xFF1F1B17) else Color(0xFFFAF3EC)
+    val Ink: Color get() = if (Theme.dark) Color(0xFFF1E9DC) else Color(0xFF1A1713)
+    val Muted: Color get() = if (Theme.dark) Color(0xFFA89E8F) else Color(0xFF6F665A)
+    val Line: Color get() = if (Theme.dark) Color(0xFF3A332B) else Color(0xFFD9CCBA)
+    val Chip: Color get() = if (Theme.dark) Color(0xFF2B2620) else Color(0xFFEFE5D7)
+    val Green: Color get() = if (Theme.dark) Color(0xFF9CBF86) else Color(0xFF4D6540)
+    val GreenSoft: Color get() = if (Theme.dark) Color(0xFF263122) else Color(0xFFE4EBDC)
+    val Red: Color get() = if (Theme.dark) Color(0xFFE58A76) else Color(0xFFA23C2B)
+    val RedSoft: Color get() = if (Theme.dark) Color(0xFF3B2420) else Color(0xFFF3DFD8)
+}
+
+/** What a screen draws when nobody passes a mode. Always light on a phone; the screen-capture tests can ask for dark with a Gradle property. */
+internal object DefaultTheme { val mode: ThemeMode = if (System.getProperty("daftar.theme") == "dark") ThemeMode.DARK else ThemeMode.LIGHT }
+
+/** Which look the user picked in settings. */
+enum class ThemeMode(val id: String, val label: String) {
+    AUTO("auto", "تلقائي"), LIGHT("light", "فاتح"), DARK("dark", "داكن");
+    companion object { fun of(id: String?): ThemeMode = entries.firstOrNull { it.id == id } ?: AUTO }
+}
+
+@Composable
+internal fun resolveDark(mode: ThemeMode): Boolean = when (mode) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.AUTO -> androidx.compose.foundation.isSystemInDarkTheme() }
+
+/** The Material scheme dialogs and pickers read. Light is exactly what the app always used. */
+@Composable
+internal fun daftarColorScheme(dark: Boolean, lockStyle: Boolean = false) =
+    if (dark) androidx.compose.material3.darkColorScheme(
+        primary = Palette.Ink, onPrimary = Theme.OnAccent, surface = Palette.Bg, surfaceContainerHigh = Palette.Card, surfaceContainerHighest = Palette.Chip, surfaceContainer = Palette.Card,
+        onSurface = Palette.Ink, onSurfaceVariant = Palette.Muted, background = Palette.Bg, onBackground = Palette.Ink, outline = Palette.Line, outlineVariant = Palette.Line,
+        secondaryContainer = Palette.Chip, onSecondaryContainer = Palette.Ink, surfaceVariant = Palette.Chip,
+    )
+    else lightColorScheme(primary = Palette.Ink, onPrimary = Color.White, surface = if (lockStyle) Color.White else Palette.Bg, surfaceContainerHigh = if (lockStyle) Color.White else Palette.Bg)
 
 sealed interface Route {
     /** The new home: accounts, month summary, last movements, debts card. */
@@ -196,7 +234,11 @@ fun DaftarScreen(
     onDriveCopyPick: (DriveCopy) -> Unit = {},
     onDriveCopiesDismiss: () -> Unit = {},
     restoreSafety: Boolean = false,
+    themeMode: ThemeMode = DefaultTheme.mode,
+    onThemeMode: (ThemeMode) -> Unit = {},
 ) {
+    val dark = resolveDark(themeMode)
+    Theme.dark = dark
     var route by remember { mutableStateOf(initialRoute) }
     var cur by remember { mutableStateOf(initialCur) }
     var dismissedOpen by remember { mutableStateOf(-1) }
@@ -230,8 +272,8 @@ fun DaftarScreen(
     }
     BackHandler(enabled = route != Route.Home) { back() }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = lightColorScheme(primary = Palette.Ink, onPrimary = Color.White, surface = Palette.Bg, surfaceContainerHigh = Palette.Bg)) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, androidx.compose.material3.LocalContentColor provides (if (dark) Palette.Ink else androidx.compose.material3.LocalContentColor.current)) {
+        MaterialTheme(colorScheme = daftarColorScheme(dark)) {
           androidx.compose.material3.ProvideTextStyle(TextStyle(fontFamily = Display)) {
             Box(Modifier.fillMaxSize().background(Palette.Bg)) {
                 AnimatedContent(
@@ -324,7 +366,7 @@ fun DaftarScreen(
                             onUpdates = { route = Route.Updates }, onNotifications = { route = Route.Notifications },
                             notifySummary = notifySummary(notifySettings, notifyAllowed),
                             lastBackupMs = lastBackupMs, backupRemind = backupRemind, onBackupRemind = onBackupRemind,
-                            soundsOn = soundsOn, onSoundsOn = onSoundsOn,
+                            soundsOn = soundsOn, onSoundsOn = onSoundsOn, themeMode = themeMode, onThemeMode = onThemeMode,
                             lockOn = lockOn, bioOn = bioOn, bioAvailable = bioAvailable,
                             onSetLock = onSetLock, onClearLock = onClearLock, onBioOn = onBioOn,
                             onStatementPdf = onStatementPdf, today = today,
@@ -367,7 +409,7 @@ fun DaftarScreen(
                                 Text("اختار النسخة اللي بدك ترجّع منها.", color = Palette.Muted, fontSize = 14.sp)
                                 driveCopies.forEach { c ->
                                     Row(Modifier.fillMaxWidth().clickable { pick = c.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(20.dp).clip(CircleShape).border(2.dp, D.Ink, CircleShape).background(if (pick == c.id) D.Green else Color.Transparent))
+                                        Box(Modifier.size(20.dp).clip(CircleShape).border(2.dp, D.Edge, CircleShape).background(if (pick == c.id) D.Green else Color.Transparent))
                                         Spacer(Modifier.width(12.dp))
                                         Text(DriveLogic.copyTitle(c), color = Palette.Ink, fontSize = 16.sp)
                                     }
@@ -418,7 +460,7 @@ internal fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier = M
     val base = modifier.height(48.dp).clip(shape)
     val styled = if (filled) base.background(Palette.Ink) else base.background(Palette.Chip)
     Box(styled.clickable(onClick = onClick).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = if (filled) Color.White else Palette.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = if (filled) Theme.OnAccent else Palette.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -430,7 +472,7 @@ internal fun Segment(options: List<String>, selected: Int, onSelect: (Int) -> Un
             Box(
                 Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Palette.Ink else Color.Transparent).clickable { onSelect(i) },
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = if (on) Color.White else Palette.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
+            ) { Text(label, color = if (on) Theme.OnAccent else Palette.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
         }
     }
 }
@@ -440,7 +482,7 @@ internal fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(18.dp)).background(if (on) Palette.Ink else Palette.Chip).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (on) Color.White else Palette.Ink, fontSize = 14.sp) }
+    ) { Text(label, color = if (on) Theme.OnAccent else Palette.Ink, fontSize = 14.sp) }
 }
 
 @Composable
@@ -853,7 +895,7 @@ internal fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: 
             Text(title, color = Palette.Ink, fontSize = 17.sp)
             if (sub != null) Text(sub, color = Palette.Muted, fontSize = 13.sp)
         }
-        Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = Palette.Green, checkedThumbColor = Color.White))
+        Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = Palette.Green, checkedThumbColor = Theme.OnAccent))
     }
 }
 
@@ -864,6 +906,7 @@ private fun MenuScreen(
     onNotifications: () -> Unit = {}, notifySummary: String = "",
     lastBackupMs: Long, backupRemind: Boolean, onBackupRemind: (Boolean) -> Unit,
     soundsOn: Boolean = true, onSoundsOn: (Boolean) -> Unit = {},
+    themeMode: ThemeMode = DefaultTheme.mode, onThemeMode: (ThemeMode) -> Unit = {},
     lockOn: Boolean, bioOn: Boolean, bioAvailable: Boolean,
     onSetLock: (String) -> Unit, onClearLock: (String) -> Boolean, onBioOn: (Boolean) -> Unit,
     onStatementPdf: (String) -> Unit, today: () -> LocalDate, onRate: () -> Unit = {},
@@ -894,6 +937,13 @@ private fun MenuScreen(
                 }
             }
         }
+        SectionHeader("المظهر")
+        Paper {
+            Column(Modifier.fillMaxWidth().padding(16.dp).testTag("theme-setting")) {
+                Segment(ThemeMode.entries.map { it.label }, themeMode.ordinal, { onThemeMode(ThemeMode.entries[it]) }, Modifier.fillMaxWidth())
+                Text("تلقائي بيتبع إعداد التلفون.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
         SectionHeader("المال")
         Paper {
             MenuRow("سعر الصرف", if (data.rate > 0L) Ledger.group(data.rate) + " ل.ل للدولار" else "غير محدد", onRate)
@@ -913,7 +963,7 @@ private fun MenuScreen(
                     Text("انسخ دفترك على Google Drive تبعك، وارجعه على أي تلفون بتسجيل الدخول. النسخة بتنحفظ بمجلد خاص بالتطبيق، وما حدا غيرك بيوصلها.", color = Palette.Muted, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
                     Box(
-                        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).hard(fill = D.Green, shadow = 3.dp).clickable(enabled = !driveBusy, onClick = onDriveConnect),
+                        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).hard(fill = D.GreenFill, shadow = 3.dp).clickable(enabled = !driveBusy, onClick = onDriveConnect),
                         contentAlignment = Alignment.Center,
                     ) { Text(if (driveBusy) "لحظة..." else "ربط Google Drive", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
                 } else {
@@ -1125,7 +1175,7 @@ private fun UpdatesScreen(
                     Text(UpdateStrings.auto, color = Palette.Ink, fontSize = 17.sp, modifier = Modifier.weight(1f))
                     Switch(
                         checked = auto, onCheckedChange = onAuto,
-                        colors = SwitchDefaults.colors(checkedTrackColor = Palette.Green, checkedThumbColor = Color.White),
+                        colors = SwitchDefaults.colors(checkedTrackColor = Palette.Green, checkedThumbColor = Theme.OnAccent),
                     )
                 }
                 Hairline()
@@ -1152,7 +1202,9 @@ private fun UpdatesScreen(
 
 /** The PIN gate shown instead of the app when the lock is on. Pure UI: the activity owns the check. */
 @Composable
-fun LockScreen(onUnlock: (String) -> Boolean, onFingerprint: (() -> Unit)?, remainingMs: () -> Long = { 0L }) {
+fun LockScreen(onUnlock: (String) -> Boolean, onFingerprint: (() -> Unit)?, remainingMs: () -> Long = { 0L }, themeMode: ThemeMode = DefaultTheme.mode) {
+    val dark = resolveDark(themeMode)
+    Theme.dark = dark
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     var left by remember { mutableStateOf(remainingMs()) }
@@ -1164,8 +1216,8 @@ fun LockScreen(onUnlock: (String) -> Boolean, onFingerprint: (() -> Unit)?, rema
             left = remainingMs()
         }
     }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = lightColorScheme(primary = Palette.Ink, onPrimary = Color.White, surface = Color.White, surfaceContainerHigh = Color.White)) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, androidx.compose.material3.LocalContentColor provides (if (dark) Palette.Ink else androidx.compose.material3.LocalContentColor.current)) {
+        MaterialTheme(colorScheme = daftarColorScheme(dark, lockStyle = true)) {
             Box(Modifier.fillMaxSize().background(Palette.Bg).statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier.padding(36.dp).verticalScroll(rememberScrollState()).fillMaxWidth(),

@@ -61,16 +61,21 @@ import java.time.LocalDate
 
 /** Colors and sizes of the home dashboard, copied from the approved Stitch screen "الرئيسية - لوحة الديون". */
 internal object D {
-    val Surface = Color(0xFFFCF7F1)
-    val Low = Color(0xFFFAF3EC)
-    val Container = Color(0xFFF0E6DA)
-    val Outline = Color(0xFFD2C5B3)
-    val Ink = Color(0xFF1A1713)
-    val OnSurface = Color(0xFF1A1713)
-    val OnVariant = Color(0xFF4F473D)
-    val Green = Color(0xFF4D6540)
-    val Red = Color(0xFFA23C2B)
-    val Track = Color(0xFFE5DCCD)
+    val Surface: Color get() = Palette.Bg
+    val Low: Color get() = Palette.Card
+    val Container: Color get() = if (Theme.dark) Color(0xFF2B2620) else Color(0xFFF0E6DA)
+    val Outline: Color get() = if (Theme.dark) Color(0xFF3F372E) else Color(0xFFD2C5B3)
+    val Ink: Color get() = Palette.Ink
+    val OnSurface: Color get() = Palette.Ink
+    val OnVariant: Color get() = if (Theme.dark) Color(0xFFC9BEAE) else Color(0xFF4F473D)
+    /** Green and red as text, lines and chart marks. Light on dark in dark mode. */
+    val Green: Color get() = Palette.Green
+    val Red: Color get() = Palette.Red
+    /** Green and red as solid fills that carry white text. The same in both looks. */
+    val GreenFill: Color get() = Color(0xFF4D6540)
+    val RedFill: Color get() = Color(0xFFA23C2B)
+    val Track: Color get() = if (Theme.dark) Color(0xFF332D26) else Color(0xFFE5DCCD)
+    val Edge: Color get() = Theme.Edge
     val Radius = 2.dp
     val Cell = RoundedCornerShape(10.dp)
     val Avatar = RoundedCornerShape(14.dp)
@@ -81,8 +86,8 @@ internal object D {
 internal fun Modifier.hard(fill: Color = D.Low, shadow: Dp = 3.dp, radius: Dp = 10.dp, thick: Dp = 2.dp): Modifier {
     val shape = RoundedCornerShape(radius)
     return this
-        .drawBehind { if (shadow.value > 0f) drawRoundRect(D.Ink, topLeft = Offset(shadow.toPx(), shadow.toPx()), size = size, cornerRadius = CornerRadius(radius.toPx())) }
-        .clip(shape).background(fill).border(thick, D.Ink, shape)
+        .drawBehind { if (shadow.value > 0f) drawRoundRect(D.Edge, topLeft = Offset(shadow.toPx(), shadow.toPx()), size = size, cornerRadius = CornerRadius(radius.toPx())) }
+        .clip(shape).background(fill).border(thick, D.Edge, shape)
 }
 
 internal fun tone(balance: Long): Color = if (balance > 0) D.Green else if (balance < 0) D.Red else D.OnVariant
@@ -154,14 +159,14 @@ internal fun GearIcon() {
 
 private enum class PeopleFilter { ALL, OWED, OWE }
 
-private val CardGreen = Color(0xFFD6E8C4)
-private val CardRed = Color(0xFFFFD9D4)
-private val CardAmber = Color(0xFFFFDFA0)
-private val CardPlain = Color(0xFFFFF9F5)
+private val CardGreen: Color get() = if (Theme.dark) Color(0xFF2B3926) else Color(0xFFD6E8C4)
+private val CardRed: Color get() = if (Theme.dark) Color(0xFF45282A) else Color(0xFFFFD9D4)
+private val CardAmber: Color get() = if (Theme.dark) Color(0xFF473A1C) else Color(0xFFFFDFA0)
+private val CardPlain: Color get() = if (Theme.dark) Color(0xFF241F1B) else Color(0xFFFFF9F5)
 private val TagGreen = Color(0xFF5B7048)
 private val TagRed = Color(0xFF9E3B2B)
 private val TagAmber = Color(0xFF7A5200)
-private val TagPlain = Color(0xFFE8E2DC)
+private val TagPlain: Color get() = if (Theme.dark) Color(0xFF3A342D) else Color(0xFFE8E2DC)
 
 internal fun dueText(days: Int): String = when { days < 0 -> "متأخر " + (-days) + " يوم"; days == 0 -> "اليوم"; days == 1 -> "بكرا"; else -> "بعد " + days + " أيام" }
 
@@ -194,7 +199,7 @@ internal fun HomeScreen(
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onMenu), contentAlignment = Alignment.Center) { GearIcon() }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(2.dp).background(D.Ink))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(D.Edge))
             LazyColumn(
                 Modifier.fillMaxSize().testTag("people-list"),
                 contentPadding = PaddingValues(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 120.dp),
@@ -209,14 +214,14 @@ internal fun HomeScreen(
                             listOf(PeopleFilter.ALL to "الكل", PeopleFilter.OWED to "لي", PeopleFilter.OWE to "عليّ").forEach { (f, label) ->
                                 val on = f == filter
                                 Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (on) D.Ink else Color.Transparent).clickable { filter = f }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                                    Label(label, if (on) Color.White else D.OnVariant, 14.sp, FontWeight.Bold)
+                                    Label(label, if (on) Theme.OnAccent else D.OnVariant, 14.sp, FontWeight.Bold)
                                 }
                             }
                         }
                         Row(Modifier.hard(CardPlain, shadow = 2.dp).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             listOf(Cur.USD to "$", Cur.LBP to "ل.ل").forEach { (c, label) ->
                                 val on = c == shownCur
-                                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) CardAmber else Color.Transparent).then(if (on) Modifier.border(1.5.dp, D.Ink, RoundedCornerShape(8.dp)) else Modifier).clickable { onCur(c) }.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) CardAmber else Color.Transparent).then(if (on) Modifier.border(1.5.dp, D.Edge, RoundedCornerShape(8.dp)) else Modifier).clickable { onCur(c) }.padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                                     Label(label, D.Ink, 14.sp, FontWeight.ExtraBold)
                                 }
                             }
@@ -236,7 +241,7 @@ internal fun HomeScreen(
             Box(
                 Modifier.testTag("add-debt-fab").size(68.dp).clip(RoundedCornerShape(34.dp)).background(D.Ink).clickable(onClick = onAdd),
                 contentAlignment = Alignment.Center,
-            ) { Text("+", color = Color.White, fontFamily = Display, fontSize = 36.sp, fontWeight = FontWeight.Light) }
+            ) { Text("+", color = Theme.OnAccent, fontFamily = Display, fontSize = 36.sp, fontWeight = FontWeight.Light) }
         }
     }
 }
@@ -276,10 +281,10 @@ private fun PersonCard(p: Person, entries: List<Entry>, cur: Cur, now: LocalDate
     val settled = b == 0L
     val fill = when { settled -> CardPlain; b < 0 -> CardRed; cur == Cur.LBP -> CardAmber; else -> CardGreen }
     val tag = when { settled -> TagPlain; b < 0 -> TagRed; cur == Cur.LBP -> TagAmber; else -> TagGreen }
-    val text = when { settled -> D.Ink; b < 0 -> D.Red; cur == Cur.LBP -> TagAmber; else -> D.Green }
+    val text = when { settled -> D.Ink; b < 0 -> D.Red; cur == Cur.LBP -> Theme.AmberText; else -> D.Green }
     val due = entries.filter { it.p == p.id && it.due.isNotEmpty() && Ledger.validDate(it.due) && Ledger.balance(entries, p.id, it.c) != 0L }.minOfOrNull { it.due }
     Row(Modifier.fillMaxWidth().hard(fill).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(tag).border(2.dp, D.Ink, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(tag).border(2.dp, D.Edge, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
             Label(p.name.trim().take(1), if (settled) D.Ink else Color.White, 22.sp, FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(14.dp))
@@ -292,14 +297,14 @@ private fun PersonCard(p: Person, entries: List<Entry>, cur: Cur, now: LocalDate
                 Label(if (settled) "حساب مغلق" else if (b > 0) "له عندي" else "عليّ", text, 14.sp, FontWeight.Medium)
                 if (due != null && !settled) {
                     val days = (LocalDate.parse(due).toEpochDay() - now.toEpochDay()).toInt()
-                    Box(Modifier.clip(RoundedCornerShape(4.dp)).background(CardAmber).border(1.5.dp, D.Ink, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(4.dp)).background(CardAmber).border(1.5.dp, D.Edge, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
                         Label(dueText(days), if (days < 0) D.Red else D.Ink, 12.sp, FontWeight.Bold)
                     }
                 }
             }
         }
         Spacer(Modifier.width(8.dp))
-        if (settled) Box(Modifier.clip(RoundedCornerShape(6.dp)).background(TagPlain).border(1.5.dp, D.Ink, RoundedCornerShape(6.dp)).padding(horizontal = 12.dp, vertical = 5.dp)) {
+        if (settled) Box(Modifier.clip(RoundedCornerShape(6.dp)).background(TagPlain).border(1.5.dp, D.Edge, RoundedCornerShape(6.dp)).padding(horizontal = 12.dp, vertical = 5.dp)) {
             Label("مسدّد", D.Ink, 14.sp, FontWeight.ExtraBold)
         } else LtrText(UiText.amount(Math.abs(b), cur), text, if (cur == Cur.USD) 22.sp else 18.sp, FontWeight.ExtraBold)
     }
@@ -328,7 +333,7 @@ internal fun CurToggle(cur: Cur, onCur: (Cur) -> Unit) {
         listOf(Cur.USD to "$", Cur.LBP to "ل.ل").forEach { (c, label) ->
             val on = c == cur
             Box(Modifier.clip(D.Cell).background(if (on) D.Ink else Color.Transparent).clickable { onCur(c) }.padding(horizontal = 10.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
-                Label(label, if (on) Color.White else D.OnVariant, 12.sp, FontWeight.Medium)
+                Label(label, if (on) Theme.OnAccent else D.OnVariant, 12.sp, FontWeight.Medium)
             }
         }
     }
@@ -353,7 +358,7 @@ internal fun ChartCard(data: LedgerData, cur: Cur, selected: String?, range: Cha
                         Box(
                             Modifier.clip(D.Cell).background(if (on) D.Ink else D.Surface).then(if (on) Modifier else Modifier.border(1.dp, D.Outline, D.Cell)).clickable { onRange(r) }.padding(horizontal = 10.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Label(label, if (on) Color.White else D.OnVariant, 11.sp, FontWeight.Medium) }
+                        ) { Label(label, if (on) Theme.OnAccent else D.OnVariant, 11.sp, FontWeight.Medium) }
                     }
                 }
             }

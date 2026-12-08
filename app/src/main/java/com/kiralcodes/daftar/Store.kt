@@ -54,6 +54,10 @@ object Store {
     fun soundsOn(context: Context): Boolean = prefs(context).getBoolean("sounds.on", true)
     fun setSoundsOn(context: Context, on: Boolean) = prefs(context).edit().putBoolean("sounds.on", on).apply()
 
+    /** Look (1.14.0): follow the phone, or always light, or always dark. Not part of the backup. */
+    fun themeMode(context: Context): ThemeMode = ThemeMode.of(prefs(context).getString("theme.mode", null))
+    fun setThemeMode(context: Context, m: ThemeMode) = prefs(context).edit().putString("theme.mode", m.id).apply()
+
     /** Google Drive backup (1.10.0). Settings on the phone, not part of the backup file. */
     fun driveConnected(context: Context): Boolean = prefs(context).getBoolean("drive.on", false)
     fun driveEmail(context: Context): String = prefs(context).getString("drive.email", "") ?: ""

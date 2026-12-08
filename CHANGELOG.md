@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14.0 (2026-12-08)
+
+- Dark mode. A new "المظهر" section in the settings: تلقائي (follows the phone), فاتح or داكن. The default is تلقائي
+- A warm dark look in the same style as the light one: warm near-black paper instead of pure black, cream text, and softer green, red and blue so the amounts stay clear. Every screen has it: home, movements, debts, statistics and charts, recurring, budgets, goals, notifications, settings, the add sheets, dialogs, date pickers and the lock screen. The status bar and navigation bar follow it
+- The light look is unchanged. The test run draws every screen before and after this version and checks the light pictures are identical, byte for byte
+- Colour pairs (text on paper, green and red amounts, buttons) are checked for contrast in a test. Saved data, the app lock and backups are untouched. The choice is kept on the phone and is not part of the backup
+
 ## 1.13.0 (2026-12-08)
 
 - New notifications, all local to the phone (no server, nothing leaves your data). A new "الإشعارات" page in the settings turns each kind on or off:

@@ -55,7 +55,7 @@ fun NotificationsScreen(
             SectionHeader("وقت التذكير اليومي")
             Paper {
                 MenuRow("الساعة", Notify.minutesText(settings.dailyMinutes) + " (بتتخطى إذا سجّلت شي ذاك اليوم)") {
-                    TimePickerDialog(context, { _, h, m -> onChange(settings.copy(dailyMinutes = h * 60 + m)) }, settings.dailyMinutes / 60, settings.dailyMinutes % 60, true).show()
+                    TimePickerDialog(context, if (Theme.dark) android.R.style.Theme_Material_Dialog_Alert else 0, { _, h, m -> onChange(settings.copy(dailyMinutes = h * 60 + m)) }, settings.dailyMinutes / 60, settings.dailyMinutes % 60, true).show()
                 }
             }
         }

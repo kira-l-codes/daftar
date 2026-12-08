@@ -231,13 +231,13 @@ object Stats {
     }
 }
 
-private val LbpBlue = Color(0xFF264B73)
+private val LbpBlue: Color get() = Theme.LbpBlue
 
 @Composable
 private fun PeriodChips(period: Int, onPick: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf("شهر", "3 أشهر", "سنة").forEachIndexed { i, t ->
-            Box(Modifier.testTag("stats-period-$i").weight(1f).height(46.dp).hard(if (i == period) D.Green else Color.White).clickable { onPick(i) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.testTag("stats-period-$i").weight(1f).height(46.dp).hard(if (i == period) D.GreenFill else Theme.Raised).clickable { onPick(i) }, contentAlignment = Alignment.Center) {
                 Label(t, if (i == period) Color.White else D.OnSurface, 16.sp, FontWeight.ExtraBold)
             }
         }
@@ -322,7 +322,7 @@ internal fun TrendBlock(values: List<Long>, cur: Cur, from: LocalDate, color: Co
                 selected?.let { s ->
                     val i = s.coerceIn(0, n - 1)
                     drawLine(D.Ink.copy(alpha = 0.6f), Offset(x(i), padY), Offset(x(i), h - padY), 1.dp.toPx())
-                    drawCircle(D.Ink, 5.5.dp.toPx(), Offset(x(i), y(values[i])))
+                    drawCircle(D.Edge, 5.5.dp.toPx(), Offset(x(i), y(values[i])))
                     drawCircle(color, 3.5.dp.toPx(), Offset(x(i), y(values[i])))
                 }
             }
@@ -338,7 +338,7 @@ internal fun TrendBlock(values: List<Long>, cur: Cur, from: LocalDate, color: Co
 @Composable
 internal fun Legend(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(14.dp).background(color).border(1.5.dp, D.Ink))
+        Box(Modifier.size(14.dp).background(color).border(1.5.dp, D.Edge))
         Label(text, D.OnSurface, 13.sp)
     }
 }
@@ -360,8 +360,8 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
             PeriodChips(period) { period = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("نظرة عامة", "المصاريف", "التقارير").forEachIndexed { i, t ->
-                    Box(Modifier.testTag("stats-tab-$i").weight(1f).height(42.dp).hard(if (i == tab) D.Ink else Color.White, shadow = 2.dp).clickable { tab = i }, contentAlignment = Alignment.Center) {
-                        Label(t, if (i == tab) Color.White else D.OnSurface, 15.sp, FontWeight.ExtraBold)
+                    Box(Modifier.testTag("stats-tab-$i").weight(1f).height(42.dp).hard(if (i == tab) D.Ink else Theme.Raised, shadow = 2.dp).clickable { tab = i }, contentAlignment = Alignment.Center) {
+                        Label(t, if (i == tab) Theme.OnAccent else D.OnSurface, 15.sp, FontWeight.ExtraBold)
                     }
                 }
             }
@@ -374,7 +374,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                             Label("تطوّر الرصيد", D.OnSurface, 20.sp, FontWeight.ExtraBold, Modifier.weight(1f))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf("$" to Cur.USD, "ل.ل" to Cur.LBP).forEach { (t, c) ->
-                                    Box(Modifier.testTag("stats-trend-cur-" + c.id).height(34.dp).hard(if (trendCur == c) D.Green else Color.White, shadow = 2.dp).clickable { trendCur = c }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.testTag("stats-trend-cur-" + c.id).height(34.dp).hard(if (trendCur == c) D.GreenFill else Theme.Raised, shadow = 2.dp).clickable { trendCur = c }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                                         Label(t, if (trendCur == c) Color.White else D.OnSurface, 14.sp, FontWeight.ExtraBold)
                                     }
                                 }
@@ -400,7 +400,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                                             val mx = maxAbs[c] ?: 0L
                                             val frac = if (mx <= 0L) 0.02f else (Math.abs(b).toFloat() / mx).coerceIn(0.02f, 1f)
                                             Box(Modifier.weight(1f).height(14.dp)) {
-                                                Box(Modifier.fillMaxWidth(frac).height(14.dp).background(if (c == Cur.USD) D.Green else LbpBlue).border(1.5.dp, D.Ink))
+                                                Box(Modifier.fillMaxWidth(frac).height(14.dp).background(if (c == Cur.USD) D.Green else LbpBlue).border(1.5.dp, D.Edge))
                                             }
                                             LtrText((if (b < 0) "-" else "") + UiText.amount(Math.abs(b), c), D.OnSurface, 13.sp, FontWeight.Bold)
                                         }
@@ -432,7 +432,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                 // ---- spending ----
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("$" to Cur.USD, "ل.ل" to Cur.LBP).forEach { (t, c) ->
-                        Box(Modifier.testTag("stats-cur-" + c.id).height(38.dp).hard(if (spendCur == c) D.Green else Color.White, shadow = 2.dp).clickable { spendCur = c }.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.testTag("stats-cur-" + c.id).height(38.dp).hard(if (spendCur == c) D.GreenFill else Theme.Raised, shadow = 2.dp).clickable { spendCur = c }.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
                             Label(t, if (spendCur == c) Color.White else D.OnSurface, 15.sp, FontWeight.ExtraBold)
                         }
                     }
@@ -479,11 +479,11 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                                         val sweep = 360f * v / total * donutProg.value
                                         val st = if (i == selSlice) stroke * 1.22f else stroke
                                         drawArc(col, start, sweep, false, Offset(st / 2f, st / 2f), androidx.compose.ui.geometry.Size(size.width - st, size.height - st), style = Stroke(st))
-                                        drawArc(D.Ink, start, 1.6f, false, Offset(st / 2f, st / 2f), androidx.compose.ui.geometry.Size(size.width - st, size.height - st), style = Stroke(st))
+                                        drawArc(D.Edge, start, 1.6f, false, Offset(st / 2f, st / 2f), androidx.compose.ui.geometry.Size(size.width - st, size.height - st), style = Stroke(st))
                                         start += sweep
                                     }
-                                    drawCircle(D.Ink, size.width / 2f - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
-                                    drawCircle(D.Ink, size.width / 2f - stroke, style = Stroke(2.dp.toPx()))
+                                    drawCircle(D.Edge, size.width / 2f - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
+                                    drawCircle(D.Edge, size.width / 2f - stroke, style = Stroke(2.dp.toPx()))
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     val sel = selSlice?.let { parts.getOrNull(it) }
@@ -499,7 +499,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                             Label("المس أي جزء لعرض فئته", D.OnVariant, 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                             parts.forEach { (name, v, col) ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(col).border(1.5.dp, D.Ink, RoundedCornerShape(4.dp)))
+                                    Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(col).border(1.5.dp, D.Edge, RoundedCornerShape(4.dp)))
                                     Label(name, D.OnSurface, 15.sp, FontWeight.SemiBold, Modifier.weight(1f))
                                     LtrText(UiText.amount(v, spendCur), D.OnVariant, 13.sp)
                                     LtrText((if (v * 100 / total == 0L) "<1" else (v * 100 / total).toString()) + "%", D.OnSurface, 14.sp, FontWeight.ExtraBold, Modifier.width(44.dp))
@@ -521,8 +521,8 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                                 Box(
                                     Modifier.weight(1f).padding(horizontal = 6.dp)
                                         .height((118 * (v.toFloat() / maxV).coerceIn(0.02f, 1f) * barProg.value).coerceAtLeast(2f).dp)
-                                        .background(if (i == selWeek) Color(0xFF3A4A2F) else D.Green)
-                                        .border(if (i == selWeek) 2.5.dp else 1.5.dp, D.Ink)
+                                        .background(if (i == selWeek) (if (Theme.dark) Color(0xFFD2EBC0) else Color(0xFF3A4A2F)) else D.Green)
+                                        .border(if (i == selWeek) 2.5.dp else 1.5.dp, D.Edge)
                                         .clickable { selWeek = if (selWeek == i) null else i },
                                 )
                             }
