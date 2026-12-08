@@ -51,7 +51,7 @@ private val AmberSoft: Color get() = if (Theme.dark) Color(0xFF3A3020) else Colo
 private fun cur(t: TrailIncome) = t.income.c
 
 @Composable
-private fun Legend(color: Color, text: String) {
+private fun TrailLegend(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(color).border(1.5.dp, D.Edge, RoundedCornerShape(3.dp)))
         Label(text, D.OnSurface, 13.sp, FontWeight.SemiBold)
@@ -115,9 +115,9 @@ private fun TrailCard(t: TrailIncome, data: LedgerData, onClick: () -> Unit) {
         }
         SplitBar(t)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Legend(D.RedFill, "مصاريف " + UiText.amount(t.spentTotal, c))
-            Legend(Amber, "تحويلات " + UiText.amount(t.movedTotal, c))
-            Legend(D.GreenFill, "متبقٍ " + UiText.amount(t.remaining, c))
+            TrailLegend(D.RedFill, "مصاريف " + UiText.amount(t.spentTotal, c))
+            TrailLegend(Amber, "تحويلات " + UiText.amount(t.movedTotal, c))
+            TrailLegend(D.GreenFill, "متبقٍ " + UiText.amount(t.remaining, c))
             LtrText(t.remainingPercent.toString() + "%", D.Green, 16.sp, FontWeight.ExtraBold, Modifier.testTag("trail-pct-" + t.income.id))
         }
     }
