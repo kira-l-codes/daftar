@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -81,14 +82,14 @@ import java.time.ZoneOffset
 // ---------- small drawn icons, so no icon library is needed ----------
 
 @Composable
-private fun Glyph(size: Dp = 24.dp, color: Color = D.OnSurface, draw: androidx.compose.ui.graphics.drawscope.DrawScope.(u: Float, c: Color, w: Float) -> Unit) {
+internal fun Glyph(size: Dp = 24.dp, color: Color = D.OnSurface, draw: androidx.compose.ui.graphics.drawscope.DrawScope.(u: Float, c: Color, w: Float) -> Unit) {
     Canvas(Modifier.size(size)) {
         val u = this.size.width / 24f
         draw(u, color, 1.8f * u)
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.line(c: Color, w: Float, u: Float, x1: Float, y1: Float, x2: Float, y2: Float) =
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.line(c: Color, w: Float, u: Float, x1: Float, y1: Float, x2: Float, y2: Float) =
     drawLine(c, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), strokeWidth = w, cap = StrokeCap.Round)
 
 @Composable
@@ -239,7 +240,11 @@ internal fun CatIcon(key: String, color: Color = D.OnVariant, size: Dp = 22.dp) 
                 line(c, w, u, 4f, 8f, 20f, 8f); line(c, w, u, 16f, 4f, 20f, 8f); line(c, w, u, 16f, 12f, 20f, 8f)
                 line(c, w, u, 20f, 16f, 4f, 16f); line(c, w, u, 8f, 12f, 4f, 16f); line(c, w, u, 8f, 20f, 4f, 16f)
             }
-            else -> { drawCircle(c, 1.6f * u, Offset(5f * u, 12f * u)); drawCircle(c, 1.6f * u, Offset(12f * u, 12f * u)); drawCircle(c, 1.6f * u, Offset(19f * u, 12f * u)) }
+            else -> {
+                val vec = IconLib.path(key)
+                if (vec != null) withTransform({ scale(u, u, Offset.Zero) }) { drawPath(vec, c) }
+                else { drawCircle(c, 1.6f * u, Offset(5f * u, 12f * u)); drawCircle(c, 1.6f * u, Offset(12f * u, 12f * u)); drawCircle(c, 1.6f * u, Offset(19f * u, 12f * u)) }
+            }
         }
     }
 }
@@ -251,7 +256,7 @@ private fun CheckIcon() = Glyph { u, c, w -> line(c, w * 1.2f, u, 4f, 12.5f, 9.5
 private fun CloseIcon() = Glyph { u, c, w -> line(c, w * 1.2f, u, 5f, 5f, 19f, 19f); line(c, w * 1.2f, u, 19f, 5f, 5f, 19f) }
 
 @Composable
-private fun ChevronIcon(down: Boolean) = Glyph(20.dp, D.OnVariant) { u, c, w ->
+internal fun ChevronIcon(down: Boolean) = Glyph(20.dp, D.OnVariant) { u, c, w ->
     if (down) { line(c, w, u, 6f, 9f, 12f, 15f); line(c, w, u, 12f, 15f, 18f, 9f) }
     else { line(c, w, u, 15f, 5f, 8f, 12f); line(c, w, u, 8f, 12f, 15f, 19f) }
 }
@@ -276,18 +281,18 @@ private fun CalendarIcon() = Glyph(18.dp, D.OnVariant) { u, c, w ->
 }
 
 @Composable
-private fun TrashGlyph() = Glyph(22.dp, D.Red) { u, c, w ->
+internal fun TrashGlyph() = Glyph(22.dp, D.Red) { u, c, w ->
     line(c, w, u, 4f, 7f, 20f, 7f); line(c, w, u, 9f, 7f, 9f, 4f); line(c, w, u, 15f, 7f, 15f, 4f); line(c, w, u, 9f, 4f, 15f, 4f)
     drawRoundRect(c, Offset(6f * u, 7f * u), Size(12f * u, 13.5f * u), CornerRadius(1.5f * u), style = Stroke(width = w))
 }
 
 @Composable
-private fun SearchIcon() = Glyph(22.dp, D.OnSurface) { u, c, w ->
+internal fun SearchIcon() = Glyph(22.dp, D.OnSurface) { u, c, w ->
     drawCircle(c, 6f * u, Offset(10.5f * u, 10.5f * u), style = Stroke(width = w)); line(c, w, u, 15f, 15f, 20f, 20f)
 }
 
 @Composable
-private fun IconBox(onClick: () -> Unit, tag: String = "", content: @Composable () -> Unit) {
+internal fun IconBox(onClick: () -> Unit, tag: String = "", content: @Composable () -> Unit) {
     Box((if (tag.isEmpty()) Modifier else Modifier.testTag(tag)).size(44.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }
 
@@ -337,7 +342,7 @@ internal fun catColor(icon: String): Color = when (icon) {
     "wallet" -> Color(0xFF4D6540)
     "money" -> Color(0xFF4D6540)
     "transfer" -> Color(0xFF1A1713)
-    else -> Color(0xFF7D766E)
+    else -> IconLib.groupColor(icon) ?: Color(0xFF7D766E)
 }
 
 /** The icons the user can pick for a goal, an account or their own category. */
@@ -350,11 +355,18 @@ internal val PickIcons = listOf(
 
 /** A grid of round icons to choose from. [selected] gets the thick ring. */
 @Composable
-private fun IconPicker(selected: String, onPick: (String) -> Unit) {
-    FlowRow(Modifier.fillMaxWidth().testTag("icon-picker"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PickIcons.forEach { (k, _) ->
-            val on = k == selected
-            Box(Modifier.testTag("icon-" + k).size(48.dp).clip(CircleShape).background(catColor(k)).border(if (on) 4.dp else 2.dp, D.Edge, CircleShape).clickable { onPick(k) }, contentAlignment = Alignment.Center) { CatIcon(k, Color.White, 24.dp) }
+private fun IconPicker(selected: String, expandable: Boolean = true, onPick: (String) -> Unit) {
+    var more by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(Modifier.fillMaxWidth().testTag("icon-picker"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            PickIcons.forEach { (k, _) ->
+                val on = k == selected
+                Box(Modifier.testTag("icon-" + k).size(48.dp).clip(CircleShape).background(catColor(k)).border(if (on) 4.dp else 2.dp, D.Edge, CircleShape).clickable { onPick(k) }, contentAlignment = Alignment.Center) { CatIcon(k, Color.White, 24.dp) }
+            }
+        }
+        if (expandable) {
+            SmallChip(if (more) "إخفاء الأيقونات" else "كل الأيقونات (" + IconLib.all.size + ")", more) { more = !more }
+            if (more) MoreIcons(selected, onPick)
         }
     }
 }
@@ -373,15 +385,19 @@ private fun ColorPicker(selected: Color?, onPick: (Int) -> Unit) {
 }
 
 @Composable
-internal fun RoundIcon(icon: String, size: Dp = 42.dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(catColor(icon)).border(2.dp, D.Edge, CircleShape), contentAlignment = Alignment.Center) { CatIcon(icon, Color.White, size * 0.52f) }
+internal fun RoundIcon(icon: String, size: Dp = 42.dp, tint: Color? = null) {
+    Box(Modifier.size(size).clip(CircleShape).background(tint ?: catColor(icon)).border(2.dp, D.Edge, CircleShape), contentAlignment = Alignment.Center) { CatIcon(icon, Color.White, size * 0.52f) }
 }
+
+/** The round icon of a category by id: its icon and the colour the user picked (or the automatic one). */
+@Composable
+internal fun RoundCat(id: String, data: LedgerData, size: Dp = 42.dp) = RoundIcon(Cats.icon(id, data.cats), size, catTint(id, data.cats))
 
 @Composable
 private fun MenuIcon() = Glyph(26.dp, D.OnSurface) { u, c, w -> line(c, w * 1.3f, u, 4f, 7f, 20f, 7f); line(c, w * 1.3f, u, 4f, 12f, 20f, 12f); line(c, w * 1.3f, u, 4f, 17f, 20f, 17f) }
 
 @Composable
-private fun PlusGlyph(color: Color = Color.White, size: Dp = 28.dp) = Glyph(size, color) { u, c, w -> line(c, w * 1.3f, u, 12f, 4f, 12f, 20f); line(c, w * 1.3f, u, 4f, 12f, 20f, 12f) }
+internal fun PlusGlyph(color: Color = Color.White, size: Dp = 28.dp) = Glyph(size, color) { u, c, w -> line(c, w * 1.3f, u, 12f, 4f, 12f, 20f); line(c, w * 1.3f, u, 4f, 12f, 20f, 12f) }
 
 /** "≈ $3,420" or "≈ -$20", always left to right. */
 private fun approxUsd(cents: Long): String = "≈ " + (if (cents < 0) "-" else "") + UiText.amount(Math.abs(cents), Cur.USD)
@@ -409,10 +425,11 @@ internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String 
     val isDebt = Finance.isDebt(t)
     val title = Finance.titleOf(t, data)
     val icon = if (isDebt) "money" else when (t.kind) { TxKind.TRANSFER -> "transfer"; TxKind.GOAL -> goal?.icon ?: "flag"; else -> Cats.icon(t.cat, data.cats) }
+    val tint = if (isDebt || t.kind == TxKind.TRANSFER || t.kind == TxKind.GOAL) null else catTint(t.cat, data.cats)
     val where = if (t.kind == TxKind.TRANSFER) accName + " ← " + (data.accounts.firstOrNull { it.id == t.to }?.name ?: "؟") else accName
     val sub = where + " · " + Finance.dayText(t.d, today) + (if (t.tm.isNotEmpty()) " " + t.tm else "") + (if (t.n.isNotEmpty()) " · " + t.n else "")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        RoundIcon(icon)
+        RoundIcon(icon, tint = tint)
         Column(Modifier.weight(1f)) {
             Highlighted(title, highlight, D.OnSurface, 16.sp, FontWeight.Bold)
             Highlighted(sub, highlight, D.OnVariant, 12.sp, FontWeight.Normal)
@@ -1253,7 +1270,7 @@ private fun PickBox(label: String, modifier: Modifier, icon: String? = null, onC
 }
 
 @Composable
-private fun SmallChip(text: String, on: Boolean, onClick: () -> Unit) {
+internal fun SmallChip(text: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.hard(if (on) D.Ink else D.Low, shadow = 0.dp, radius = 18.dp, thick = 1.5.dp).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
@@ -1489,7 +1506,7 @@ private fun CategoryPicker(
                                     Modifier.weight(1f).height(48.dp).hard(if (id == selected) D.Container else D.Low, shadow = 2.dp).clickable { onPick(id) }.padding(horizontal = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    RoundIcon(Cats.icon(id, data.cats), 32.dp)
+                                    RoundCat(id, data, 32.dp)
                                     Label(Cats.chipName(id, data.cats), D.OnSurface, 13.sp)
                                 }
                             }
@@ -1507,7 +1524,7 @@ private fun CategoryPicker(
                     Modifier.fillMaxWidth().clickable { if (g.subs.isEmpty()) onPick(g.id) else open = if (g.id in open) open - g.id else open + g.id }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    RoundIcon(g.icon, 42.dp)
+                    RoundIcon(g.icon, 42.dp, catTintOf(g.col))
                     Label(g.name, D.OnSurface, 18.sp, if (g.id == selected) FontWeight.Bold else FontWeight.Normal, Modifier.weight(1f))
                     if (g.subs.isNotEmpty()) ChevronIcon(down = isOpen) else if (g.id == selected) Label("✓", D.Green, 18.sp, FontWeight.Bold)
                 }
@@ -1538,7 +1555,7 @@ private fun CategoryPicker(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextBox(name, { name = it.take(40) }, "اسم الفئة", Modifier.fillMaxWidth().padding(vertical = 8.dp))
-                    IconPicker(icon) { icon = it }
+                    IconPicker(icon, expandable = false) { icon = it }
                     Text("داخل:", color = Palette.Muted, fontSize = 13.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallChip("فئة رئيسية", parent.isEmpty()) { parent = "" }
@@ -1583,7 +1600,7 @@ private fun Pill(text: String, fill: Color, color: Color) {
 }
 
 @Composable
-private fun DashedAdd(text: String, tag: String, onClick: () -> Unit) {
+internal fun DashedAdd(text: String, tag: String, onClick: () -> Unit) {
     Box(
         Modifier.testTag(tag).fillMaxWidth().height(60.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
             .drawBehind { drawRoundRect(D.Edge, cornerRadius = CornerRadius(14.dp.toPx()), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)))) },
@@ -1639,7 +1656,7 @@ internal fun BudgetsScreen(data: LedgerData, today: () -> LocalDate, newId: () -
                     val barColor = when (r.state) { BudgetState.OK -> D.Green; BudgetState.NEAR -> Mustard; BudgetState.OVER -> Brick }
                     Column(Modifier.fillMaxWidth().testTag("budget-" + b.id).hard(D.Low).clickable { editing = b.id }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            RoundIcon(icon, 44.dp)
+                            RoundIcon(icon, 44.dp, catTint(b.cat, data.cats))
                             Label(Cats.chipName(b.cat, data.cats), D.OnSurface, 19.sp, FontWeight.ExtraBold, Modifier.weight(1f))
                             when (r.state) {
                                 BudgetState.NEAR -> Pill("قريب من الحد", Mustard, D.Ink)
@@ -2055,7 +2072,7 @@ internal fun FinanceReportsScreen(data: LedgerData, today: () -> LocalDate, onBa
                         val (id, _, before) = topRise
                         val pct = if (before > 0) Plans.change(nowCats.first { it.first == id }.second, before) else null
                         Row(Modifier.fillMaxWidth().hard(D.Surface, shadow = 0.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            RoundIcon(Cats.icon(id, data.cats), 36.dp)
+                            RoundCat(id, data, 36.dp)
                             Label("الفئة الأكثر ارتفاعاً: " + Cats.name(id, data.cats), D.OnSurface, 14.sp, FontWeight.SemiBold, Modifier.weight(1f))
                             if (pct != null) LtrText("+$pct%", Brick, 15.sp, FontWeight.ExtraBold)
                         }
@@ -2090,7 +2107,7 @@ internal fun RecurringScreen(data: LedgerData, today: () -> LocalDate, newId: ()
                     val title = if (r.n.isNotBlank()) r.n else Cats.name(r.cat, data.cats)
                     Column(Modifier.fillMaxWidth().testTag("rec-" + r.id).hard(D.Low).clickable { editing = r.id }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            RoundIcon(Cats.icon(r.cat, data.cats), 44.dp)
+                            RoundCat(r.cat, data, 44.dp)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Label(title, D.OnSurface, 18.sp, FontWeight.ExtraBold)
                                 Label(data.accounts.firstOrNull { it.id == r.acc }?.name ?: "", D.OnVariant, 13.sp)

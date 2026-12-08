@@ -179,6 +179,19 @@ object Stats {
         return sums.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key to it.value }
     }
 
+    /** Expenses of one currency in [from..to] inside one main category, split by the exact category used (the main one itself means "no sub-category"), biggest first. */
+    fun expenseBySub(data: LedgerData, c: Cur, from: LocalDate, to: LocalDate, top: String): List<Pair<String, Long>> {
+        val sums = LinkedHashMap<String, Long>()
+        for (t in data.txs) {
+            if (t.kind != TxKind.EXPENSE || t.c != c || t.cat.isEmpty() || !Ledger.validDate(t.d)) continue
+            val d = LocalDate.parse(t.d)
+            if (d.isBefore(from) || d.isAfter(to)) continue
+            if (Cats.top(t.cat, data.cats) != top) continue
+            sums[t.cat] = (sums[t.cat] ?: 0L) + t.a
+        }
+        return sums.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key to it.value }
+    }
+
     /** Income of one currency in [from..to] grouped by category, biggest first. */
     fun incomeByCategory(data: LedgerData, c: Cur, from: LocalDate, to: LocalDate): List<Pair<String, Long>> {
         val sums = LinkedHashMap<String, Long>()
@@ -449,9 +462,11 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                             val palette = listOf(D.Green, Color(0xFFB5594C), Color(0xFFC7A252), LbpBlue, Color(0xFF7D766E), Color(0xFF8A5A83))
                             val parts = shown.mapIndexed { i, (id, v) -> Triple(if (id.isEmpty()) "بدون فئة" else Cats.name(id, data.cats), v, palette[i % palette.size]) } +
                                 (if (rest > 0) listOf(Triple("غيرها", rest, palette[5])) else emptyList())
+                            val partIds = shown.map { it.first } + (if (rest > 0) listOf("\u0000") else emptyList())
                             val donutProg = remember(total, spendCur, period) { Animatable(0f) }
                             LaunchedEffect(total, spendCur, period) { donutProg.animateTo(1f, tween(650)) }
                             var selSlice by remember(parts) { mutableStateOf<Int?>(null) }
+                            var openSubs by remember(spendCur, period) { mutableStateOf(emptySet<String>()) }
                             Box(Modifier.size(170.dp).align(Alignment.CenterHorizontally).testTag("stats-donut"), contentAlignment = Alignment.Center) {
                                 Canvas(Modifier.fillMaxSize().pointerInput(parts) {
                                     detectTapGestures { off ->
@@ -497,12 +512,27 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                                 }
                             }
                             Label("المس أي جزء لعرض فئته", D.OnVariant, 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
-                            parts.forEach { (name, v, col) ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(col).border(1.5.dp, D.Edge, RoundedCornerShape(4.dp)))
-                                    Label(name, D.OnSurface, 15.sp, FontWeight.SemiBold, Modifier.weight(1f))
-                                    LtrText(UiText.amount(v, spendCur), D.OnVariant, 13.sp)
-                                    LtrText((if (v * 100 / total == 0L) "<1" else (v * 100 / total).toString()) + "%", D.OnSurface, 14.sp, FontWeight.ExtraBold, Modifier.width(44.dp))
+                            parts.forEachIndexed { pi, (name, v, col) ->
+                                val pid = partIds[pi]
+                                val subs = if (pid.isEmpty() || pid == "\u0000") emptyList() else Stats.expenseBySub(data, spendCur, from, now, pid)
+                                val canOpen = subs.any { it.first != pid }
+                                val isOpen = canOpen && pid in openSubs
+                                Column(Modifier.fillMaxWidth().testTag("stats-leg-" + pid), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(Modifier.fillMaxWidth().then(if (canOpen) Modifier.clickable { openSubs = if (isOpen) openSubs - pid else openSubs + pid } else Modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(col).border(1.5.dp, D.Edge, RoundedCornerShape(4.dp)))
+                                        Label(name, D.OnSurface, 15.sp, FontWeight.SemiBold, Modifier.weight(1f))
+                                        LtrText(UiText.amount(v, spendCur), D.OnVariant, 13.sp)
+                                        LtrText((if (v * 100 / total == 0L) "<1" else (v * 100 / total).toString()) + "%", D.OnSurface, 14.sp, FontWeight.ExtraBold, Modifier.width(44.dp))
+                                        if (canOpen) ChevronIcon(down = isOpen)
+                                    }
+                                    if (isOpen) subs.forEach { (sid, sv) ->
+                                        Row(Modifier.fillMaxWidth().testTag("stats-sub-" + sid).padding(start = 26.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            RoundCat(sid, data, 24.dp)
+                                            Label(if (sid == pid) "عام" else Cats.name(sid, data.cats), D.OnVariant, 14.sp, modifier = Modifier.weight(1f))
+                                            LtrText(UiText.amount(sv, spendCur), D.OnVariant, 13.sp)
+                                            LtrText((if (sv * 100 / v == 0L) "<1" else (sv * 100 / v).toString()) + "%", D.OnVariant, 13.sp, FontWeight.Bold, Modifier.width(44.dp))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -546,7 +576,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                         if (tops.isEmpty()) Label("ما في مصاريف بهالفترة.", D.OnVariant, 14.sp)
                         tops.forEach { t ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                RoundIcon(Cats.icon(t.cat, data.cats), 36.dp)
+                                RoundCat(t.cat, data, 36.dp)
                                 Column(Modifier.weight(1f)) {
                                     Label(Cats.name(t.cat, data.cats) + if (t.n.isNotEmpty()) " - " + t.n else "", D.OnSurface, 14.sp, FontWeight.SemiBold)
                                     LtrText(Plans.dmy(t.d), D.OnVariant, 12.sp)
@@ -595,7 +625,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                         if (ids.isEmpty()) Label("ما في حركات بهالفترة.", D.OnVariant, 14.sp)
                         ids.forEach { id ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                RoundIcon(if (id.isEmpty()) "other" else Cats.icon(id, data.cats), 36.dp)
+                                RoundCat(id, data, 36.dp)
                                 Label(if (id.isEmpty()) "بدون فئة" else Cats.name(id, data.cats), D.OnSurface, 14.sp, FontWeight.SemiBold, Modifier.weight(1f))
                                 Column(horizontalAlignment = Alignment.End) {
                                     inc.forEach { (c, m) -> m[id]?.let { v -> LtrText("+" + UiText.amount(v, c), D.Green, 13.sp, FontWeight.ExtraBold) } }

@@ -44,33 +44,62 @@ data class TxFilter(
     val active: Boolean get() = count > 0 || q.isNotBlank()
 }
 
-/** A category the user added. [parent] is the id of a top-level category (built in or custom), empty for a top-level one. */
-data class Category(val id: String, val name: String, val parent: String = "", val income: Boolean = false, val ic: String = "")
+/**
+ * A category the user added or changed. [parent] is the id of a top-level category (built in or custom), empty for a top-level one.
+ * An entry whose [id] is one of the built-in ids is not a new category: it is the user's edit of that built-in one (name, icon,
+ * colour, nature, hidden), so every saved movement keeps pointing at the same id.
+ * [col] indexes [CatColors] (-1 = the automatic colour). [nat] is "" or the nature: "n" needed, "w" wanted, "l" luxury. [hide] keeps it out of the pickers.
+ */
+data class Category(
+    val id: String, val name: String, val parent: String = "", val income: Boolean = false, val ic: String = "",
+    val col: Int = -1, val nat: String = "", val hide: Boolean = false,
+)
 
 /** A built-in category with its sub-categories (id to name). The "عام" row of a group is the group itself. */
-class CatNode(val id: String, val name: String, val icon: String, val subs: List<Pair<String, String>>)
+class CatNode(val id: String, val name: String, val icon: String, val subs: List<Pair<String, String>>, val col: Int = -1)
+
+/** What the app knows about one category after the user's edits. [parent] is empty for a top-level one. */
+data class CatInfo(
+    val id: String, val name: String, val icon: String, val col: Int, val nat: String, val hide: Boolean,
+    val parent: String, val builtin: Boolean, val income: Boolean,
+)
+
+/** One top-level category and all its sub-categories, hidden ones included (the manager shows them dimmed). */
+class CatTree(val top: CatInfo, val subs: List<CatInfo>)
 
 object Cats {
+    private class BS(val id: String, val name: String, val icon: String)
+    private class BG(val id: String, val name: String, val icon: String, val subs: List<BS>)
+
     private val expense = listOf(
-        CatNode("food", "طعام وشراب", "food", listOf("food" to "عام", "food.grocery" to "بقالة", "food.restaurant" to "مطاعم ووجبات سريعة", "food.cafe" to "مقهى")),
-        CatNode("shop", "تسوق", "shop", emptyList()),
-        CatNode("home", "سكن", "home", emptyList()),
-        CatNode("transport", "مواصلات", "transport", emptyList()),
-        CatNode("car", "سيارة", "car", emptyList()),
-        CatNode("fun", "ترفيه", "fun", emptyList()),
-        CatNode("net", "اتصالات وانترنت", "net", emptyList()),
-        CatNode("bills", "فواتير", "bills", emptyList()),
-        CatNode("fees", "مصاريف مالية", "fees", emptyList()),
-        CatNode("health", "صحة", "health", emptyList()),
-        CatNode("edu", "تعليم", "edu", emptyList()),
-        CatNode("other", "أخرى", "other", emptyList()),
+        BG("food", "طعام وشراب", "food", listOf(BS("food.grocery", "بقالة", "basket"), BS("food.restaurant", "مطاعم ووجبات سريعة", "fork"), BS("food.cafe", "مقهى", "coffee2"), BS("food.bar", "بار ومشروبات", "cocktail"), BS("food.bakery", "مخبز وحلويات", "bread"), BS("food.delivery", "توصيل أكل", "takeout"))),
+        BG("shop", "تسوق", "shop", listOf(BS("shop.clothes", "ملابس", "tshirt"), BS("shop.shoes", "أحذية", "shoe"), BS("shop.electronics", "إلكترونيات", "monitor"), BS("shop.beauty", "عناية وتجميل", "lipstick"), BS("shop.gifts", "هدايا", "giftbox"), BS("shop.household", "أغراض البيت", "washer"), BS("shop.kids", "ألعاب وأطفال", "toy"), BS("shop.books", "كتب وقرطاسية", "book"))),
+        BG("home", "سكن", "home", listOf(BS("home.rent", "إيجار", "key"), BS("home.electricity", "كهرباء", "bolt"), BS("home.generator", "مولّد", "engine"), BS("home.water", "مياه", "faucet"), BS("home.gas", "غاز", "gascyl"), BS("home.maintenance", "صيانة", "wrench"), BS("home.furniture", "أثاث", "sofa"), BS("home.cleaning", "تنظيف", "broom"))),
+        BG("transport", "مواصلات", "transport", listOf(BS("transport.taxi", "تاكسي", "taxi"), BS("transport.bus", "باص وسرفيس", "bus"), BS("transport.flight", "طيران", "plane2"), BS("transport.tolls", "رسوم طريق", "road"))),
+        BG("car", "سيارة", "car", listOf(BS("car.fuel", "بنزين", "fuel"), BS("car.service", "صيانة وتصليح", "carwrench"), BS("car.parking", "موقف", "parking"), BS("car.wash", "غسيل", "carwash"), BS("car.fines", "مخالفات", "traffic"), BS("car.insurance", "تأمين وتسجيل", "carkey"))),
+        BG("fun", "ترفيه", "fun", listOf(BS("fun.movies", "سينما وأفلام", "movie"), BS("fun.games", "ألعاب", "gamepad"), BS("fun.sport", "رياضة ونادي", "dumbbell"), BS("fun.travel", "سفر وإجازات", "luggage"), BS("fun.music", "موسيقى وحفلات", "music"), BS("fun.hobby", "هوايات", "palette"), BS("fun.streaming", "اشتراكات مشاهدة", "streaming"), BS("fun.outings", "خروجات ومناسبات", "party"))),
+        BG("net", "اتصالات وانترنت", "net", listOf(BS("net.mobile", "رصيد وخط موبايل", "phone2"), BS("net.internet", "إنترنت", "wifi"), BS("net.software", "برامج واشتراكات", "cloud"), BS("net.devices", "أجهزة وكمبيوتر", "monitor"))),
+        BG("bills", "فواتير", "bills", listOf(BS("bills.tax", "ضرائب", "percent"), BS("bills.gov", "رسوم حكومية", "document"), BS("bills.monthly", "اشتراكات شهرية", "bell"))),
+        BG("fees", "مصاريف مالية", "fees", listOf(BS("fees.bank", "عمولات بنك", "bank2"), BS("fees.interest", "فوائد", "percent"), BS("fees.loans", "أقساط وقروض", "handcoin"), BS("fees.fines", "غرامات", "scale"))),
+        BG("health", "صحة", "health", listOf(BS("health.doctor", "طبيب", "stetho"), BS("health.pharmacy", "صيدلية", "pill"), BS("health.dental", "أسنان", "tooth"), BS("health.lab", "تحاليل", "flask"), BS("health.insurance", "تأمين صحي", "medbag"))),
+        BG("edu", "تعليم", "edu", listOf(BS("edu.tuition", "أقساط مدرسة وجامعة", "school"), BS("edu.courses", "دورات", "notebook"), BS("edu.books", "كتب ودفاتر", "book"))),
+        BG("invest", "استثمارات", "trend", listOf(BS("invest.stocks", "أسهم", "finance"), BS("invest.crypto", "عملات رقمية", "bitcoin"), BS("invest.gold", "ذهب", "gold"), BS("invest.realestate", "عقارات", "store"), BS("invest.savings", "ادخار", "piggy"))),
+        BG("other", "أخرى", "other", emptyList()),
     )
     private val income = listOf(
-        CatNode("salary", "راتب", "money", emptyList()),
-        CatNode("freelance", "عمل حر", "money", emptyList()),
-        CatNode("gift", "هدية", "money", emptyList()),
-        CatNode("in.other", "أخرى", "other", emptyList()),
+        BG("salary", "راتب", "money", emptyList()),
+        BG("freelance", "عمل حر", "money", emptyList()),
+        BG("gift", "هدية", "money", emptyList()),
+        BG("in.rent", "إيجار مقبوض", "key", emptyList()),
+        BG("in.invest", "عوائد استثمار", "chartline", emptyList()),
+        BG("in.refund", "استرجاع", "transfer", emptyList()),
+        BG("in.other", "أخرى", "other", emptyList()),
     )
+
+    /** Every id that belongs to the built-in tree. A saved [Category] with one of these ids is an edit, not a new category. */
+    private val builtinIds: Set<String> by lazy { (expense + income).flatMap { g -> listOf(g.id) + g.subs.map { it.id } }.toSet() }
+
+    fun isBuiltin(id: String): Boolean = id in builtinIds
 
     /** The short names the "most used" chips use. */
     private val chipNames = mapOf("food.restaurant" to "مطاعم")
@@ -79,46 +108,99 @@ object Cats {
     fun defaults(kind: TxKind): List<String> =
         if (kind == TxKind.INCOME) listOf("salary", "freelance", "gift") else listOf("food.grocery", "transport", "food.restaurant", "bills")
 
-    /** The groups for a tab: built-in first, then the user's own, each with its sub-categories. */
-    fun groups(kind: TxKind, custom: List<Category>): List<CatNode> {
+    private fun edit(id: String, custom: List<Category>): Category? = custom.firstOrNull { it.id == id }
+
+    private fun topInfo(b: BG, inc: Boolean, custom: List<Category>): CatInfo {
+        val o = edit(b.id, custom)
+        return CatInfo(b.id, o?.name?.takeIf { it.isNotEmpty() } ?: b.name, o?.ic?.takeIf { it.isNotEmpty() } ?: b.icon, o?.col ?: -1, o?.nat ?: "", o?.hide ?: false, "", true, inc)
+    }
+
+    private fun subInfo(b: BG, s: BS, inc: Boolean, custom: List<Category>): CatInfo {
+        val o = edit(s.id, custom)
+        return CatInfo(s.id, o?.name?.takeIf { it.isNotEmpty() } ?: s.name, o?.ic?.takeIf { it.isNotEmpty() } ?: s.icon, o?.col ?: -1, o?.nat ?: "", o?.hide ?: false, b.id, true, inc)
+    }
+
+    private fun customInfo(c: Category, parentIcon: String?): CatInfo =
+        CatInfo(c.id, c.name, c.ic.ifEmpty { parentIcon ?: "other" }, c.col, c.nat, c.hide, c.parent, false, c.income)
+
+    /** Every top-level category of a tab with all its sub-categories, hidden ones included: built-in first, then the user's own. */
+    fun tree(kind: TxKind, custom: List<Category>): List<CatTree> {
         val inc = kind == TxKind.INCOME
         val base = if (inc) income else expense
-        val mine = custom.filter { it.income == inc }
-        val out = base.map { b ->
-            val extra = mine.filter { it.parent == b.id }.map { it.id to it.name }
-            if (extra.isEmpty()) b else CatNode(b.id, b.name, b.icon, (if (b.subs.isEmpty()) listOf(b.id to "عام") else b.subs) + extra)
-        }.toMutableList()
+        val mine = custom.filter { it.income == inc && it.id !in builtinIds }
+        val out = ArrayList<CatTree>()
+        for (b in base) {
+            val top = topInfo(b, inc, custom)
+            val subs = b.subs.map { subInfo(b, it, inc, custom) } + mine.filter { it.parent == b.id }.map { customInfo(it, top.icon) }
+            out.add(CatTree(top, subs))
+        }
         for (c in mine.filter { it.parent.isEmpty() || base.none { b -> b.id == it.parent } && mine.none { m -> m.id == it.parent } }) {
-            val extra = mine.filter { it.parent == c.id }.map { it.id to it.name }
-            out.add(CatNode(c.id, c.name, c.ic.ifEmpty { "other" }, if (extra.isEmpty()) emptyList() else listOf(c.id to "عام") + extra))
+            val ti = customInfo(c, null)
+            out.add(CatTree(ti, mine.filter { it.parent == c.id }.map { customInfo(it, ti.icon) }))
         }
         return out
     }
 
-    private fun find(id: String, custom: List<Category>): Pair<String, String>? {
-        for (n in expense + income) {
-            if (n.id == id) return n.name to n.icon
-            n.subs.firstOrNull { it.first == id }?.let { return it.second to n.icon }
+    /** The groups for a tab as the pickers show them: hidden ones left out, each with its sub-categories ("عام" first when there are any). */
+    fun groups(kind: TxKind, custom: List<Category>): List<CatNode> =
+        tree(kind, custom).filter { !it.top.hide }.map { t ->
+            val subs = t.subs.filter { !it.hide }.map { it.id to it.name }
+            CatNode(t.top.id, t.top.name, t.top.icon, if (subs.isEmpty()) emptyList() else listOf(t.top.id to "عام") + subs, t.top.col)
+        }
+
+    /** One category by id, with the user's edits applied; null when the id is unknown. */
+    fun info(id: String, custom: List<Category>): CatInfo? {
+        if (id.isEmpty()) return null
+        for ((inc, list) in listOf(false to expense, true to income)) for (b in list) {
+            if (b.id == id) return topInfo(b, inc, custom)
+            b.subs.firstOrNull { it.id == id }?.let { return subInfo(b, it, inc, custom) }
         }
         val c = custom.firstOrNull { it.id == id } ?: return null
-        val parentIcon = (expense + income).firstOrNull { it.id == c.parent }?.icon
-        return c.name to (c.ic.ifEmpty { parentIcon ?: "other" })
+        val parentIcon = (expense + income).firstOrNull { it.id == c.parent }?.let { topInfo(it, c.income, custom).icon }
+        return customInfo(c, parentIcon)
     }
 
-    fun name(id: String, custom: List<Category>): String = if (id.isEmpty()) "بدون فئة" else find(id, custom)?.first ?: "أخرى"
-    fun chipName(id: String, custom: List<Category>): String = chipNames[id] ?: name(id, custom)
-    fun icon(id: String, custom: List<Category>): String = if (id.isEmpty()) "other" else find(id, custom)?.second ?: "other"
-    fun exists(id: String, custom: List<Category>): Boolean = find(id, custom) != null
+    fun name(id: String, custom: List<Category>): String = if (id.isEmpty()) "بدون فئة" else info(id, custom)?.name ?: "أخرى"
+    fun chipName(id: String, custom: List<Category>): String = chipNames[id]?.takeIf { edit(id, custom)?.name.isNullOrEmpty() } ?: name(id, custom)
+    fun icon(id: String, custom: List<Category>): String = if (id.isEmpty()) "other" else info(id, custom)?.icon ?: "other"
+    fun exists(id: String, custom: List<Category>): Boolean = info(id, custom) != null
 
     /** The top-level category an id belongs to (a sub-category maps to its group); empty id stays empty. */
     fun top(id: String, custom: List<Category>): String {
         if (id.isEmpty()) return ""
-        for (n in expense + income) if (n.id == id || n.subs.any { it.first == id }) return n.id
+        for (n in expense + income) if (n.id == id || n.subs.any { it.id == id }) return n.id
         var cur = custom.firstOrNull { it.id == id } ?: return id
         var guard = 0
         while (cur.parent.isNotEmpty() && guard++ < 5) cur = custom.firstOrNull { it.id == cur.parent } ?: return cur.parent
         return cur.id
     }
+
+    /** The sub-categories of [top] with how much each took: [rows] are (category id, amount) pairs of one top-level category, biggest first. The group's own row is the id itself. */
+    fun splitByTop(txCats: List<Pair<String, Long>>, top: String, custom: List<Category>): List<Pair<String, Long>> {
+        val sums = LinkedHashMap<String, Long>()
+        for ((id, v) in txCats) if (id.isNotEmpty() && top(id, custom) == top) sums[id] = (sums[id] ?: 0L) + v
+        return sums.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key to it.value }
+    }
+
+    /** Delete a category the user added: its movements move to its parent (or to "no category"), its sub-categories become top-level, its budgets go. Built-in ones cannot be deleted, only hidden. */
+    fun delete(data: LedgerData, id: String): LedgerData {
+        val c = data.cats.firstOrNull { it.id == id } ?: return data
+        if (id in builtinIds) return data
+        val to = if (c.parent.isNotEmpty() && info(c.parent, data.cats) != null) c.parent else ""
+        return data.copy(
+            cats = data.cats.filter { it.id != id }.map { if (it.parent == id) it.copy(parent = "") else it },
+            txs = data.txs.map { if (it.cat == id) it.copy(cat = to) else it },
+            budgets = data.budgets.filter { it.cat != id },
+            recurring = data.recurring.map { if (it.cat == id) it.copy(cat = to) else it },
+        )
+    }
+
+    /** Insert or replace one saved category (a custom one or an edit of a built-in one). */
+    fun put(data: LedgerData, c: Category): LedgerData =
+        data.copy(cats = if (data.cats.any { it.id == c.id }) data.cats.map { if (it.id == c.id) c else it } else data.cats + c)
+
+    /** A made-up id that cannot clash with a built-in one. */
+    fun freshId(data: LedgerData, newId: () -> String): String { var id = newId(); var n = 0; while ((id in builtinIds || data.cats.any { it.id == id }) && n++ < 20) id = newId() + n; return id }
 }
 
 /** The calculator keypad: pure text in, text out, so it can be tested without a screen. */

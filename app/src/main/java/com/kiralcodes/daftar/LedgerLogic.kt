@@ -363,7 +363,7 @@ object Ledger {
             txs.put(JSONObject().put("id", t.id).put("k", t.kind.id).put("acc", t.acc).put("to", t.to).put("c", t.c.id).put("a", t.a).put("cat", t.cat).put("d", t.d).put("n", t.n).apply { if (t.tm.isNotEmpty()) put("tm", t.tm) })
         }
         val cats = JSONArray()
-        data.cats.forEach { c -> cats.put(JSONObject().put("id", c.id).put("name", c.name).put("parent", c.parent).put("inc", c.income).apply { if (c.ic.isNotEmpty()) put("ic", c.ic) }) }
+        data.cats.forEach { c -> cats.put(JSONObject().put("id", c.id).put("name", c.name).put("parent", c.parent).put("inc", c.income).apply { if (c.ic.isNotEmpty()) put("ic", c.ic); if (c.col >= 0) put("col", c.col); if (c.nat.isNotEmpty()) put("nat", c.nat); if (c.hide) put("hide", true) }) }
         val budgets = JSONArray()
         data.budgets.forEach { b -> budgets.put(JSONObject().put("id", b.id).put("cat", b.cat).put("c", b.c.id).put("l", b.limit)) }
         val goals = JSONArray()
@@ -448,7 +448,7 @@ object Ledger {
                 val id = o.optString("id", "")
                 val name = o.optString("name", "").trim()
                 if (id.isEmpty() || name.isEmpty() || !catIds.add(id)) continue
-                cats.add(Category(id, name.take(40), o.optString("parent", ""), o.optBoolean("inc", false), o.optString("ic", "").take(20)))
+                cats.add(Category(id, name.take(40), o.optString("parent", ""), o.optBoolean("inc", false), o.optString("ic", "").take(32), o.optInt("col", -1).let { if (it in 0..63) it else -1 }, o.optString("nat", "").takeIf { it == "n" || it == "w" || it == "l" } ?: "", o.optBoolean("hide", false)))
             }
             val budgets = ArrayList<Budget>()
             val budIds = HashSet<String>()

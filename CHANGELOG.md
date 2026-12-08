@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.0 (2026-12-08)
+
+- Main categories with sub-categories. The expense list now has 13 main groups (food and drinks, shopping, housing, transport, vehicle, life and fun, communication, financial costs, investments and others) with ready-made sub-categories under each. A new "الفئات" row in the settings opens them: tap a group to see its subs, the pencil edits one, and you can add your own main or sub category.
+- The edit screen has the icon, the name, the main category it sits in, its nature (ضروري، اختياري، ترف), a colour and a show/hide switch. Built-in categories can be renamed, recoloured and hidden, but not deleted; your own can be deleted and their movements move to the parent.
+- Over 200 icons in 12 groups with a search box (a full-screen picker for categories, and a "كل الأيقونات" list under the old 24 in the account and goal forms). The icons are Material Design Icons (Apache-2.0, licence in docs/ICONS-MDI-LICENSE.txt). The old icons look the same.
+- Statistics: tap a main category in the spending card to see its sub-categories.
+- Nothing is lost: every old category id stays, so old movements, budgets and backups keep working. Old backups open as before.
+
 ## 1.16.0 (2026-12-08)
 
 - Crash reports that stay on the phone. If the app ever crashes, the report is written on the phone at that moment and a small screen opens in its own process, offering to share the report by hand (WhatsApp and so on). That works even when the app itself cannot reopen.

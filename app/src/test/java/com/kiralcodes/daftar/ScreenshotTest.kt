@@ -178,6 +178,27 @@ class ScreenshotTest {
     @Test fun financeHomeNoRate() { show(financeData.copy(rate = 0L), route = Route.Home, day = finDay); shoot("45-finance-home-no-rate") }
     @Test fun debtsFromHome() { show(financeData, route = Route.Debts, day = finDay); shoot("41-debts") }
 
+    private val catData = financeData.copy(
+        txs = financeData.txs + listOf(
+            Tx("t7", TxKind.EXPENSE, "a1", "", Cur.USD, 6_000, "food.restaurant", "2026-12-02"),
+            Tx("t8", TxKind.EXPENSE, "a1", "", Cur.USD, 3_000, "food", "2026-12-02"),
+        ),
+        cats = listOf(Category("food.grocery", "بقالة", "food", false, "", 6, "n", false), Category("shop", "تسوّق", "", false, "", -1, "w", true)),
+    )
+    @Test fun categoriesList() { show(catData, route = Route.Categories(false, "food"), day = finDay); shoot("150-categories") }
+    @Test fun categoryEdit() { show(catData, route = Route.CategoryEdit("food.grocery", false), day = finDay); shoot("151-category-edit") }
+    @Test fun categoryNewSub() { show(catData, route = Route.CategoryEdit(null, false, "food"), day = finDay); shoot("152-category-new") }
+    @Test fun categoriesIncome() { show(catData, route = Route.Categories(true, ""), day = finDay); shoot("153-categories-income") }
+    @Test fun statsDrill() {
+        show(catData, route = Route.Stats, day = finDay)
+        compose.onNodeWithTag("stats-tab-1").performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("stats-leg-food").performClick()
+        compose.waitForIdle()
+        shoot("154-stats-drill")
+    }
+
     @Test fun statsOverview() { show(financeData, route = Route.Stats, day = finDay); shoot("80-stats-overview") }
     @Test fun statsSpending() {
         show(financeData, route = Route.Stats, day = finDay)

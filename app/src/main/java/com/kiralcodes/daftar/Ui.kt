@@ -159,6 +159,8 @@ sealed interface Route {
     data object Updates : Route
     data object Notifications : Route
     data object Crash : Route
+    data class Categories(val income: Boolean = false, val open: String = "") : Route
+    data class CategoryEdit(val id: String?, val income: Boolean, val parent: String = "") : Route
 }
 
 /** The menu row under "الإشعارات": how many kinds are on, or that Android blocks them. */
@@ -261,6 +263,11 @@ fun DaftarScreen(
     var rateBack by remember { mutableStateOf<Route>(Route.Home) }
     var accBack by remember { mutableStateOf<Route>(Route.Home) }
 
+    fun back2(r: Route.CategoryEdit): Route {
+        val k = r.id ?: r.parent
+        return Route.Categories(r.income, if (k.isEmpty()) "" else Cats.top(k, data.cats))
+    }
+
     fun back() {
         route = when (val r = route) {
             is Route.Editor -> if (r.personId != null) Route.PersonPage(r.personId) else Route.Debts
@@ -268,6 +275,8 @@ fun DaftarScreen(
             Route.Reports -> reportsBack
             is Route.GoalEdit, is Route.GoalView -> Route.Goals
             Route.Updates, Route.Notifications, Route.Crash -> Route.Menu
+            is Route.Categories -> Route.Menu
+            is Route.CategoryEdit -> back2(r)
             Route.Menu -> menuBack
             is Route.TxEdit -> txBack
             Route.Rate -> rateBack
@@ -368,6 +377,7 @@ fun DaftarScreen(
                             onBack = { route = menuBack },
                             onReports = { reportsBack = Route.Menu; route = Route.Reports }, onBackup = onBackup, onRestore = onRestore, onExport = onExport,
                             onUpdates = { route = Route.Updates }, onNotifications = { route = Route.Notifications },
+                            onCategories = { route = Route.Categories() },
                             notifySummary = notifySummary(notifySettings, notifyAllowed),
                             lastBackupMs = lastBackupMs, backupRemind = backupRemind, onBackupRemind = onBackupRemind,
                             soundsOn = soundsOn, onSoundsOn = onSoundsOn, themeMode = themeMode, onThemeMode = onThemeMode,
@@ -397,6 +407,16 @@ fun DaftarScreen(
                         Route.Notifications -> NotificationsScreen(
                             settings = notifySettings, systemAllowed = notifyAllowed, onChange = onNotifySettings,
                             onAllow = onNotifyAllow, onTest = onNotifyTest, onBack = { route = Route.Menu },
+                        )
+                        is Route.Categories -> CategoriesScreen(
+                            data = data, startIncome = r.income, startOpen = r.open, onBack = { route = Route.Menu },
+                            onEdit = { id -> route = Route.CategoryEdit(id, Cats.info(id, data.cats)?.income ?: r.income) },
+                            onAdd = { parent, inc -> route = Route.CategoryEdit(null, inc, parent) },
+                        )
+                        is Route.CategoryEdit -> CategoryEditScreen(
+                            data = data, id = r.id, income = r.income, parent0 = r.parent, newId = newId,
+                            onBack = { route = back2(r) },
+                            onSave = { next -> onChange(next); route = back2(r) },
                         )
                         Route.Crash -> CrashReportScreen(
                             report = crashReport, onShare = onCrashShare, onDelete = onCrashDelete, onBack = { route = Route.Menu },
@@ -911,7 +931,7 @@ internal fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: 
 private fun MenuScreen(
     data: LedgerData, version: String, hasUpdate: Boolean, onBack: () -> Unit,
     onReports: () -> Unit, onBackup: () -> Unit, onRestore: () -> Unit, onExport: () -> Unit, onUpdates: () -> Unit,
-    onNotifications: () -> Unit = {}, notifySummary: String = "",
+    onNotifications: () -> Unit = {}, onCategories: () -> Unit = {}, notifySummary: String = "",
     lastBackupMs: Long, backupRemind: Boolean, onBackupRemind: (Boolean) -> Unit,
     soundsOn: Boolean = true, onSoundsOn: (Boolean) -> Unit = {},
     themeMode: ThemeMode = DefaultTheme.mode, onThemeMode: (ThemeMode) -> Unit = {},
@@ -955,7 +975,10 @@ private fun MenuScreen(
         }
         SectionHeader("المال")
         Paper {
-            MenuRow("سعر الصرف", if (data.rate > 0L) Ledger.group(data.rate) + " ل.ل للدولار" else "غير محدد", onRate)
+            Column {
+                MenuRow("الفئات", "فئات رئيسية وفرعية وأيقونات", onCategories); Hairline()
+                MenuRow("سعر الصرف", if (data.rate > 0L) Ledger.group(data.rate) + " ل.ل للدولار" else "غير محدد", onRate)
+            }
         }
         SectionHeader("النسخ الاحتياطي")
         Paper {

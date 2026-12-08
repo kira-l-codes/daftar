@@ -72,6 +72,7 @@ jobs:
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^application-label:"
           "$BT/apksigner" verify --print-certs "$APK" | grep "SHA-256 digest"
+          unzip -l "$APK" | grep -q "icons.tsv" || { echo "icons.tsv is missing from the APK"; exit 1; }
           sha256sum "$APK"
           ls -l "$APK"
       # Install the last published release on an emulator, update to this build over it, open it; then a
