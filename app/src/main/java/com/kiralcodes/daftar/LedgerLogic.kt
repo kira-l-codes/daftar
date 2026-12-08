@@ -357,7 +357,7 @@ object Ledger {
             })
         }
         val accounts = JSONArray()
-        data.accounts.forEach { a -> accounts.put(JSONObject().put("id", a.id).put("name", a.name).put("ou", a.openUsd).put("ol", a.openLbp).apply { if (a.ic.isNotEmpty()) put("ic", a.ic) }) }
+        data.accounts.forEach { a -> accounts.put(JSONObject().put("id", a.id).put("name", a.name).put("ou", a.openUsd).put("ol", a.openLbp).apply { if (a.ic.isNotEmpty()) put("ic", a.ic); if (a.col in 0 until AccountColors.size) put("co", a.col) }) }
         val txs = JSONArray()
         data.txs.forEach { t ->
             txs.put(JSONObject().put("id", t.id).put("k", t.kind.id).put("acc", t.acc).put("to", t.to).put("c", t.c.id).put("a", t.a).put("cat", t.cat).put("d", t.d).put("n", t.n).apply { if (t.tm.isNotEmpty()) put("tm", t.tm) })
@@ -419,7 +419,7 @@ object Ledger {
                 val id = o.optString("id", "")
                 val name = o.optString("name", "").trim()
                 if (id.isEmpty() || name.isEmpty() || !accIds.add(id)) continue
-                accounts.add(Account(id, name.take(40), o.optLong("ou", 0L).coerceAtLeast(0L), o.optLong("ol", 0L).coerceAtLeast(0L), o.optString("ic", "").take(20)))
+                accounts.add(Account(id, name.take(40), o.optLong("ou", 0L).coerceAtLeast(0L), o.optLong("ol", 0L).coerceAtLeast(0L), o.optString("ic", "").take(20), o.optInt("co", -1).takeIf { it in 0 until AccountColors.size } ?: -1))
             }
             // A debt tied to an account that is not in the file is read as not tied to any (older apps never wrote the link).
             val entriesChecked = entries.map { if (it.acc.isNotEmpty() && it.acc !in accIds) it.copy(acc = "") else it }

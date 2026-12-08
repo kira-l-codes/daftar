@@ -295,7 +295,18 @@ private fun IconBox(onClick: () -> Unit, tag: String = "", content: @Composable 
 
 private val AccPalette = listOf(Color(0xFF4D6540), Color(0xFF8B6508), Color(0xFF2F5D62), Color(0xFF3E5C7A), Color(0xFF9A5A3A), Color(0xFF3F5A34))
 
-internal fun accColor(data: LedgerData, id: String): Color = AccPalette[data.accounts.indexOfFirst { it.id == id }.coerceAtLeast(0) % AccPalette.size]
+/** The colours an account card can be given (1.15.0). White text sits on all of them, in light and in dark. */
+internal val AccountColors = listOf(
+    Color(0xFF4D6540), Color(0xFF8B6508), Color(0xFF2F5D62), Color(0xFF3E5C7A), Color(0xFF9A5A3A),
+    Color(0xFF6B4E7A), Color(0xFF9A3F3F), Color(0xFF8A4A5E), Color(0xFF4F5560), Color(0xFF3A3F73),
+)
+
+/** A picked colour wins. An account that never had one keeps the colour its place in the list gave it, so old accounts look as before. */
+internal fun accColor(data: LedgerData, id: String): Color {
+    val i = data.accounts.indexOfFirst { it.id == id }.coerceAtLeast(0)
+    val picked = data.accounts.getOrNull(i)?.col ?: -1
+    return if (picked in AccountColors.indices) AccountColors[picked] else AccPalette[i % AccPalette.size]
+}
 
 internal fun catColor(icon: String): Color = when (icon) {
     "food" -> Color(0xFFA0442E)
@@ -344,6 +355,19 @@ private fun IconPicker(selected: String, onPick: (String) -> Unit) {
         PickIcons.forEach { (k, _) ->
             val on = k == selected
             Box(Modifier.testTag("icon-" + k).size(48.dp).clip(CircleShape).background(catColor(k)).border(if (on) 4.dp else 2.dp, D.Edge, CircleShape).clickable { onPick(k) }, contentAlignment = Alignment.Center) { CatIcon(k, Color.White, 24.dp) }
+        }
+    }
+}
+
+/** The colours an account card can take. The chosen one gets the thick ring and a tick. */
+@Composable
+private fun ColorPicker(selected: Color?, onPick: (Int) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().testTag("color-picker"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AccountColors.forEachIndexed { i, c ->
+            val on = c == selected
+            Box(Modifier.testTag("color-" + i).size(48.dp).clip(CircleShape).background(c).border(if (on) 4.dp else 2.dp, D.Edge, CircleShape).clickable { onPick(i) }, contentAlignment = Alignment.Center) {
+                if (on) Glyph(24.dp, Color.White) { u, col, w -> line(col, w * 1.6f, u, 5f, 12.5f, 10f, 17.5f); line(col, w * 1.6f, u, 10f, 17.5f, 19f, 7f) }
+            }
         }
     }
 }
@@ -1169,6 +1193,8 @@ internal fun AccountForm(data: LedgerData, accId: String?, newId: () -> String, 
     var usd by remember { mutableStateOf(existing?.openUsd?.takeIf { it > 0 }?.let { Calc.fromMinor(it, Cur.USD) } ?: "") }
     var lbp by remember { mutableStateOf(existing?.openLbp?.takeIf { it > 0 }?.let { Calc.fromMinor(it, Cur.LBP) } ?: "") }
     var icon by remember { mutableStateOf(existing?.ic ?: "") }
+    // A new account starts on the next colour in turn; an old one that never picked keeps its colour until a choice is made.
+    var col by remember { mutableStateOf(existing?.col ?: (data.accounts.size % AccountColors.size)) }
     var error by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -1178,7 +1204,7 @@ internal fun AccountForm(data: LedgerData, accId: String?, newId: () -> String, 
         if (data.accounts.any { it.id != existing?.id && it.name.trim().equals(n, ignoreCase = true) }) { error = "في حساب بنفس الاسم."; return }
         val ou = if (usd.isBlank()) 0L else Ledger.parseAmount(usd, Cur.USD) ?: run { error = "الرصيد بالدولار مش مفهوم."; return }
         val ol = if (lbp.isBlank()) 0L else Ledger.parseAmount(lbp, Cur.LBP) ?: run { error = "الرصيد بالليرة مش مفهوم."; return }
-        val acc = Account(existing?.id ?: newId(), n.take(40), ou, ol, icon)
+        val acc = Account(existing?.id ?: newId(), n.take(40), ou, ol, icon, col)
         onSave(data.copy(accounts = if (existing == null) data.accounts + acc else data.accounts.map { if (it.id == acc.id) acc else it }))
     }
 
@@ -1186,6 +1212,7 @@ internal fun AccountForm(data: LedgerData, accId: String?, newId: () -> String, 
         TopBar(if (existing != null) "تعديل الحساب" else "حساب جديد", onBack)
         Labeled("اسم الحساب") { Boxed { TextBox(name, { name = it.take(40) }, "كاش، Whish، حساب البنك...", Modifier.fillMaxWidth().padding(vertical = 14.dp)) } }
         Labeled("الأيقونة") { IconPicker(icon) { icon = it } }
+        Labeled("لون البطاقة") { ColorPicker(if (col in AccountColors.indices) AccountColors[col] else existing?.let { accColor(data, it.id) }) { col = it } }
         Labeled("الرصيد الحالي بالدولار (اختياري)") {
             Boxed { TextBox(usd, { usd = Ledger.cleanTyping(it, Cur.USD) }, "0", Modifier.fillMaxWidth().padding(vertical = 14.dp), keyboard = KeyboardType.Decimal, transform = ThousandsTransform) }
         }

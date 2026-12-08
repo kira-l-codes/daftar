@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.0 (2026-12-08)
+
+- Account card colours. When you add or edit an account there is a new "لون البطاقة" row with 10 ready colours; the chosen one shows a tick. The card, its dot in the lists and the account chips use it. All the colours read well in light and in dark
+- Accounts you already have keep exactly the colours they have now until you pick another one. Backups keep the colour. A backup made by an older version still opens (its accounts just keep their usual colours)
+- Nothing else changed: the test run draws every screen before and after and checks the light pictures are identical, except the account form that gained the colour row
+
 ## 1.14.0 (2026-12-08)
 
 - Dark mode. A new "المظهر" section in the settings: تلقائي (follows the phone), فاتح or داكن. The default is تلقائي

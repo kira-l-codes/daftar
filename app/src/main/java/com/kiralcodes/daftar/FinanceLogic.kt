@@ -5,7 +5,7 @@ import java.math.RoundingMode
 import java.time.LocalDate
 
 /** A place money sits: cash, a wallet like Whish, a bank account. The opening balance is what it held when it was added. */
-data class Account(val id: String, val name: String, val openUsd: Long = 0L, val openLbp: Long = 0L, val ic: String = "") {
+data class Account(val id: String, val name: String, val openUsd: Long = 0L, val openLbp: Long = 0L, val ic: String = "", val col: Int = -1) {
     fun open(c: Cur): Long = if (c == Cur.USD) openUsd else openLbp
 }
 

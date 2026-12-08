@@ -295,4 +295,15 @@ class ScreenshotTest {
         show(route = Route.Menu)
         shoot("75-settings-sounds")
     }
+    // ---------- account colours (1.15.0) ----------
+    private val coloredData = financeData.copy(accounts = listOf(
+        Account("a1", "كاش", openUsd = 47_500, openLbp = 3_650_000, col = 6),
+        Account("a2", "Whish", openUsd = 132_000, col = 9),
+        Account("a3", "حساب البنك", openUsd = 164_500),
+        Account("a4", "ادخار", openUsd = 20_000, col = 7),
+    ))
+    @Test fun accountColorsHome() { show(coloredData, route = Route.Home, day = finDay); shoot("140-account-colors-home") }
+    @Test fun accountColorsEditPicked() { show(coloredData, route = Route.AccountEdit("a1"), day = finDay); shoot("141-account-colors-edit") }
+    @Test fun accountColorsEditOld() { show(coloredData, route = Route.AccountEdit("a3"), day = finDay); shoot("142-account-colors-edit-old") }
+    @Test fun accountColorsNew() { show(coloredData, route = Route.AccountEdit(null), day = finDay); shoot("143-account-colors-new") }
 }
