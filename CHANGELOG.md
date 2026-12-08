@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.17.2 (2026-12-08)
+
+- The quick settle ("تسديد سريع") answers back. Pressing it with no person chosen used to change nothing on the screen; now it says to pick a person and offers the people who actually have an open balance as one-tap chips. It also prefills when the name is typed by hand (before, only the recent-people chips triggered it), and pressing it for a person with no open balance says so instead of staying silent. Nothing is saved by itself; the fields stay editable before saving.
+
 ## 1.17.1 (2026-12-08)
 
 - Income has sub-categories too: راتب، عمل حر، هدية، إيجار مقبوض، عوائد استثمار and استرجاع each open into ready-made subs, exactly like the expense side. Old income movements keep their category; the main category is the "عام" row inside the group.

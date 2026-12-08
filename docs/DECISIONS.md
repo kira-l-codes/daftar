@@ -87,3 +87,7 @@
 - Income groups have ready-made sub-categories too (salary, freelance, gift, rent received, investment returns, refunds). Same rules as expense: built-in ids, overrides by saved Category, "عام" row for the group itself. Old income movements keep their ids, no migration.
 - Two more entries into the categories manager, because "الإعدادات ← الفئات" alone was hard to find: a "الفئات" row in the side drawer and a "تعديل الفئات" button at the bottom of the movement category sheet.
 - The icon library's groups were wrong in 1.17.0: every row of icons.tsv said طعام, so the picker's group chips were empty for the other 11 groups and every new icon took the طعام brown automatic colour. Each icon now has its real group; the automatic colour follows it (`IconLib.groupColor`). A test now requires every group to have at least a handful of icons so one wrong column cannot slip through again.
+
+## 1.17.2: quick settle gives feedback and offers the people with open balances
+
+- Kira pressed "تسديد سريع" on a new entry and nothing happened. Three silent cases, all now answered on screen: no person chosen (it shows a line and one-tap chips of the people who have a non-zero balance), the person has no open balance (it says "ما في رصيد مفتوح باسم ..."), and a name typed by hand (the settle now applies from the typed name too, not only from the recent-people chips). The prefill itself is unchanged: the biggest open balance by absolute value, its currency, the opposite direction, and the fields stay editable.

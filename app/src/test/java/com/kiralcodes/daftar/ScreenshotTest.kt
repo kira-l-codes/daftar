@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -129,6 +130,13 @@ class ScreenshotTest {
 
     @Test fun personSettled() { show(route = Route.PersonPage("p6")); shoot("17-person-settled") }
     @Test fun settleEntry() { show(route = Route.Editor("p1", null, 0, settle = true)); shoot("18-settle-entry") }
+    // 1.17.2: the quick settle pressed with no person chosen now says so and offers the people with an open balance.
+    @Test fun settlePick() {
+        show(route = Route.Editor(null, null, 0))
+        compose.onNodeWithText("تسديد سريع ⚡").performClick()
+        compose.waitForIdle()
+        shoot("19c-settle-pick")
+    }
     @Test fun lockScreen() {
         compose.mainClock.autoAdvance = false
         compose.setContent { LockScreen(onUnlock = { false }, onFingerprint = {}) }

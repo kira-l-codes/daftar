@@ -122,6 +122,55 @@ class FlowTest {
         assertEquals(Cur.LBP, saved!!.entries[0].c)
     }
 
+    // ---------- quick settle feedback (1.17.2) ----------
+
+    private val settleData = LedgerData(
+        people = listOf(Person("p1", "أحمد"), Person("p2", "سامي")),
+        entries = listOf(Entry("e1", "p1", Cur.USD, 5000, 1, "2026-11-18", "قرض")),
+    )
+
+    @Test fun quickSettleWithoutAPersonSaysSoAndOffersOnlyWhoHasABalance() {
+        launch(settleData, Route.Editor(null, null, 0))
+        compose.onNodeWithText("تسديد سريع ⚡").performClick()
+        compose.onNode(hasText("اختار الشخص", substring = true)).assertExists()
+        // سامي has no open balance, so he is not offered.
+        compose.onNodeWithText("سامي").assertDoesNotExist()
+        assertTrue(saved == null)
+    }
+
+    @Test fun quickSettlePickPrefillsTheRepayment() {
+        launch(settleData, Route.Editor(null, null, 0))
+        compose.onNodeWithText("تسديد سريع ⚡").performClick()
+        compose.onAllNodesWithText("أحمد")[0].performClick()
+        compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
+        compose.waitForIdle()
+        val e = saved!!.entries.last()
+        assertEquals("p1", e.p)
+        assertEquals(5000L, e.a)
+        assertEquals(-1, e.s)
+        assertEquals(Cur.USD, e.c)
+    }
+
+    @Test fun quickSettleOnASettledPersonSaysThereIsNoOpenBalance() {
+        launch(settleData, Route.Editor(null, null, 0))
+        typeName("سامي")
+        compose.onNodeWithText("تسديد سريع ⚡").performClick()
+        compose.onNodeWithText("ما في رصيد مفتوح باسم سامي").assertExists()
+        assertTrue(saved == null)
+    }
+
+    @Test fun quickSettleOnATypedNamePrefillsWithoutAChip() {
+        launch(settleData, Route.Editor(null, null, 0))
+        typeName("أحمد")
+        compose.onNodeWithText("تسديد سريع ⚡").performClick()
+        compose.onNodeWithText("حفظ القيد").performScrollTo().performClick()
+        compose.waitForIdle()
+        val e = saved!!.entries.last()
+        assertEquals("p1", e.p)
+        assertEquals(5000L, e.a)
+        assertEquals(-1, e.s)
+    }
+
     // ---------- accounts and expenses (1.4) ----------
 
     private val twoAccounts = LedgerData(accounts = listOf(Account("a1", "كاش", 10000, 0), Account("a2", "Whish", 5000, 0)))

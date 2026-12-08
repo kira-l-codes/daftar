@@ -739,14 +739,26 @@ private fun EditorScreen(
     var picking by remember { mutableStateOf(false) }
     var pickingDue by remember { mutableStateOf(false) }
     var settling by remember { mutableStateOf(settle && existing == null) }
+    // The quick settle looked dead: with no person picked (or no open balance) it had nothing to prefill and said so nowhere.
+    var settleMsg by remember {
+        mutableStateOf(if (settle && existing == null && fixedPerson != null && settleInit == null) "ما في رصيد مفتوح باسم ${fixedPerson.name}" else "")
+    }
     val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
 
-    fun applySettle(pid: String) {
-        val best = Cur.entries.map { it to Ledger.balance(data.entries, pid, it) }.filter { it.second != 0L }.maxByOrNull { Math.abs(it.second) } ?: return
+    fun settlePerson(): Person? = fixedPerson ?: data.people.firstOrNull { it.name.trim().equals(name.trim(), ignoreCase = true) }
+
+    // Returns false when the person has no open balance, so the caller can say it instead of staying silent.
+    fun applySettle(pid: String): Boolean {
+        val best = Cur.entries.map { it to Ledger.balance(data.entries, pid, it) }.filter { it.second != 0L }.maxByOrNull { Math.abs(it.second) } ?: return false
         cur = best.first
         dir = if (best.second > 0) -1 else 1
         kind = if (best.second > 0) DebtKind.GOT else DebtKind.PAID
         amount = Ledger.formatAmount(Math.abs(best.second), best.first).replace(",", "")
+        return true
+    }
+
+    fun settleOn(p: Person) {
+        settleMsg = if (applySettle(p.id)) "" else "ما في رصيد مفتوح باسم ${p.name}"
     }
 
     fun save() {
@@ -784,12 +796,30 @@ private fun EditorScreen(
                 Text(
                     if (settling) "قيد عادي" else "تسديد سريع ⚡",
                     color = if (settling) Palette.Ink else Palette.Green, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { settling = !settling }.padding(8.dp),
+                    modifier = Modifier.clickable {
+                        settling = !settling
+                        if (settling) {
+                            val p = settlePerson()
+                            settleMsg = when {
+                                p == null -> "اختار الشخص من اللائحة أو اكتب اسمه"
+                                else -> if (applySettle(p.id)) "" else "ما في رصيد مفتوح باسم ${p.name}"
+                            }
+                        } else settleMsg = ""
+                    }.padding(8.dp),
                 )
             }
         }
         if (settling) {
             Text("التسديد بيعبّي الاتجاه والمبلغ من رصيد الشخص، وبتقدر تعدّلهم.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
+            if (settleMsg.isNotEmpty()) Text(settleMsg, color = Palette.Red, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
+            if (settlePerson() == null) {
+                val open = data.people.filter { p -> Cur.entries.any { Ledger.balance(data.entries, p.id, it) != 0L } }
+                if (open.isNotEmpty()) {
+                    FlowRow(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        open.take(8).forEach { p -> Chip(p.name, false) { name = p.name; settleOn(p) } }
+                    }
+                }
+            }
         }
         Labeled("نوع الحركة") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -829,7 +859,7 @@ private fun EditorScreen(
                             val p = data.people.firstOrNull { it.id == rid } ?: return@forEach
                             Chip(p.name, name.trim().equals(p.name, ignoreCase = true)) {
                                 name = p.name
-                                if (settling) applySettle(rid)
+                                if (settling) settleOn(p)
                             }
                         }
                     }
@@ -838,7 +868,7 @@ private fun EditorScreen(
                 val sugg = if (q.isEmpty()) emptyList() else data.people.filter { it.name.lowercase().contains(q) && !it.name.trim().equals(name.trim(), ignoreCase = true) && it.id !in recent }.take(3)
                 if (sugg.isNotEmpty()) {
                     FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        sugg.forEach { s -> Chip(s.name, false) { name = s.name } }
+                        sugg.forEach { s -> Chip(s.name, false) { name = s.name; if (settling) settleOn(s) } }
                     }
                 }
             }
