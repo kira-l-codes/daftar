@@ -156,6 +156,18 @@ object Notify {
         return show to mark
     }
 
+    /** Hours of the day when the alarm checks debts and budgets, so a due date is announced even if the background job was stopped. */
+    val SCAN_HOURS = listOf(9, 13, 18)
+
+    /** The next scan time after [now]. */
+    fun nextScan(now: LocalDateTime): LocalDateTime {
+        for (h in SCAN_HOURS) {
+            val t = now.toLocalDate().atTime(h, 0)
+            if (t.isAfter(now)) return t
+        }
+        return now.toLocalDate().plusDays(1).atTime(SCAN_HOURS.first(), 0)
+    }
+
     /** The next moment the daily reminder is due: today at [minutes] if still ahead, otherwise tomorrow. */
     fun nextAt(now: LocalDateTime, minutes: Int): LocalDateTime {
         val t = now.toLocalDate().atTime(minutes / 60, minutes % 60)

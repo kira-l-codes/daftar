@@ -270,4 +270,26 @@ class NotifyTest {
         assertTrue(Notify.stale(now - 9 * 3_600_000L, now))
         assertFalse(Notify.stale(now - 4 * 3_600_000L, now))
     }
+
+    @Test fun nextScanHours() {
+        val d = java.time.LocalDate.of(2026, 12, 8)
+        assertEquals(d.atTime(9, 0), Notify.nextScan(d.atTime(2, 0)))
+        assertEquals(d.atTime(13, 0), Notify.nextScan(d.atTime(9, 0)))
+        assertEquals(d.atTime(18, 0), Notify.nextScan(d.atTime(14, 30)))
+        assertEquals(d.plusDays(1).atTime(9, 0), Notify.nextScan(d.atTime(18, 0)))
+    }
+
+    @Test fun alarmsAreSetAndTheDailyOneFollowsTheSwitch() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val am = shadowOf(ctx.getSystemService(android.app.AlarmManager::class.java))
+        AlarmScheduler.sync(ctx)
+        assertEquals(1, am.scheduledAlarms.size)
+        val s = NotifySettings()
+        Store.setNotifySettings(ctx, s.copy(on = s.on + (NType.DAILY to true)))
+        AlarmScheduler.sync(ctx)
+        assertEquals(2, am.scheduledAlarms.size)
+        Store.setNotifySettings(ctx, s)
+        AlarmScheduler.sync(ctx)
+        assertEquals(1, am.scheduledAlarms.size)
+    }
 }

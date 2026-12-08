@@ -34,6 +34,8 @@ fun NotificationsScreen(
     nowMs: Long = System.currentTimeMillis(),
     vendorHint: String? = null,
     onAutostart: () -> Unit = {},
+    exactOk: Boolean = true,
+    onExact: () -> Unit = {},
 ) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
@@ -62,6 +64,12 @@ fun NotificationsScreen(
                     if (lastRunMs <= 0L) "آخر فحص بالخلفية: لسا ما صار" else "آخر فحص بالخلفية: " + java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.US).format(java.util.Date(lastRunMs)),
                     color = if (Notify.stale(lastRunMs, nowMs)) Palette.Red else Palette.Ink, fontSize = 15.sp,
                 )
+                if (!exactOk) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("المنبّهات الدقيقة مش مسموحة: الإشعارات ممكن تتأخر كم دقيقة (بتضل توصل).", color = Palette.Muted, fontSize = 15.sp)
+                    Spacer(Modifier.height(10.dp))
+                    InkButton("السماح بالمنبّهات الدقيقة", onExact, Modifier.fillMaxWidth(), filled = false)
+                }
                 if (vendorHint != null) {
                     Spacer(Modifier.height(6.dp))
                     Text(vendorHint, color = Palette.Red, fontSize = 15.sp)

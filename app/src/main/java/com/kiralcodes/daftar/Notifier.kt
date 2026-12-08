@@ -105,16 +105,98 @@ object Notifier {
  */
 class NotifyWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
-        Store.setNotifyLastRun(applicationContext, System.currentTimeMillis())
-        if (AppState.foreground) return Result.success()
-        if (!Notify.awake(LocalDateTime.now().hour)) return Result.success()
-        val app = applicationContext
+        NotifyRun.scan(applicationContext)
+        return Result.success()
+    }
+}
+
+/** The background check, shared by the 3-hour job and the alarms. */
+object NotifyRun {
+    fun scan(app: Context) {
+        Store.setNotifyLastRun(app, System.currentTimeMillis())
+        if (AppState.foreground) return
+        if (!Notify.awake(LocalDateTime.now().hour)) return
         val today = LocalDate.now()
         val before = Store.load(app)
         val after = Recurrence.run(before, today)
         if (after !== before) Store.save(app, after)
         Notifier.evaluate(app, after, today, listOfNotNull(Notify.recurringCreated(before, after)))
-        return Result.success()
+    }
+
+    fun daily(app: Context) {
+        Store.setNotifyLastRun(app, System.currentTimeMillis())
+        if (Store.notifySettings(app).enabled(NType.DAILY)) {
+            val today = LocalDate.now()
+            val data = Store.load(app)
+            Notifier.evaluate(app, data, today, listOfNotNull(Notify.daily(data, today)), scan = false)
+        }
+    }
+}
+
+/**
+ * Alarms (1.18.2), on top of the 3-hour job: one for the next scan (09:00, 13:00, 18:00) and one for the evening reminder.
+ * Exact while Android allows it; otherwise "allow while idle" (Android may move it by a few minutes, but it still runs in Doze).
+ * Each alarm sets the next one when it fires. They are set again on app start, boot, update and clock changes.
+ */
+object AlarmScheduler {
+    private const val SCAN = 71
+    private const val DAILY = 72
+
+    fun canExact(context: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 31) return true
+        return context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() ?: false
+    }
+
+    private fun pending(context: Context, code: Int, kind: String): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, code, Intent(context, AlarmReceiver::class.java).putExtra("kind", kind),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    private fun set(context: Context, code: Int, kind: String, at: LocalDateTime) {
+        val am = context.getSystemService(android.app.AlarmManager::class.java) ?: return
+        val ms = at.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val pi = pending(context, code, kind)
+        try {
+            if (canExact(context)) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, ms, pi)
+            else am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, ms, pi)
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, ms, pi)
+        }
+    }
+
+    fun sync(context: Context) {
+        val app = context.applicationContext
+        val now = LocalDateTime.now()
+        set(app, SCAN, "scan", Notify.nextScan(now))
+        val s = Store.notifySettings(app)
+        if (s.enabled(NType.DAILY)) {
+            set(app, DAILY, "daily", Notify.nextAt(now, s.dailyMinutes))
+        } else {
+            app.getSystemService(android.app.AlarmManager::class.java)?.cancel(pending(app, DAILY, "daily"))
+        }
+    }
+}
+
+class AlarmReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext
+        val kind = intent.getStringExtra("kind")
+        val result = goAsync()
+        Thread {
+            try {
+                if (kind == "daily") NotifyRun.daily(app) else NotifyRun.scan(app)
+            } finally {
+                try { AlarmScheduler.sync(app) } finally { result.finish() }
+            }
+        }.start()
+    }
+}
+
+/** After a restart, an app update or a clock change Android forgets alarms: set them (and the jobs) again. */
+class RescheduleReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        NotifyScheduler.sync(context.applicationContext)
     }
 }
 
@@ -137,6 +219,7 @@ object NotifyScheduler {
 
     /** Call on every app start and whenever the settings change. */
     fun sync(context: Context) {
+        AlarmScheduler.sync(context)
         val wm = WorkManager.getInstance(context.applicationContext)
         val periodic = PeriodicWorkRequest.Builder(NotifyWorker::class.java, 3, TimeUnit.HOURS).build()
         wm.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic)

@@ -35,6 +35,7 @@ class MainActivity : FragmentActivity() {
     private var notifyAllowed by mutableStateOf(true)
     private var notifyUnrestricted by mutableStateOf(true)
     private var notifyLastRun by mutableStateOf(0L)
+    private var notifyExactOk by mutableStateOf(true)
     private var themeMode by mutableStateOf(ThemeMode.AUTO)
     private var crashTick by mutableStateOf(0)
     private var stoppedAt = 0L
@@ -88,6 +89,12 @@ class MainActivity : FragmentActivity() {
                 "تلفونك HiOS (تكنو): نظامه بيسكّر التطبيقات بالخلفية. اعمل هيك: 1) أدارة الهاتف (Phone Master) > إدارة التشغيل التلقائي > فعّل دفتر. 2) البطارية > دفتر > اسمح بالخلفية بدون قيود. 3) من شاشة التطبيقات الأخيرة اضغط على دفتر مطوّلاً واختار القفل."
             m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") ->
                 "تلفونك من شاومي (HyperOS/MIUI): لازم تسمح للتطبيق بـ «التشغيل التلقائي» وتخلي البطارية بدون قيود، وإلا الفحص بالخلفية بيتوقف."
+            m.contains("samsung") ->
+                "تلفونك سامسونغ: الإعدادات > البطارية > حدود الاستخدام بالخلفية > ما تحط دفتر بـ «التطبيقات النائمة» ولا «العميقة»، وخلّي البطارية للتطبيق «غير مقيّدة»."
+            m.contains("oppo") || m.contains("realme") || m.contains("oneplus") || m.contains("vivo") || m.contains("iqoo") ->
+                "نظام تلفونك بيسكّر التطبيقات بالخلفية: فعّل «التشغيل التلقائي» أو «السماح بالنشاط بالخلفية» لدفتر، وخلّي البطارية «بدون قيود»، وقفل التطبيق بالتطبيقات الأخيرة."
+            m.contains("huawei") || m.contains("honor") ->
+                "تلفونك هواوي/هونر: إعدادات > البطارية > تشغيل التطبيقات > دفتر > إدارة يدويا، وفعّل التشغيل التلقائي والتشغيل بالخلفية."
             else -> null
         }
     }
@@ -341,6 +348,7 @@ class MainActivity : FragmentActivity() {
         }
         notifyAllowed = Notifier.enabledBySystem(applicationContext)
         notifyUnrestricted = Notifier.unrestricted(applicationContext)
+        notifyExactOk = AlarmScheduler.canExact(applicationContext)
         notifyLastRun = Store.notifyLastRun(applicationContext)
         val snapshot = current
         thread { Notifier.evaluate(applicationContext, snapshot, LocalDate.now()) }
@@ -489,6 +497,12 @@ class MainActivity : FragmentActivity() {
                     notifyLastRunMs = notifyLastRun,
                     notifyVendorHint = vendorHint(),
                     onNotifyAutostart = { openAutostart() },
+                    notifyExactOk = notifyExactOk,
+                    onNotifyExact = {
+                        try {
+                            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(android.net.Uri.parse("package:$packageName")))
+                        } catch (e: Exception) { openAutostart() }
+                    },
                     themeMode = themeMode,
                     onThemeMode = { m -> themeMode = m; Store.setThemeMode(appContext, m) },
                     soundsOn = soundsOn,
