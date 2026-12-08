@@ -80,10 +80,12 @@ jobs:
           settings = {"38-account-new.png", "39-account-edit.png", "59-account-new.png", "10-menu.png", "75-settings-sounds.png", "133-notify-settings-menu.png"}
           # The three "add movement" pictures print the real time of day (a minute apart between the two runs). Checked by hand: only those digits differ.
           clock = {"33-add-expense.png", "34-add-income.png", "35-add-transfer.png"}
+          # 1.17.0 categories: ready-made subs got their own icons (the grocery basket, and so on), groups show a chevron, and stats rows can open. Checked by hand on 65 and 37; the rest show the same rows.
+          cats = {"100-six-home.png", "101-six-movements.png", "105-six-stats-spending.png", "106-six-stats-reports.png", "107-six-budgets.png", "116-heavy-movements.png", "118-huge-lira-home.png", "36-edit-expense.png", "37-categories.png", "40-all-movements.png", "43-account-details.png", "52-budgets.png", "55-goal-new.png", "58-movements-goal.png", "64-movements-with-debts.png", "65-home-debts-card.png", "71-search-results.png", "72-search-filter-sheet.png", "81-stats-spending.png", "92-recurring-new.png"}
           alld = [f for f in both if h(f"{t}/before/{f}") != h(f"{t}/after/{f}")]
-          diff = [f for f in alld if f not in settings and f not in clock]
+          diff = [f for f in alld if f not in settings and f not in clock and f not in cats]
           print(f"### Light screens: {len(both)} compared, {len(both) - len(alld)} identical, {len(alld) - len(diff)} changed as expected (account form, settings menu, clock digits), {len(diff)} other differences, {len(b - a)} only before, {len(a - b)} only after")
-          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "CLOCK (time of day)" if f in clock else "DIFF", f)
+          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DIFF", f)
           for f in sorted(b - a): print("MISSING after", f)
           sys.exit(1 if diff or (b - a) or not both else 0)
           PY
