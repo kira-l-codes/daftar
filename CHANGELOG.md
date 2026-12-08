@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.1 (2026-12-08)
+
+- Tested with six months of made-up data (about 460 movements, 14 people, 6 accounts, dollars and lira, debts, budgets, goals, transfers and recurring rules). Balances, statistics, backup and restore, and the recurring catch-up all matched an independent recount
+- Fixed: a big lira balance (hundreds of millions) lost its "ل.ل" mark on the home account tiles, the account page and the debts list. Long amounts now shrink to fit
+- Fixed: a person's name was cut to "…" next to a long amount because the due-date badge shared its line. The badge now sits under the name
+- Faster: the balance trend (stats and account pages) is computed in one pass over the movements instead of re-reading all of them for every day of the chart. With a year of heavy use it was the slowest thing in the app
+- The sample data lives only in the test code. It is never written to the phone and cannot touch real data
+
 ## 1.12.0 (2026-12-08)
 
 - New "المتكررة" in the side menu: expenses and income that repeat by themselves, like rent, a salary or a subscription. Each one has an amount, currency, account, category, an optional name, and a schedule: every month on a day (a short month uses its last day) or every week on a weekday
