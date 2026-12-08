@@ -80,6 +80,17 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private fun isXiaomi(): Boolean = android.os.Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") }
+
+    /** Xiaomi's "Autostart" page (not part of Android); falls back to the app's settings page. */
+    private fun openAutostart() {
+        try {
+            startActivity(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
+        } catch (e: Exception) {
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:$packageName")))
+        }
+    }
+
     private fun driveDone(message: String?) {
         runOnUiThread {
             driveBusy = false
@@ -460,6 +471,8 @@ class MainActivity : FragmentActivity() {
                     notifyUnrestricted = notifyUnrestricted,
                     onNotifyBattery = { openBatterySettings() },
                     notifyLastRunMs = notifyLastRun,
+                    notifyShowAutostart = isXiaomi(),
+                    onNotifyAutostart = { openAutostart() },
                     themeMode = themeMode,
                     onThemeMode = { m -> themeMode = m; Store.setThemeMode(appContext, m) },
                     soundsOn = soundsOn,

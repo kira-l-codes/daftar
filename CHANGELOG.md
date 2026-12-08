@@ -3,6 +3,7 @@
 ## 1.18.2 (2026-12-09)
 
 - Notifications you can check: the notifications page now opens with a status block: whether Android allows notifications, whether the battery setting may delay the background check (with a button that opens Android's battery list), and the time of the last background check. A red line means something is likely stopping notices.
+- On Xiaomi/Redmi/POCO phones (HyperOS, MIUI) the status block also shows a button to Xiaomi's "Autostart" page, which those systems need before background checks run.
 - The test button now answers: a message says the test was sent, or that Android has notifications blocked and opens its settings.
 - A quiet notice (no sound) when the automatic Google Drive copy is saved, once a day, with its own switch on the page ("نجاح النسخ على Drive"). Before, only a failed copy produced a notice, so a good copy showed nothing.
 - The page now says plainly when notices come: a debt with a due date, a budget at 80%, a repeating movement, or a Drive copy result. With none of these there is nothing to announce.

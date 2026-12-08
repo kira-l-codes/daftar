@@ -33,10 +33,10 @@ class NotifyScreensTest {
         FileOutputStream(File(output, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun show(name: String, route: Route, s: NotifySettings = NotifySettings(), allowed: Boolean = true, unrestricted: Boolean = true, lastRun: Long = 0L) {
+    private fun show(name: String, route: Route, s: NotifySettings = NotifySettings(), allowed: Boolean = true, unrestricted: Boolean = true, lastRun: Long = 0L, autostart: Boolean = false) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            DaftarScreen(data = SampleData.live(), onChange = {}, today = { SampleData.TODAY }, initialRoute = route, currentVersion = "1.13.0", notifySettings = s, notifyAllowed = allowed, notifyUnrestricted = unrestricted, notifyLastRunMs = lastRun)
+            DaftarScreen(data = SampleData.live(), onChange = {}, today = { SampleData.TODAY }, initialRoute = route, currentVersion = "1.13.0", notifySettings = s, notifyAllowed = allowed, notifyUnrestricted = unrestricted, notifyLastRunMs = lastRun, notifyShowAutostart = autostart)
         }
         compose.mainClock.advanceTimeBy(500)
         shoot(name)
@@ -55,7 +55,7 @@ class NotifyScreensTest {
     }
 
     @Test fun pageBatteryRestricted() {
-        show("156-notify-page-battery", Route.Notifications, unrestricted = false)
+        show("156-notify-page-battery", Route.Notifications, unrestricted = false, autostart = true)
         compose.onNodeWithTag("notif-status").assertIsDisplayed()
     }
 
