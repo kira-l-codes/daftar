@@ -320,8 +320,9 @@ class FlowTest {
 
     @Test fun newExpenseCanBePinnedToAChosenIncome() {
         launch(trailLedger, Route.TxEdit(null, TxKind.EXPENSE))
-        typeAmount("50")
-        compose.onNodeWithTag("tx-link").performScrollTo().performClick()
+        compose.onNodeWithText("2").performClick()
+        compose.onNodeWithText("5").performClick()
+        compose.onNodeWithTag("tx-link").performClick()
         compose.onNodeWithTag("link-i2").performClick()
         compose.onNodeWithTag("link-confirm").performClick()
         compose.onNodeWithTag("save-record").performClick()
@@ -329,12 +330,13 @@ class FlowTest {
         val d = saved!!
         val newTx = d.txs.first { it.id !in setOf("i1", "i2", "x1") }
         assertEquals("i2", d.pins[newTx.id])
-        assertEquals(5000L, Trail.compute(d).first { it.income.id == "i2" }.spentTotal)
+        assertEquals(2500L, Trail.compute(d).first { it.income.id == "i2" }.spentTotal)
     }
 
     @Test fun autoIsTheDefaultAndSavesNoPin() {
         launch(trailLedger, Route.TxEdit(null, TxKind.EXPENSE))
-        typeAmount("50")
+        compose.onNodeWithText("2").performClick()
+        compose.onNodeWithText("5").performClick()
         compose.onNodeWithTag("save-record").performClick()
         compose.waitForIdle()
         assertTrue(saved!!.pins.isEmpty())

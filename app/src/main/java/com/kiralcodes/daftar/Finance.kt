@@ -1355,6 +1355,7 @@ internal fun TxEditor(
         a.name + " · " + (if (b < 0) "-" else "") + UiText.amount(Math.abs(b), cur)
     } ?: "اختر حساباً"
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(D.Surface).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             IconBox(onClose) { CloseIcon() }
@@ -1439,9 +1440,9 @@ internal fun TxEditor(
             }
         }
     }
-
     if (pickLink) {
         LinkSheet(data, Trail.choices(data, existing?.id ?: "", cur, date.toString()), pin, onDone = { pin = it; pickLink = false }, onClose = { pickLink = false })
+    }
     }
     if (pickAcc != 0) {
         AlertDialog(
