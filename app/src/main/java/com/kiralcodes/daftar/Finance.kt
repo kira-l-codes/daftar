@@ -2162,7 +2162,7 @@ private fun RecurringSheet(data: LedgerData, existing: Recurring?, today: () -> 
                             val same = existing != null && existing.weekly == weekly && existing.day == d
                             // A rule that is edited keeps its next date unless the day changed; a resumed rule starts from today, never back-filling the pause.
                             val next = if (existing != null && same && existing.on == on || existing != null && same && !on) existing.next
-                            else Recurrence.firstOnOrAfter(weekly, d, t)
+                            else Recurrence.firstOnOrAfter(weekly, d, t).toString()
                             val r = Recurring(existing?.id ?: newId(), if (income) TxKind.INCOME else TxKind.EXPENSE, acc, cur, v, cat, note.trim(), weekly, d, next, on)
                             onSave(data.copy(recurring = if (existing == null) data.recurring + r else data.recurring.map { if (it.id == r.id) r else it }))
                         }
