@@ -36,8 +36,8 @@ class NotifyTest {
             entry("e1", "p1", 1, 5000, "2026-12-09"),   // tomorrow
             entry("e2", "p2", -1, 3000, "2026-12-08"),  // today
             entry("e3", "p1", 1, 700, "2026-12-07", Cur.LBP), // yesterday, lira
-            entry("e4", "p2", 1, 100, "2026-12-20"),    // far away
-            entry("e5", "p2", 1, 100, "2026-11-20"),    // long overdue: not announced
+            entry("e4", "p2", 1, 100, "2026-12-20", Cur.LBP),   // far away
+            entry("e5", "p2", 1, 100, "2026-11-20", Cur.LBP),   // long overdue: not announced
         )
         val a = Notify.debts(d, today).associateBy { it.key }
         assertEquals(setOf("debt:d1:p1:usd:2026-12-09", "debt:d0:p2:usd:2026-12-08", "debt:late:p1:lbp:2026-12-07"), a.keys)
