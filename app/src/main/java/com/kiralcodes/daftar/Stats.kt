@@ -106,6 +106,40 @@ object Stats {
         return (0..days).map { balance(from.plusDays(it.toLong())) }
     }
 
+    /**
+     * The same numbers as [dailySeries] over [balanceOn] (all accounts) or [accountBalanceOn] (one account), but each movement is read once,
+     * so a year of daily points over thousands of movements stays quick on a phone. Days run from [from] to [to] inclusive, oldest first.
+     */
+    fun dailyBalances(data: LedgerData, c: Cur, from: LocalDate, to: LocalDate, accId: String? = null): List<Long> {
+        val first = if (to.isAfter(from)) from else to
+        val days = ChronoUnit.DAYS.between(first, to).toInt()
+        val acc = if (accId != null) data.accounts.firstOrNull { it.id == accId } else null
+        if (accId != null && acc == null) return List(days + 1) { 0L }
+        var base = if (acc != null) acc.open(c) else data.accounts.sumOf { it.open(c) }
+        val delta = LongArray(days + 1)
+        fun put(dateText: String, v: Long) {
+            if (v == 0L || !Ledger.validDate(dateText)) return
+            val d = LocalDate.parse(dateText)
+            if (d.isAfter(to)) return
+            if (d.isBefore(first)) base += v else delta[ChronoUnit.DAYS.between(first, d).toInt()] += v
+        }
+        for (t in data.txs) {
+            if (t.c != c) continue
+            if (acc == null) put(t.d, signed(t))
+            else when (t.kind) {
+                TxKind.INCOME -> if (t.acc == acc.id) put(t.d, t.a)
+                TxKind.EXPENSE, TxKind.GOAL -> if (t.acc == acc.id) put(t.d, -t.a)
+                TxKind.TRANSFER -> { var v = 0L; if (t.acc == acc.id) v -= t.a; if (t.to == acc.id) v += t.a; put(t.d, v) }
+            }
+        }
+        for (e in data.entries) {
+            if (e.c != c) continue
+            if (acc == null) { if (e.acc.isNotEmpty()) put(e.d, -e.s * e.a) } else if (e.acc == acc.id) put(e.d, -e.s * e.a)
+        }
+        var run = base
+        return (0..days).map { i -> run += delta[i]; run }
+    }
+
     /** The Monday of [d]'s week. */
     fun weekStart(d: LocalDate): LocalDate = d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
@@ -346,7 +380,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                                 }
                             }
                         }
-                        val trendVals = remember(data, period, trendCur) { Stats.dailySeries({ d -> Stats.balanceOn(data, trendCur, d) }, from, now) }
+                        val trendVals = remember(data, period, trendCur) { Stats.dailyBalances(data, trendCur, from, now) }
                         TrendBlock(trendVals, trendCur, from, if (trendCur == Cur.USD) D.Green else LbpBlue)
                     }
                 }

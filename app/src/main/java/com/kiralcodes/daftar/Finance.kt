@@ -1082,7 +1082,7 @@ internal fun AccountView(data: LedgerData, accId: String, today: () -> LocalDate
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("$" to Cur.USD, "ل.ل" to Cur.LBP).forEach { (t, c) -> SmallChip(t, trendCur == c) { trendCur = c } }
                             }
-                            val vals = remember(data, trendCur) { Stats.dailySeries({ d -> Stats.accountBalanceOn(data, accId, trendCur, d) }, now.minusDays(29), now) }
+                            val vals = remember(data, trendCur) { Stats.dailyBalances(data, trendCur, now.minusDays(29), now, accId) }
                             TrendBlock(vals, trendCur, now.minusDays(29), if (trendCur == Cur.USD) D.Green else Color(0xFF264B73))
                         }
                     }
