@@ -80,15 +80,31 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun isXiaomi(): Boolean = android.os.Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") }
-
-    /** Xiaomi's "Autostart" page (not part of Android); falls back to the app's settings page. */
-    private fun openAutostart() {
-        try {
-            startActivity(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
-        } catch (e: Exception) {
-            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:$packageName")))
+    /** Phones whose system closes background apps on its own (Transsion HiOS: Tecno/Infinix/itel; Xiaomi/Redmi/POCO). Null for the rest. */
+    private fun vendorHint(): String? {
+        val m = android.os.Build.MANUFACTURER.lowercase()
+        return when {
+            m.contains("tecno") || m.contains("infinix") || m.contains("itel") || m.contains("transsion") ->
+                "تلفونك HiOS (تكنو): نظامه بيسكّر التطبيقات بالخلفية. اعمل هيك: 1) أدارة الهاتف (Phone Master) > إدارة التشغيل التلقائي > فعّل دفتر. 2) البطارية > دفتر > اسمح بالخلفية بدون قيود. 3) من شاشة التطبيقات الأخيرة اضغط على دفتر مطوّلاً واختار القفل."
+            m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") ->
+                "تلفونك من شاومي (HyperOS/MIUI): لازم تسمح للتطبيق بـ «التشغيل التلقائي» وتخلي البطارية بدون قيود، وإلا الفحص بالخلفية بيتوقف."
+            else -> null
         }
+    }
+
+    /** Opens the vendor's autostart page when it exists; otherwise the app's own settings page (always there). */
+    private fun openAutostart() {
+        val tries = listOf(
+            "com.transsion.phonemaster" to "com.cyin.himgr.autostart.AutoStartActivity",
+            "com.transsion.phonemaster" to "com.cyin.himgr.MainActivity",
+            "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+        )
+        for ((pkg, cls) in tries) {
+            try { startActivity(Intent().setClassName(pkg, cls)); return } catch (e: Exception) { /* not on this phone */ }
+        }
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:$packageName")))
+        } catch (e: Exception) { /* nothing more to open */ }
     }
 
     private fun driveDone(message: String?) {
@@ -471,7 +487,7 @@ class MainActivity : FragmentActivity() {
                     notifyUnrestricted = notifyUnrestricted,
                     onNotifyBattery = { openBatterySettings() },
                     notifyLastRunMs = notifyLastRun,
-                    notifyShowAutostart = isXiaomi(),
+                    notifyVendorHint = vendorHint(),
                     onNotifyAutostart = { openAutostart() },
                     themeMode = themeMode,
                     onThemeMode = { m -> themeMode = m; Store.setThemeMode(appContext, m) },

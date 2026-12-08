@@ -32,7 +32,7 @@ fun NotificationsScreen(
     onBattery: () -> Unit = {},
     lastRunMs: Long = 0L,
     nowMs: Long = System.currentTimeMillis(),
-    showAutostart: Boolean = false,
+    vendorHint: String? = null,
     onAutostart: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -62,11 +62,11 @@ fun NotificationsScreen(
                     if (lastRunMs <= 0L) "آخر فحص بالخلفية: لسا ما صار" else "آخر فحص بالخلفية: " + java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.US).format(java.util.Date(lastRunMs)),
                     color = if (Notify.stale(lastRunMs, nowMs)) Palette.Red else Palette.Ink, fontSize = 15.sp,
                 )
-                if (showAutostart) {
+                if (vendorHint != null) {
                     Spacer(Modifier.height(6.dp))
-                    Text("تلفونك من شاومي (HyperOS/MIUI): لازم تسمح للتطبيق بـ «التشغيل التلقائي» وإلا الفحص بالخلفية بيتوقف.", color = Palette.Red, fontSize = 15.sp)
+                    Text(vendorHint, color = Palette.Red, fontSize = 15.sp)
                     Spacer(Modifier.height(10.dp))
-                    InkButton("فتح التشغيل التلقائي", onAutostart, Modifier.fillMaxWidth(), filled = false)
+                    InkButton("فتح إعدادات التشغيل بالخلفية", onAutostart, Modifier.fillMaxWidth(), filled = false)
                 }
                 if (!unrestricted) {
                     Spacer(Modifier.height(10.dp))
