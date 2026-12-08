@@ -17,6 +17,8 @@ alive() {
 }
 
 adb install "$OLD" || exit 2
+# Since 1.13.0 the first start asks for the notification permission; that system dialog would stay on top of the app and hide the check, so grant it first.
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
 echo "== old version running: pid $(adb shell pidof $PKG)"
@@ -28,6 +30,7 @@ alive upgrade
 adb uninstall $PKG
 adb logcat -c
 adb install "$NEW" || exit 4
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb shell am start -W -n $PKG/.MainActivity
 alive fresh
 echo "OK: app alive after upgrade and after fresh install"
