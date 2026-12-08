@@ -87,12 +87,12 @@ object Cats {
         BG("other", "أخرى", "other", emptyList()),
     )
     private val income = listOf(
-        BG("salary", "راتب", "money", emptyList()),
-        BG("freelance", "عمل حر", "money", emptyList()),
-        BG("gift", "هدية", "money", emptyList()),
-        BG("in.rent", "إيجار مقبوض", "key", emptyList()),
-        BG("in.invest", "عوائد استثمار", "chartline", emptyList()),
-        BG("in.refund", "استرجاع", "transfer", emptyList()),
+        BG("salary", "راتب", "money", listOf(BS("salary.base", "راتب أساسي", "briefcase"), BS("salary.extra", "ساعات إضافية", "cashmulti"), BS("salary.bonus", "مكافأة وحوافز", "trophy"))),
+        BG("freelance", "عمل حر", "laptop", listOf(BS("freelance.projects", "مشاريع", "document"), BS("freelance.services", "خدمات", "handshake"), BS("freelance.online", "عمل أونلاين", "monitor"))),
+        BG("gift", "هدية", "gift", listOf(BS("gift.cash", "هدية مالية", "cash"), BS("gift.eid", "عيدية", "giftbox"), BS("gift.help", "مساعدة عائلية", "handheart"))),
+        BG("in.rent", "إيجار مقبوض", "key", listOf(BS("in.rent.home", "إيجار بيت", "key"), BS("in.rent.shop", "إيجار محل", "store"), BS("in.rent.car", "إيجار سيارة", "sedan"))),
+        BG("in.invest", "عوائد استثمار", "chartline", listOf(BS("in.invest.dividends", "أرباح أسهم", "finance"), BS("in.invest.trading", "أرباح تداول", "chartline"), BS("in.invest.interest", "فوائد", "percent"))),
+        BG("in.refund", "استرجاع", "transfer", listOf(BS("in.refund.buy", "استرجاع شراء", "receipt"), BS("in.refund.debt", "استرداد دين", "handcoin"), BS("in.refund.deposit", "استرجاع وديعة", "safe"))),
         BG("in.other", "أخرى", "other", emptyList()),
     )
 

@@ -81,3 +81,9 @@
 - Built-in categories keep their ids. A saved Category whose id equals a built-in id is an override (name, icon, colour, nature, hidden). Built-ins can only be hidden, never deleted, so old movements, budgets and backups stay valid.
 - Custom categories can be deleted; their movements move to the parent (or to "no category" for a main one).
 - Icons: the 28 hand-drawn icons stay as they were. The rest are single-path Material Design Icons (Apache-2.0) stored in `app/src/main/resources/icons.tsv` and drawn with the app's own path renderer, so there is no font or new dependency. The release workflow checks the file is inside the APK.
+
+## 1.17.1: income sub-categories, more ways into category editing, icon groups fixed
+
+- Income groups have ready-made sub-categories too (salary, freelance, gift, rent received, investment returns, refunds). Same rules as expense: built-in ids, overrides by saved Category, "عام" row for the group itself. Old income movements keep their ids, no migration.
+- Two more entries into the categories manager, because "الإعدادات ← الفئات" alone was hard to find: a "الفئات" row in the side drawer and a "تعديل الفئات" button at the bottom of the movement category sheet.
+- The icon library's groups were wrong in 1.17.0: every row of icons.tsv said طعام, so the picker's group chips were empty for the other 11 groups and every new icon took the طعام brown automatic colour. Each icon now has its real group; the automatic colour follows it (`IconLib.groupColor`). A test now requires every group to have at least a handful of icons so one wrong column cannot slip through again.

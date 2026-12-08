@@ -469,7 +469,7 @@ internal fun FinanceHome(
     data: LedgerData, today: () -> LocalDate,
     onAccount: (String?) -> Unit, onTx: (String) -> Unit, onAllTx: () -> Unit, onDebts: () -> Unit,
     onAdd: (TxKind) -> Unit, onMenu: () -> Unit, onReports: () -> Unit, onStats: () -> Unit, onRate: () -> Unit,
-    onBudgets: () -> Unit = {}, onGoals: () -> Unit = {}, onRecurring: () -> Unit = {},
+    onBudgets: () -> Unit = {}, onGoals: () -> Unit = {}, onRecurring: () -> Unit = {}, onCategories: () -> Unit = {},
     banner: ReleaseInfo?, onUpdate: () -> Unit, onLater: () -> Unit,
     lastBackupMs: Long, backupRemind: Boolean, initialSheet: Boolean = false, initialDrawer: Boolean = false,
 ) {
@@ -635,6 +635,7 @@ internal fun FinanceHome(
                 DrawerItem("الديون", "money") { drawer = false; onDebts() }
                 DrawerItem("التقارير", "chart") { drawer = false; onReports() }
                 DrawerItem("الإحصائيات", "chart") { drawer = false; onStats() }
+                DrawerItem("الفئات", "star") { drawer = false; onCategories() }
                 DrawerItem("سعر الصرف", "transfer") { drawer = false; onRate() }
                 DrawerItem("الإعدادات", "fees") { drawer = false; onMenu() }
             }
@@ -1293,6 +1294,7 @@ internal fun TxEditor(
     data: LedgerData, txId: String?, kind0: TxKind, lastCur: Cur?, onLastCur: (Cur) -> Unit, startInCategories: Boolean = false, accPreset: String = "",
     today: () -> LocalDate, newId: () -> String,
     onClose: () -> Unit, onSave: (LedgerData) -> Unit, onChangeData: (LedgerData) -> Unit, onNewAccount: () -> Unit,
+    onManageCats: (Boolean) -> Unit = {},
 ) {
     val existing = data.txs.firstOrNull { it.id == txId }
     val accounts = data.accounts
@@ -1313,7 +1315,7 @@ internal fun TxEditor(
 
     BackHandler(enabled = pickCat) { pickCat = false }
     if (pickCat) {
-        CategoryPicker(data, if (kind == TxKind.INCOME) TxKind.INCOME else TxKind.EXPENSE, cat, newId, onPick = { cat = it; pickCat = false }, onBack = { pickCat = false }, onChangeData = onChangeData)
+        CategoryPicker(data, if (kind == TxKind.INCOME) TxKind.INCOME else TxKind.EXPENSE, cat, newId, onPick = { cat = it; pickCat = false }, onBack = { pickCat = false }, onChangeData = onChangeData, onManage = { onManageCats(kind == TxKind.INCOME) })
         return
     }
 
@@ -1472,7 +1474,7 @@ internal fun TxEditor(
 @Composable
 private fun CategoryPicker(
     data: LedgerData, kind: TxKind, selected: String, newId: () -> String,
-    onPick: (String) -> Unit, onBack: () -> Unit, onChangeData: (LedgerData) -> Unit,
+    onPick: (String) -> Unit, onBack: () -> Unit, onChangeData: (LedgerData) -> Unit, onManage: () -> Unit = {},
 ) {
     var open by remember { mutableStateOf(setOf<String>()) }
     var searching by remember { mutableStateOf(false) }
@@ -1540,7 +1542,10 @@ private fun CategoryPicker(
               }
             }
             item {
-                Box(Modifier.fillMaxWidth().clickable { adding = true }.padding(20.dp), contentAlignment = Alignment.Center) { Label("+ فئة جديدة", D.OnSurface, 15.sp, FontWeight.Bold) }
+                Row(Modifier.fillMaxWidth()) {
+                    Box(Modifier.weight(1f).testTag("cat-sheet-add").clickable { adding = true }.padding(20.dp), contentAlignment = Alignment.Center) { Label("+ فئة جديدة", D.OnSurface, 15.sp, FontWeight.Bold) }
+                    Box(Modifier.weight(1f).testTag("cat-sheet-manage").clickable { onManage() }.padding(20.dp), contentAlignment = Alignment.Center) { Label("تعديل الفئات", D.OnSurface, 15.sp, FontWeight.Bold) }
+                }
             }
         }
     }

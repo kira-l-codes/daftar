@@ -188,7 +188,7 @@ class ScreenshotTest {
     @Test fun categoriesList() { show(catData, route = Route.Categories(false, "food"), day = finDay); shoot("150-categories") }
     @Test fun categoryEdit() { show(catData, route = Route.CategoryEdit("food.grocery", false), day = finDay); shoot("151-category-edit") }
     @Test fun categoryNewSub() { show(catData, route = Route.CategoryEdit(null, false, "food"), day = finDay); shoot("152-category-new") }
-    @Test fun categoriesIncome() { show(catData, route = Route.Categories(true, ""), day = finDay); shoot("153-categories-income") }
+    @Test fun categoriesIncome() { show(catData, route = Route.Categories(true, "salary"), day = finDay); shoot("153-categories-income") }
     @Test fun statsDrill() {
         show(catData, route = Route.Stats, day = finDay)
         compose.onNodeWithTag("stats-tab-1").performClick()

@@ -68,6 +68,21 @@ class CatsTest {
         assertEquals(listOf("food.grocery" to 500L, "food" to 300L), rows)
     }
 
+    @Test fun incomeHasReadyMadeSubs() {
+        val tree = Cats.tree(TxKind.INCOME, emptyList())
+        val withSubs = tree.filter { it.subs.isNotEmpty() }.map { it.top.id }
+        assertEquals(listOf("salary", "freelance", "gift", "in.rent", "in.invest", "in.refund"), withSubs)
+        assertTrue(Cats.exists("salary.base", emptyList()))
+        assertEquals("salary", Cats.top("salary.base", emptyList()))
+        // The picker shows the main category itself as "عام" first inside its group.
+        assertEquals("عام", Cats.groups(TxKind.INCOME, emptyList()).first { it.id == "salary" }.subs.first().second)
+    }
+
+    @Test fun iconGroupsAreSpread() {
+        val all = IconLib.all
+        for (g in IconLib.groups) assertTrue("group $g has " + all.count { it.group == g }, all.count { it.group == g } >= 5)
+    }
+
     @Test fun iconLibraryIsBigAndValid() {
         val all = IconLib.all
         assertTrue("icons: " + all.size, all.size >= 150)

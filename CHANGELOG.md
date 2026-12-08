@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.1 (2026-12-08)
+
+- Income has sub-categories too: راتب، عمل حر، هدية، إيجار مقبوض، عوائد استثمار and استرجاع each open into ready-made subs, exactly like the expense side. Old income movements keep their category; the main category is the "عام" row inside the group.
+- Easier to reach the category editing: a "الفئات" row in the side drawer, and a "تعديل الفئات" button at the bottom of the category list inside an add or edit movement, next to "+ فئة جديدة".
+- Icon library fix: the 200 new icons were all filed under the طعام group, so the picker's group chips showed nothing under the other groups and every new icon took the same brown automatic colour. Each icon now sits in its real group (12 groups) and takes that group's colour.
+
 ## 1.17.0 (2026-12-08)
 
 - Main categories with sub-categories. The expense list now has 13 main groups (food and drinks, shopping, housing, transport, vehicle, life and fun, communication, financial costs, investments and others) with ready-made sub-categories under each. A new "الفئات" row in the settings opens them: tap a group to see its subs, the pencil edits one, and you can add your own main or sub category.

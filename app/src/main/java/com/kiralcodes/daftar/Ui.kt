@@ -307,6 +307,7 @@ fun DaftarScreen(
                             onStats = { route = Route.Stats },
                             onRate = { rateBack = Route.Home; route = Route.Rate },
                             onBudgets = { route = Route.Budgets }, onGoals = { route = Route.Goals }, onRecurring = { route = Route.Recurring },
+                            onCategories = { route = Route.Categories() },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
                             onUpdate = { route = Route.Updates },
                             onLater = { dismissedOpen = opens },
@@ -331,6 +332,7 @@ fun DaftarScreen(
                             onSave = { next -> onChange(next); route = txBack },
                             onChangeData = onChange,
                             onNewAccount = { accBack = Route.Home; route = Route.AccountEdit(null) },
+                            onManageCats = { inc -> route = Route.Categories(inc) },
                         )
                         is Route.AccountEdit -> AccountForm(
                             data = data, accId = r.id, newId = newId,
