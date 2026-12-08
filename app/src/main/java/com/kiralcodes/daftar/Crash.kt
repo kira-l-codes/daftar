@@ -85,12 +85,15 @@ internal fun CrashReportScreen(report: String?, onShare: () -> Unit, onDelete: (
             }
         } else {
             Paper(modifier = Modifier.weight(1f, fill = false)) {
-                SelectionContainer {
-                    Text(
-                        report,
-                        color = Palette.Ink, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("crash-report-text"),
-                    )
+                // The report is English technical text: pin it left-to-right inside the RTL screen.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    SelectionContainer {
+                        Text(
+                            report,
+                            color = Palette.Ink, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp).testTag("crash-report-text"),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))

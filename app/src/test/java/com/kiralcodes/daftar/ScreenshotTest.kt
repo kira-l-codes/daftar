@@ -315,7 +315,7 @@ class ScreenshotTest {
                 StackTraceElement("com.kiralcodes.daftar.MainActivity", "apply", "MainActivity.kt", 365),
             )
         },
-        CrashLogic.Meta("1.16.0", 27, "samsung SM-A525F", "14", 34, 1733755845000L, ZoneId.of("Asia/Beirut")),
+        CrashLogic.Meta("1.16.0", 27, "samsung SM-A525F", "14", 34, 1796741445000L, ZoneId.of("Asia/Beirut")),
         "main",
     )
     @Test fun crashReportPage() {
