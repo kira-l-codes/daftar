@@ -82,8 +82,8 @@ jobs:
           clock = {"33-add-expense.png", "34-add-income.png", "35-add-transfer.png"}
           # 1.17.0 categories: ready-made subs got their own icons (the grocery basket, and so on), groups show a chevron, and stats rows can open. Checked by hand on 65 and 37; the rest show the same rows.
           cats = {"100-six-home.png", "101-six-movements.png", "105-six-stats-spending.png", "106-six-stats-reports.png", "107-six-budgets.png", "116-heavy-movements.png", "118-huge-lira-home.png", "36-edit-expense.png", "37-categories.png", "40-all-movements.png", "43-account-details.png", "52-budgets.png", "55-goal-new.png", "58-movements-goal.png", "64-movements-with-debts.png", "65-home-debts-card.png", "71-search-results.png", "72-search-filter-sheet.png", "81-stats-spending.png", "92-recurring-new.png"}
-          # 1.17.1: the drawer gained the "الفئات" row. The category sheet bottom row also gained "تعديل الفئات" (already in cats above), and the icon library groups were fixed (same screens as 1.17.0).
-          drawer = {"42-drawer.png", "57-drawer.png", "93-drawer-recurring.png"}
+          # 1.17.1: the drawer gained the "الفئات" row. The category sheet bottom row also gained "تعديل الفئات" (already in cats above), and the icon library groups were fixed (same screens as 1.17.0). Checked by eye: 82 and 112 differ only in the "عمل حر" income icon (money bag -> laptop, on purpose).
+          drawer = {"42-drawer.png", "57-drawer.png", "93-drawer-recurring.png", "82-stats-reports.png", "112-six-account.png"}
           alld = [f for f in both if h(f"{t}/before/{f}") != h(f"{t}/after/{f}")]
           diff = [f for f in alld if f not in settings and f not in clock and f not in cats and f not in drawer]
           print(f"### Light screens: {len(both)} compared, {len(both) - len(alld)} identical, {len(alld) - len(diff)} changed as expected (account form, settings menu, clock digits), {len(diff)} other differences, {len(b - a)} only before, {len(a - b)} only after")
