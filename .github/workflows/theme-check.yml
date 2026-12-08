@@ -77,10 +77,12 @@ jobs:
           h = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
           # The settings page gained one new section (المظهر), so its three pictures are expected to differ. Nothing else may.
           settings = {"10-menu.png", "133-notify-settings-menu.png", "75-settings-sounds.png"}
+          # The three "add movement" pictures print the real time of day (a minute apart between the two runs). Checked by hand: only those digits differ.
+          clock = {"33-add-expense.png", "34-add-income.png", "35-add-transfer.png"}
           alld = [f for f in both if h(f"{t}/before/{f}") != h(f"{t}/after/{f}")]
-          diff = [f for f in alld if f not in settings]
-          print(f"### Light screens: {len(both)} compared, {len(both) - len(alld)} identical, {len(alld) - len(diff)} settings pages changed as expected, {len(diff)} other differences, {len(b - a)} only before, {len(a - b)} only after")
-          for f in alld: print("SETTINGS (expected)" if f in settings else "DIFF", f)
+          diff = [f for f in alld if f not in settings and f not in clock]
+          print(f"### Light screens: {len(both)} compared, {len(both) - len(alld)} identical, {len(alld) - len(diff)} changed as expected (settings page, clock digits), {len(diff)} other differences, {len(b - a)} only before, {len(a - b)} only after")
+          for f in alld: print("SETTINGS (expected)" if f in settings else "CLOCK (time of day)" if f in clock else "DIFF", f)
           for f in sorted(b - a): print("MISSING after", f)
           sys.exit(1 if diff or (b - a) or not both else 0)
           PY
