@@ -105,9 +105,9 @@ def reminder(person, entries):
     for cur in ("usd", "lbp"):
         b = bal(entries, person["id"], cur)
         if b > 0: lines.append("لي عندك: " + money(b, cur))
-        elif b < 0: lines.append("إلك عندي: " + money(-b, cur))
-    body = "\n".join(lines) if lines else "الحساب بيناتنا مسدّد بالكامل."
-    return "مرحبا " + person["name"] + "،\nتذكير ودّي بالحساب بيناتنا:\n" + body + "\nشكراً إلك."
+        elif b < 0: lines.append("لك عندي: " + money(-b, cur))
+    body = "\n".join(lines) if lines else "الحساب بيننا مسدّد بالكامل."
+    return "مرحباً " + person["name"] + "،\nتذكير ودّي بالحساب بيننا:\n" + body + "\nشكراً لك."
 
 def recent(people, entries, limit):
     def last(p):
@@ -119,7 +119,7 @@ def recent(people, entries, limit):
 
 def age_text(days):
     if days <= 0: return "اليوم"
-    if days == 1: return "منبارح"
+    if days == 1: return "أمس"
     if days == 2: return "منذ يومين"
     if days <= 10: return "منذ " + str(days) + " أيام"
     return "منذ " + str(days) + " يوم"

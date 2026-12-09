@@ -54,9 +54,9 @@ class MainActivity : FragmentActivity() {
         if (action == null) return@registerForActivityResult
         try {
             val a = DriveAuth.toResult(Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(res.data))
-            if (a is AuthResult.Token) thread { action(a.token) } else driveDone("ما انربط Google Drive")
+            if (a is AuthResult.Token) thread { action(a.token) } else driveDone("لم يتم ربط Google Drive")
         } catch (e: Exception) {
-            driveDone("ما انربط Google Drive")
+            driveDone("لم يتم ربط Google Drive")
         }
     }
 
@@ -86,15 +86,15 @@ class MainActivity : FragmentActivity() {
         val m = android.os.Build.MANUFACTURER.lowercase()
         return when {
             m.contains("tecno") || m.contains("infinix") || m.contains("itel") || m.contains("transsion") ->
-                "تلفونك HiOS (تكنو): نظامه بيسكّر التطبيقات بالخلفية. اعمل هيك: 1) أدارة الهاتف (Phone Master) > إدارة التشغيل التلقائي > فعّل دفتر. 2) البطارية > دفتر > اسمح بالخلفية بدون قيود. 3) من شاشة التطبيقات الأخيرة اضغط على دفتر مطوّلاً واختار القفل."
+                "هاتفك HiOS (تكنو): نظامه يوقف التطبيقات في الخلفية. افعل ما يلي: 1) إدارة الهاتف (Phone Master) > إدارة التشغيل التلقائي > فعّل دفتر. 2) البطارية > دفتر > اسمح بالعمل في الخلفية دون قيود. 3) من شاشة التطبيقات الأخيرة اضغط على دفتر مطوّلاً واختر القفل."
             m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") ->
-                "تلفونك من شاومي (HyperOS/MIUI): لازم تسمح للتطبيق بـ «التشغيل التلقائي» وتخلي البطارية بدون قيود، وإلا الفحص بالخلفية بيتوقف."
+                "هاتفك من شاومي (HyperOS/MIUI): يجب أن تسمح للتطبيق بـ«التشغيل التلقائي» وأن تجعل البطارية دون قيود، وإلا يتوقف الفحص في الخلفية."
             m.contains("samsung") ->
-                "تلفونك سامسونغ: الإعدادات > البطارية > حدود الاستخدام بالخلفية > ما تحط دفتر بـ «التطبيقات النائمة» ولا «العميقة»، وخلّي البطارية للتطبيق «غير مقيّدة»."
+                "هاتفك سامسونغ: الإعدادات > البطارية > حدود الاستخدام في الخلفية > لا تضع دفتر في «التطبيقات النائمة» أو «العميقة»، واجعل البطارية للتطبيق «غير مقيّدة»."
             m.contains("oppo") || m.contains("realme") || m.contains("oneplus") || m.contains("vivo") || m.contains("iqoo") ->
-                "نظام تلفونك بيسكّر التطبيقات بالخلفية: فعّل «التشغيل التلقائي» أو «السماح بالنشاط بالخلفية» لدفتر، وخلّي البطارية «بدون قيود»، وقفل التطبيق بالتطبيقات الأخيرة."
+                "نظام هاتفك يوقف التطبيقات في الخلفية: فعّل «التشغيل التلقائي» أو «السماح بالنشاط في الخلفية» لدفتر، واجعل البطارية «دون قيود»، واقفل التطبيق من التطبيقات الأخيرة."
             m.contains("huawei") || m.contains("honor") ->
-                "تلفونك هواوي/هونر: إعدادات > البطارية > تشغيل التطبيقات > دفتر > إدارة يدويا، وفعّل التشغيل التلقائي والتشغيل بالخلفية."
+                "هاتفك هواوي/هونر: الإعدادات > البطارية > تشغيل التطبيقات > دفتر > إدارة يدوية، وفعّل التشغيل التلقائي والتشغيل في الخلفية."
             else -> null
         }
     }
@@ -135,13 +135,13 @@ class MainActivity : FragmentActivity() {
                             driveConsent.launch(IntentSenderRequest.Builder(a.pending).build())
                         } catch (e: Exception) {
                             pendingDrive = null
-                            driveDone("ما قدرت أفتح شاشة Google")
+                            driveDone("تعذّر فتح شاشة Google")
                         }
                     }
                     is AuthResult.Failed -> driveDone(a.message)
                 }
             }
-            .addOnFailureListener { driveDone("ما قدرت أتصل بـ Google") }
+            .addOnFailureListener { driveDone("تعذّر الاتصال بـ Google") }
     }
 
     private fun driveGuard(block: () -> Unit) {
@@ -151,12 +151,12 @@ class MainActivity : FragmentActivity() {
             if (e.code == 401 || e.code == 403) {
                 Store.setDriveReconnect(applicationContext, true)
                 runOnUiThread { driveReconnect = true }
-                driveDone("لازم تعيد ربط Google Drive")
+                driveDone("يجب إعادة ربط Google Drive")
             } else {
-                driveDone("في مشكلة بـ Google Drive، جرّب بعد شوي")
+                driveDone("حدثت مشكلة في Google Drive، جرّب بعد قليل")
             }
         } catch (e: Exception) {
-            driveDone("ما في اتصال، جرّب مرة تانية")
+            driveDone("لا يوجد اتصال، جرّب مرة أخرى")
         }
     }
 
@@ -171,7 +171,7 @@ class MainActivity : FragmentActivity() {
             BackupScheduler.enable(app)
             runOnUiThread {
                 driveConnected = true; driveEmail = email; driveLastMs = now; driveReconnect = false; driveBusy = false
-                Toast.makeText(this, "انربط Google Drive وانحفظت أول نسخة", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "تم ربط Google Drive وحُفظت أول نسخة", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -181,7 +181,7 @@ class MainActivity : FragmentActivity() {
         Store.setDrive(app, false, "")
         BackupScheduler.disable(app)
         driveConnected = false; driveEmail = ""; driveReconnect = false
-        Toast.makeText(this, "انفصل الربط. النسخ القديمة بتبقى على Drive تبعك", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "تم فصل الربط. النسخ القديمة تبقى على Drive الخاص بك", Toast.LENGTH_LONG).show()
     }
 
     private fun driveBackupNow() = withDriveToken { token ->
@@ -202,7 +202,7 @@ class MainActivity : FragmentActivity() {
             val copies = DriveApi.list(token)
             runOnUiThread {
                 driveBusy = false
-                if (copies.isEmpty()) Toast.makeText(this, "ما في نسخ على Drive بعد", Toast.LENGTH_LONG).show() else driveCopies = copies
+                if (copies.isEmpty()) Toast.makeText(this, "لا توجد نسخ على Drive بعد", Toast.LENGTH_LONG).show() else driveCopies = copies
             }
         }
     }
@@ -214,7 +214,7 @@ class MainActivity : FragmentActivity() {
                 val data = Ledger.decode(DriveApi.download(token, copy.id))
                 runOnUiThread {
                     driveBusy = false
-                    if (data == null) Toast.makeText(this, "هاي النسخة مش قابلة للقراءة", Toast.LENGTH_LONG).show() else restoreCandidate = data
+                    if (data == null) Toast.makeText(this, "هذه النسخة غير قابلة للقراءة", Toast.LENGTH_LONG).show() else restoreCandidate = data
                 }
             }
         }
@@ -253,7 +253,7 @@ class MainActivity : FragmentActivity() {
             contentResolver.openOutputStream(uri)?.use { PdfStatement.write(it, person, current, LocalDate.now()) } ?: throw IllegalStateException()
             Toast.makeText(this, "تم تصدير كشف الحساب", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            Toast.makeText(this, "ما قدرت أكتب الملف", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "تعذّر كتابة الملف", Toast.LENGTH_LONG).show()
         }
     }
     private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -266,13 +266,13 @@ class MainActivity : FragmentActivity() {
             Toast.makeText(this, ok, Toast.LENGTH_SHORT).show()
             true
         } catch (e: Exception) {
-            Toast.makeText(this, "ما قدرت أكتب الملف", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "تعذّر كتابة الملف", Toast.LENGTH_LONG).show()
             false
         }
     }
 
     private fun readBackup(uri: Uri) {
-        val bad = { Toast.makeText(this, "هاد الملف مش نسخة احتياطية من دفتر", Toast.LENGTH_LONG).show() }
+        val bad = { Toast.makeText(this, "هذا الملف ليس نسخة احتياطية من دفتر", Toast.LENGTH_LONG).show() }
         try {
             val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return bad()
             if (bytes.size > 20 * 1024 * 1024) return bad()
@@ -487,9 +487,9 @@ class MainActivity : FragmentActivity() {
                     onNotifyAllow = { allowNotifications() },
                     onNotifyTest = {
                         if (Notifier.test(appContext)) {
-                            Toast.makeText(this, "انبعت إشعار تجريبي. إذا ما ظهر، شوف إعدادات الإشعارات والبطارية", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, "تم إرسال إشعار تجريبي. إذا لم يظهر، تحقق من إعدادات الإشعارات والبطارية", Toast.LENGTH_LONG).show()
                         } else {
-                            Toast.makeText(this, "الإشعارات مقفلة من أندرويد. فعّلها وجرّب مرة تانية", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, "الإشعارات مقفلة من أندرويد. فعّلها وجرّب مرة أخرى", Toast.LENGTH_LONG).show()
                             allowNotifications()
                         }
                     },
@@ -523,7 +523,7 @@ class MainActivity : FragmentActivity() {
                         lockOn = true
                         ScreenSecurity.apply(window, true)
                         bioOn = Store.bioOn(appContext)
-                        Toast.makeText(appContext, "انفعّل قفل التطبيق", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(appContext, "تم تفعيل قفل التطبيق", Toast.LENGTH_SHORT).show()
                     },
                     onClearLock = { pin ->
                         if (LockLogic.verify(pin, Store.lockSalt(appContext), Store.lockHash(appContext))) {

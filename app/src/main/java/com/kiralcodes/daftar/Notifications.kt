@@ -44,7 +44,7 @@ fun NotificationsScreen(
             SectionHeader("أندرويد")
             Paper {
                 Column(Modifier.fillMaxWidth().padding(16.dp).testTag("notif-blocked")) {
-                    Text("الإشعارات مقفلة من إعدادات أندرويد، فما رح توصلك.", color = Palette.Red, fontSize = 15.sp)
+                    Text("الإشعارات مقفلة من إعدادات أندرويد، ولن تصلك.", color = Palette.Red, fontSize = 15.sp)
                     Spacer(Modifier.height(10.dp))
                     InkButton("تفعيل الإشعارات", onAllow, Modifier.fillMaxWidth())
                 }
@@ -53,20 +53,20 @@ fun NotificationsScreen(
         SectionHeader("حالة الإشعارات")
         Paper {
             Column(Modifier.fillMaxWidth().padding(16.dp).testTag("notif-status")) {
-                Text(if (systemAllowed) "إذن أندرويد: شغّال" else "إذن أندرويد: مقفل", color = if (systemAllowed) Palette.Ink else Palette.Red, fontSize = 15.sp)
+                Text(if (systemAllowed) "إذن أندرويد: مفعّل" else "إذن أندرويد: مقفل", color = if (systemAllowed) Palette.Ink else Palette.Red, fontSize = 15.sp)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (unrestricted) "البطارية: التطبيق غير مقيّد" else "البطارية: أندرويد ممكن يأخّر أو يمنع الفحص بالخلفية",
+                    if (unrestricted) "البطارية: التطبيق غير مقيّد" else "البطارية: قد يؤخّر أندرويد الفحص في الخلفية أو يمنعه",
                     color = if (unrestricted) Palette.Ink else Palette.Red, fontSize = 15.sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (lastRunMs <= 0L) "آخر فحص بالخلفية: لسا ما صار" else "آخر فحص بالخلفية: " + java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(lastRunMs)) + " " + java.util.Calendar.getInstance().apply { timeInMillis = lastRunMs }.let { TimeFmt.hm(it.get(java.util.Calendar.HOUR_OF_DAY), it.get(java.util.Calendar.MINUTE)) },
+                    if (lastRunMs <= 0L) "آخر فحص في الخلفية: لم يحدث بعد" else "آخر فحص في الخلفية: " + java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(lastRunMs)) + " " + java.util.Calendar.getInstance().apply { timeInMillis = lastRunMs }.let { TimeFmt.hm(it.get(java.util.Calendar.HOUR_OF_DAY), it.get(java.util.Calendar.MINUTE)) },
                     color = if (Notify.stale(lastRunMs, nowMs)) Palette.Red else Palette.Ink, fontSize = 15.sp,
                 )
                 if (!exactOk) {
                     Spacer(Modifier.height(6.dp))
-                    Text("المنبّهات الدقيقة مش مسموحة: الإشعارات ممكن تتأخر كم دقيقة (بتضل توصل).", color = Palette.Muted, fontSize = 15.sp)
+                    Text("المنبّهات الدقيقة غير مسموحة: قد تتأخر الإشعارات دقائق (وستبقى تصل).", color = Palette.Muted, fontSize = 15.sp)
                     Spacer(Modifier.height(10.dp))
                     InkButton("السماح بالمنبّهات الدقيقة", onExact, Modifier.fillMaxWidth(), filled = false)
                 }
@@ -82,7 +82,7 @@ fun NotificationsScreen(
                 }
             }
         }
-        SectionHeader("شو بدك يوصلك")
+        SectionHeader("ما الذي تريد أن يصلك")
         Paper {
             Column {
                 NType.values().forEachIndexed { i, t ->
@@ -94,23 +94,23 @@ fun NotificationsScreen(
         if (settings.enabled(NType.DAILY)) {
             SectionHeader("وقت التذكير اليومي")
             Paper {
-                MenuRow("الساعة", TimeFmt.minutes(settings.dailyMinutes) + " (بتتخطى إذا سجّلت شي ذاك اليوم)") {
+                MenuRow("الساعة", TimeFmt.minutes(settings.dailyMinutes) + " (تُتخطّى إذا سجّلت شيئاً في ذلك اليوم)") {
                     TimePickerDialog(context, if (Theme.dark) android.R.style.Theme_Material_Dialog_Alert else 0, { _, h, m -> onChange(settings.copy(dailyMinutes = h * 60 + m)) }, settings.dailyMinutes / 60, settings.dailyMinutes % 60, !TimeFmt.h12).show()
                 }
             }
         }
         SectionHeader("الخصوصية")
         Paper {
-            ToggleRow("إظهار المبلغ على شاشة القفل", "مطفي: الشاشة المقفلة بتقول بس إنو في تنبيه، والتفاصيل بتظهر بعد ما تفتح التلفون", settings.showAmounts) { on -> onChange(settings.copy(showAmounts = on)) }
+            ToggleRow("إظهار المبلغ على شاشة القفل", "مطفأ: شاشة القفل تقول فقط إن هناك تنبيهاً، وتظهر التفاصيل بعد فتح الهاتف", settings.showAmounts) { on -> onChange(settings.copy(showAmounts = on)) }
         }
         SectionHeader("تجربة")
         Paper {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                InkButton("ابعتلي إشعار تجريبي", onTest, Modifier.fillMaxWidth(), filled = false)
+                InkButton("أرسل لي إشعاراً تجريبياً", onTest, Modifier.fillMaxWidth(), filled = false)
             }
         }
         Text(
-            "الإشعارات بتوصل بس لما يصير شي يستاهل: دين إلو تاريخ استحقاق، ميزانية وصلت 80%، حركة متكررة، أو نتيجة النسخ على Drive. إذا ما في شي من هيدا، ما رح يجيك شي. جرّب الزر فوق للتأكد إنو الإشعارات شغّالة. كل الإشعارات محلية على تلفونك، ما في سيرفر وما بيطلع شي من بياناتك. ما بتوصل إشعارات بين الساعة 10 بالليل و8 الصبح (غير التذكير اليومي بوقتك).",
+            "تصل الإشعارات فقط عند حدوث ما يستحق: دين له تاريخ استحقاق، ميزانية بلغت 80%، حركة متكررة، أو نتيجة النسخ على Drive. إذا لم يحدث شيء من ذلك، لن يصلك شيء. جرّب الزر أعلاه للتأكد من أن الإشعارات مفعّلة. كل الإشعارات محلية على هاتفك، ولا يوجد سيرفر ولا يخرج أي شيء من بياناتك. لا تصل إشعارات بين الساعة 10 مساءً و8 صباحاً (عدا التذكير اليومي في وقتك).",
             color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 12.dp),
         )
     }

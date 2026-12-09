@@ -107,7 +107,7 @@ test("restore previews and replaces; a wrong file is refused", () => {
   click(w, "#back");
   click(w, "#menu");
   w.__restoreFrom("not json");
-  assert.match($(w, "dlg").textContent, /مش نسخة احتياطية/);
+  assert.match($(w, "dlg").textContent, /ليس نسخة احتياطية/);
   click(w, "#dlg-ok");
   w.__restoreFrom(JSON.stringify({ v: 1, people: [{ id: "a", name: "أحمد" }], entries: [{ id: "e", p: "a", c: "lbp", a: 5000, s: -1, d: "2026-01-02", n: "" }] }));
   assert.match($(w, "dlg").textContent, /شخص واحد/);
@@ -177,7 +177,7 @@ test("the home backup line warns until a backup is saved", () => {
   const w = open();
   addEntry(w, "رنا", 1, "usd", "50");
   click(w, "#back");
-  assert.match($(w, "backup-line").textContent, /ما في نسخة احتياطية بعد/);
+  assert.match($(w, "backup-line").textContent, /لا توجد نسخة احتياطية بعد/);
   assert.ok($(w, "backup-line").classList.contains("stale"));
   click(w, "#menu");
   click(w, "#m-backup");
@@ -199,7 +199,7 @@ test("app lock: set a PIN, locked on next open, wrong PIN refused, right PIN ope
   assert.ok($(w2, "lockform"));
   fill(w2, "lock-pin", "0000");
   $(w2, "lockform").dispatchEvent(new w2.Event("submit", { cancelable: true, bubbles: true }));
-  assert.match($(w2, "lock-err").textContent, /غلط/);
+  assert.match($(w2, "lock-err").textContent, /غير صحيح/);
   fill(w2, "lock-pin", "4321");
   $(w2, "lockform").dispatchEvent(new w2.Event("submit", { cancelable: true, bubbles: true }));
   assert.ok(!$(w2, "lockform"));

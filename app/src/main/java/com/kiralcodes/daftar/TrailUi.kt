@@ -79,8 +79,8 @@ internal fun TrailScreen(data: LedgerData, onBack: () -> Unit, onOpen: (String) 
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 19.dp, top = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (all.isEmpty()) {
                     Column(Modifier.fillMaxWidth().testTag("trail-empty").hard(D.Low).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Label("ما في دخل بعد", D.OnSurface, 18.sp, FontWeight.ExtraBold)
-                        Text2("سجّل دخلاً وبعدها بتشوف وين راح كل قرش منه.")
+                        Label("لا يوجد دخل بعد", D.OnSurface, 18.sp, FontWeight.ExtraBold)
+                        Text2("سجّل دخلاً لترى أين ذهب كل قرش منه.")
                     }
                 }
                 val both = all.any { it.income.c == Cur.USD } && all.any { it.income.c == Cur.LBP }
@@ -148,7 +148,7 @@ internal fun TrailDetail(data: LedgerData, incomeId: String, onBack: () -> Unit,
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             ScreenHeader("تفاصيل مسار الدخل", onBack)
             if (t == null) {
-                Column(Modifier.padding(16.dp)) { Text2("هذا الدخل ما عاد موجود.") }
+                Column(Modifier.padding(16.dp)) { Text2("هذا الدخل لم يعد موجوداً.") }
                 return@Column
             }
             val c = cur(t)
@@ -180,7 +180,7 @@ internal fun TrailDetail(data: LedgerData, incomeId: String, onBack: () -> Unit,
                                     }
                                     if (i < groups.lastIndex) Rule()
                                 }
-                                if (groups.isEmpty()) Box(Modifier.padding(16.dp)) { Text2("ما في مصاريف من هذا الدخل.") }
+                                if (groups.isEmpty()) Box(Modifier.padding(16.dp)) { Text2("لا توجد مصاريف من هذا الدخل.") }
                             }
                         }
                     }
@@ -203,7 +203,7 @@ internal fun TrailDetail(data: LedgerData, incomeId: String, onBack: () -> Unit,
                                     }
                                     if (i < t.moved.lastIndex) Rule()
                                 }
-                                if (t.moved.isEmpty()) Box(Modifier.padding(16.dp)) { Text2("ما في تحويلات من هذا الدخل.") }
+                                if (t.moved.isEmpty()) Box(Modifier.padding(16.dp)) { Text2("لا توجد تحويلات من هذا الدخل.") }
                             }
                         }
                     }
@@ -236,7 +236,7 @@ internal fun LinkSheet(data: LedgerData, choices: List<TrailIncome>, picked: Str
                 Label("ربط بدخل", D.OnSurface, 22.sp, FontWeight.ExtraBold, Modifier.weight(1f))
                 IconBox(onClose, tag = "link-close") { Label("✕", D.OnSurface, 18.sp, FontWeight.Bold) }
             }
-            LinkOption("link-auto", "تلقائي: الأقدم أولاً", "المصروف بينخصم من أقدم دخل فيه متبقٍ", sel.isEmpty(), true) { sel = "" }
+            LinkOption("link-auto", "تلقائي: الأقدم أولاً", "يُخصم المصروف من أقدم دخل فيه متبقٍ", sel.isEmpty(), true) { sel = "" }
             if (choices.isNotEmpty()) Label("أو اختر دخلاً محدداً:", D.OnVariant, 14.sp)
             Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 choices.sortedBy { it.income.d }.forEach { t ->

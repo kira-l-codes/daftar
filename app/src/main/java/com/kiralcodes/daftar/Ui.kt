@@ -167,7 +167,7 @@ sealed interface Route {
 
 /** The menu row under "الإشعارات": how many kinds are on, or that Android blocks them. */
 internal fun notifySummary(s: NotifySettings, allowed: Boolean): String =
-    if (!allowed) "مقفلة من أندرويد" else NType.values().count { s.enabled(it) }.let { n -> if (n == 0) "كلها مطفية" else "$n من ${NType.values().size} شغّالة" }
+    if (!allowed) "مقفلة من أندرويد" else NType.values().count { s.enabled(it) }.let { n -> if (n == 0) "كلها مطفأة" else "$n من ${NType.values().size} مفعّلة" }
 
 object UiText {
     fun amount(minor: Long, cur: Cur): String = if (cur == Cur.USD) "$" + Ledger.formatAmount(minor, cur) else Ledger.formatAmount(minor, cur) + " " + cur.symbol
@@ -400,7 +400,7 @@ fun DaftarScreen(
                             onRate = { rateBack = Route.Menu; route = Route.Rate },
                             driveConnected = driveConnected, driveEmail = driveEmail, driveLastMs = driveLastMs, driveBusy = driveBusy, driveReconnect = driveReconnect,
                             onDriveConnect = onDriveConnect, onDriveDisconnect = onDriveDisconnect, onDriveBackup = onDriveBackup, onDriveRestore = onDriveRestore,
-                            crashSummary = if (crashReport != null) "في تقرير محفوظ" else "ما في تقرير", onCrash = { route = Route.Crash },
+                            crashSummary = if (crashReport != null) "يوجد تقرير محفوظ" else "لا يوجد تقرير", onCrash = { route = Route.Crash },
                         )
                         Route.FinReports -> FinanceReportsScreen(data = data, today = today, onBack = { route = Route.Home })
                         Route.Stats -> StatsScreen(data = data, today = today, onBack = { route = Route.Home })
@@ -450,7 +450,7 @@ fun DaftarScreen(
                         title = { Text("استرجاع من Google Drive") },
                         text = {
                             Column(Modifier.verticalScroll(rememberScrollState())) {
-                                Text("اختار النسخة اللي بدك ترجّع منها.", color = Palette.Muted, fontSize = 14.sp)
+                                Text("اختر النسخة التي تريد الاسترجاع منها.", color = Palette.Muted, fontSize = 14.sp)
                                 driveCopies.forEach { c ->
                                     Row(Modifier.fillMaxWidth().clickable { pick = c.id }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.size(20.dp).clip(CircleShape).border(2.dp, D.Edge, CircleShape).background(if (pick == c.id) D.Green else Color.Transparent))
@@ -470,10 +470,10 @@ fun DaftarScreen(
                         title = { Text("استرجاع نسخة احتياطية؟") },
                         text = {
                             Text(
-                                "في النسخة " + UiText.count(restorePreview.people.size, "شخص واحد", "أشخاص") + " و" + UiText.count(restorePreview.entries.size, "قيد واحد", "قيود") +
+                                "تحتوي النسخة على " + UiText.count(restorePreview.people.size, "شخص واحد", "أشخاص") + " و" + UiText.count(restorePreview.entries.size, "قيد واحد", "قيود") +
                                     (if (restorePreview.accounts.isNotEmpty()) "، " + UiText.count(restorePreview.accounts.size, "حساب واحد", "حسابات") + " و" + UiText.count(restorePreview.txs.size, "حركة وحدة", "حركات") else "") +
-                                    ". رح تنستبدل بياناتك الحالية فيها. " +
-                                    (if (restoreSafety) "قبل ما نسترجع، رح نحفظ نسخة أمان من بياناتك الحالية على Google Drive." else "إذا بدك تحتفظ بالحالية، احفظ نسخة احتياطية أول."),
+                                    ". وستستبدل بياناتك الحالية بها. " +
+                                    (if (restoreSafety) "قبل الاسترجاع، سنحفظ نسخة أمان من بياناتك الحالية على Google Drive." else "إذا أردت الاحتفاظ بالحالية، احفظ نسخة احتياطية أولاً."),
                             )
                         },
                         confirmButton = { TextButton(onClick = onRestoreConfirm) { Text("استرجاع") } },
@@ -653,7 +653,7 @@ private fun PersonScreen(
         AlertDialog(
             onDismissRequest = { deletePerson = false },
             title = { Text("حذف " + person.name + "؟") },
-            text = { Text("رح تنحذف كل قيوده (" + UiText.count(mine.size, "قيد واحد", "قيود") + "). ما بتقدر ترجّعها إلا من نسخة احتياطية.") },
+            text = { Text("ستُحذف كل قيوده (" + UiText.count(mine.size, "قيد واحد", "قيود") + "). لا يمكنك استرجاعها إلا من نسخة احتياطية.") },
             confirmButton = {
                 TextButton(onClick = {
                     onChange(data.copy(people = data.people.filterNot { it.id == personId }, entries = data.entries.filterNot { it.p == personId }))
@@ -687,7 +687,7 @@ private fun PersonScreen(
         AlertDialog(
             onDismissRequest = { choosingClose = false },
             title = { Text("إغلاق حساب أي عملة؟") },
-            text = { Text("الإغلاق بيتم لكل عملة لحالها.") },
+            text = { Text("يتم الإغلاق لكل عملة على حدة.") },
             confirmButton = { TextButton(onClick = { choosingClose = false; closing = Cur.USD }) { Text("الدولار ($)") } },
             dismissButton = { TextButton(onClick = { choosingClose = false; closing = Cur.LBP }) { Text("الليرة (ل.ل)") } },
         )
@@ -699,8 +699,8 @@ private fun PersonScreen(
             title = { Text("إغلاق حساب " + c.label) },
             text = {
                 Text(
-                    if (b == 0L) "الرصيد صفر. رح تنحذف كل قيود " + c.label + " لهالشخص."
-                    else "كل قيود " + c.label + " رح تتجمع بقيد واحد برصيد " + UiText.amount(Math.abs(b), c) + " (" + UiText.sideLong(b) + ").",
+                    if (b == 0L) "الرصيد صفر. ستُحذف كل قيود " + c.label + " لهذا الشخص."
+                    else "كل قيود " + c.label + " ستُجمع في قيد واحد برصيد " + UiText.amount(Math.abs(b), c) + " (" + UiText.sideLong(b) + ").",
                 )
             },
             confirmButton = {
@@ -755,7 +755,7 @@ private fun EditorScreen(
     var settling by remember { mutableStateOf(settle && existing == null) }
     // The quick settle looked dead: with no person picked (or no open balance) it had nothing to prefill and said so nowhere.
     var settleMsg by remember {
-        mutableStateOf(if (settle && existing == null && fixedPerson != null && settleInit == null) "ما في رصيد مفتوح باسم ${fixedPerson.name}" else "")
+        mutableStateOf(if (settle && existing == null && fixedPerson != null && settleInit == null) "لا يوجد رصيد مفتوح باسم ${fixedPerson.name}" else "")
     }
     val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
 
@@ -772,7 +772,7 @@ private fun EditorScreen(
     }
 
     fun settleOn(p: Person) {
-        settleMsg = if (applySettle(p.id)) "" else "ما في رصيد مفتوح باسم ${p.name}"
+        settleMsg = if (applySettle(p.id)) "" else "لا يوجد رصيد مفتوح باسم ${p.name}"
     }
 
     fun save() {
@@ -782,7 +782,7 @@ private fun EditorScreen(
         if (minor == null) { error = if (cur == Cur.LBP) "اكتب مبلغ صحيح بالليرة (أرقام بدون فواصل عشرية)" else "اكتب مبلغ صحيح (حتى خانتين بعد الفاصلة)"; return }
         if (dir == 0) { error = "اختر: لي عنده أو له عندي"; return }
         val iso = date.toString()
-        if (!Ledger.validDate(iso)) { error = "التاريخ مش صحيح"; return }
+        if (!Ledger.validDate(iso)) { error = "التاريخ غير صحيح"; return }
         var people = data.people
         val pid: String
         if (fixedPerson != null) {
@@ -815,8 +815,8 @@ private fun EditorScreen(
                         if (settling) {
                             val p = settlePerson()
                             settleMsg = when {
-                                p == null -> "اختار الشخص من اللائحة أو اكتب اسمه"
-                                else -> if (applySettle(p.id)) "" else "ما في رصيد مفتوح باسم ${p.name}"
+                                p == null -> "اختر الشخص من القائمة أو اكتب اسمه"
+                                else -> if (applySettle(p.id)) "" else "لا يوجد رصيد مفتوح باسم ${p.name}"
                             }
                         } else settleMsg = ""
                     }.padding(8.dp),
@@ -824,7 +824,7 @@ private fun EditorScreen(
             }
         }
         if (settling) {
-            Text("التسديد بيعبّي الاتجاه والمبلغ من رصيد الشخص، وبتقدر تعدّلهم.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
+            Text("يملأ التسديد الاتجاه والمبلغ من رصيد الشخص، ويمكنك تعديلهما.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
             if (settleMsg.isNotEmpty()) Text(settleMsg, color = Palette.Red, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
             if (settlePerson() == null) {
                 val open = data.people.filter { p -> Cur.entries.any { Ledger.balance(data.entries, p.id, it) != 0L } }
@@ -848,10 +848,10 @@ private fun EditorScreen(
             }
         }
         if (data.accounts.isNotEmpty()) {
-            Labeled(if (dir < 0) "إلى حساب (المبلغ بيدخل عليه)" else "من حساب (المبلغ بيطلع منه)") {
+            Labeled(if (dir < 0) "إلى حساب (يدخل عليه المبلغ)" else "من حساب (يخرج منه المبلغ)") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     data.accounts.forEach { a -> Chip(a.name, acc == a.id) { acc = a.id } }
-                    Chip("كاش بدون حساب", acc.isEmpty()) { acc = "" }
+                    Chip("نقداً بدون حساب", acc.isEmpty()) { acc = "" }
                 }
             }
         }
@@ -1016,7 +1016,7 @@ private fun MenuScreen(
         Paper {
             Column(Modifier.fillMaxWidth().padding(16.dp).testTag("theme-setting")) {
                 Segment(ThemeMode.entries.map { it.label }, themeMode.ordinal, { onThemeMode(ThemeMode.entries[it]) }, Modifier.fillMaxWidth())
-                Text("تلقائي بيتبع إعداد التلفون.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                Text("تلقائي يتبع إعداد الهاتف.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
         SectionHeader("المال")
@@ -1029,8 +1029,8 @@ private fun MenuScreen(
         SectionHeader("النسخ الاحتياطي")
         Paper {
             Column {
-                MenuRow("حفظ نسخة احتياطية", if (backupDays < 0) "ما في نسخة بعد" else "آخر نسخة: " + Ledger.backupAgeText(backupDays), onBackup); Hairline()
-                ToggleRow("تذكير بالنسخ", "سطر على الصفحة الرئيسية بحال طالت المدة", backupRemind, onBackupRemind); Hairline()
+                MenuRow("حفظ نسخة احتياطية", if (backupDays < 0) "لا توجد نسخة بعد" else "آخر نسخة: " + Ledger.backupAgeText(backupDays), onBackup); Hairline()
+                ToggleRow("تذكير بالنسخ", "سطر في الصفحة الرئيسية إذا طالت المدة", backupRemind, onBackupRemind); Hairline()
                 MenuRow("استرجاع نسخة", "استرجاع البيانات من ملف سابق", onRestore)
             }
         }
@@ -1038,20 +1038,20 @@ private fun MenuScreen(
         Paper {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 if (!driveConnected) {
-                    Text("انسخ دفترك على Google Drive تبعك، وارجعه على أي تلفون بتسجيل الدخول. النسخة بتنحفظ بمجلد خاص بالتطبيق، وما حدا غيرك بيوصلها.", color = Palette.Muted, fontSize = 14.sp)
+                    Text("انسخ دفترك على Google Drive الخاص بك، واسترجعه على أي هاتف بتسجيل الدخول. تُحفظ النسخة في مجلد خاص بالتطبيق، ولا يصل إليها أحد غيرك.", color = Palette.Muted, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
                     Box(
                         Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).hard(fill = D.GreenFill, shadow = 3.dp).clickable(enabled = !driveBusy, onClick = onDriveConnect),
                         contentAlignment = Alignment.Center,
-                    ) { Text(if (driveBusy) "لحظة..." else "ربط Google Drive", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text(if (driveBusy) "جارٍ…" else "ربط Google Drive", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
                 } else {
                     Text("متصل" + (if (driveEmail.isNotEmpty()) ": " + driveEmail else ""), color = Palette.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     val driveDays = if (driveLastMs <= 0L) -1 else ((today().toEpochDay() - Instant.ofEpochMilli(driveLastMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()).toInt()).coerceAtLeast(0)
-                    Text(if (driveDays < 0) "ما في نسخة بعد" else "آخر نسخة: " + Ledger.backupAgeText(driveDays), color = Palette.Muted, fontSize = 14.sp)
+                    Text(if (driveDays < 0) "لا توجد نسخة بعد" else "آخر نسخة: " + Ledger.backupAgeText(driveDays), color = Palette.Muted, fontSize = 14.sp)
                     Text("نسخ تلقائي كل يوم", color = Palette.Muted, fontSize = 14.sp)
-                    if (driveReconnect) Text("لازم تعيد ربط Google Drive: افصل الربط وارجع اربط.", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                    if (driveReconnect) Text("يجب إعادة ربط Google Drive: افصل الربط ثم أعد ربطه.", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
                     Spacer(Modifier.height(12.dp))
-                    InkButton(if (driveBusy) "لحظة..." else "انسخ هلق", { if (!driveBusy) onDriveBackup() }, Modifier.fillMaxWidth())
+                    InkButton(if (driveBusy) "جارٍ…" else "انسخ الآن", { if (!driveBusy) onDriveBackup() }, Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
                     InkButton("استرجاع من Drive", { if (!driveBusy) onDriveRestore() }, Modifier.fillMaxWidth(), filled = false)
                     Text("فصل الربط", color = Palette.Red, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { disconnecting = true }.padding(top = 14.dp, bottom = 4.dp))
@@ -1071,14 +1071,14 @@ private fun MenuScreen(
             Column {
                 MenuRow("الإشعارات", notifySummary, onNotifications); Hairline()
                 val timeCtx = androidx.compose.ui.platform.LocalContext.current
-                ToggleRow("الوقت بنظام 12 ساعة (ص/م)", if (TimeFmt.h12) "مثلاً 6:42 م" else "مطفي: الوقت بنظام 24 ساعة، مثلاً 18:42", TimeFmt.h12) { on -> TimeFmt.save(timeCtx, on) }; Hairline()
-                ToggleRow("الأصوات", "نقرة خفيفة وصوت للحفظ والحذف، بتسكت مع وضع الصامت", soundsOn, onSoundsOn); Hairline()
+                ToggleRow("الوقت بنظام 12 ساعة (ص/م)", if (TimeFmt.h12) "مثلاً 6:42 م" else "مطفأ: الوقت بنظام 24 ساعة، مثلاً 18:42", TimeFmt.h12) { on -> TimeFmt.save(timeCtx, on) }; Hairline()
+                ToggleRow("الأصوات", "نقرة خفيفة وصوت للحفظ والحذف، يصمت مع الوضع الصامت", soundsOn, onSoundsOn); Hairline()
                 MenuRow("تحديث التطبيق", if (hasUpdate) "في نسخة جديدة" else "الإصدار $version", onUpdates); Hairline()
                 MenuRow("تقرير الأعطال", crashSummary, onCrash)
             }
         }
         Text(
-            "بياناتك محفوظة على تلفونك بس. " + UiText.count(data.people.size, "شخص واحد", "أشخاص") + " و" + UiText.count(data.entries.size, "قيد واحد", "قيود") + ".",
+            "بياناتك محفوظة على هاتفك فقط. " + UiText.count(data.people.size, "شخص واحد", "أشخاص") + " و" + UiText.count(data.entries.size, "قيد واحد", "قيود") + ".",
             color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 12.dp),
         )
     }
@@ -1087,7 +1087,7 @@ private fun MenuScreen(
         AlertDialog(
             onDismissRequest = { disconnecting = false },
             title = { Text("فصل Google Drive؟") },
-            text = { Text("بيوقف النسخ التلقائي. النسخ اللي انحفظت قبل بتبقى على Drive تبعك.") },
+            text = { Text("سيوقف النسخ التلقائي. النسخ التي حُفظت سابقاً تبقى على Drive الخاص بك.") },
             confirmButton = { TextButton(onClick = { disconnecting = false; onDriveDisconnect() }) { Text("فصل") } },
             dismissButton = { TextButton(onClick = { disconnecting = false }) { Text("إلغاء") } },
         )
@@ -1098,7 +1098,7 @@ private fun MenuScreen(
             title = { Text("قفل التطبيق") },
             text = {
                 Column {
-                    Text("اختار رمز PIN من 4 لـ 8 أرقام. إذا نسيته، ما في طريقة ترجّع البيانات غير بمسح التطبيق.", color = Palette.Muted, fontSize = 14.sp)
+                    Text("اختر رمز PIN من 4 إلى 8 أرقام. إذا نسيته، لا توجد طريقة لاسترجاع البيانات إلا بمسح التطبيق.", color = Palette.Muted, fontSize = 14.sp)
                     Spacer(Modifier.height(10.dp))
                     Boxed { TextBox(pin1, { pin1 = it.filter { ch -> ch in '0'..'9' }.take(8) }, "الرمز", Modifier.fillMaxWidth(), keyboard = KeyboardType.NumberPassword, transform = androidx.compose.ui.text.input.PasswordVisualTransformation()) }
                     Spacer(Modifier.height(10.dp))
@@ -1109,8 +1109,8 @@ private fun MenuScreen(
             confirmButton = {
                 TextButton(onClick = {
                     when {
-                        !LockLogic.validPin(pin1) -> pinError = "الرمز لازم يكون من 4 لـ 8 أرقام"
-                        pin1 != pin2 -> pinError = "الرمزين مش متطابقين"
+                        !LockLogic.validPin(pin1) -> pinError = "يجب أن يكون الرمز من 4 إلى 8 أرقام"
+                        pin1 != pin2 -> pinError = "الرمزان غير متطابقين"
                         else -> { onSetLock(pin1); settingUp = false }
                     }
                 }) { Text("تفعيل") }
@@ -1130,7 +1130,7 @@ private fun MenuScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (onClearLock(pin1)) disabling = false else pinError = "الرمز غلط"
+                    if (onClearLock(pin1)) disabling = false else pinError = "الرمز غير صحيح"
                 }) { Text("إيقاف") }
             },
             dismissButton = { TextButton(onClick = { disabling = false }) { Text("إلغاء") } },
@@ -1143,7 +1143,7 @@ private fun MenuScreen(
             title = { Text("كشف حساب PDF لمين؟") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (withEntries.isEmpty()) Text("ما في أشخاص عندهم قيود بعد.", color = Palette.Muted, fontSize = 15.sp)
+                    if (withEntries.isEmpty()) Text("لا يوجد أشخاص لديهم قيود بعد.", color = Palette.Muted, fontSize = 15.sp)
                     withEntries.forEach { p ->
                         Text(p.name, color = Palette.Ink, fontSize = 17.sp, modifier = Modifier.fillMaxWidth().clickable { choosingPdf = false; onStatementPdf(p.id) }.padding(vertical = 10.dp))
                     }
@@ -1173,7 +1173,7 @@ private fun ReportsScreen(data: LedgerData, onBack: () -> Unit, onOpen: (String)
                     }
                     if (owedList.isNotEmpty()) { Spacer(Modifier.height(14.dp)); Text("أكثر ناس لي عندهم", color = Palette.Muted, fontSize = 13.sp); RankList(owedList, c, onOpen) }
                     if (oweList.isNotEmpty()) { Spacer(Modifier.height(14.dp)); Text("أكثر ناس لهم عندي", color = Palette.Muted, fontSize = 13.sp); RankList(oweList, c, onOpen) }
-                    if (owedList.isEmpty() && oweList.isEmpty()) { Spacer(Modifier.height(10.dp)); Text("ما في أرصدة مفتوحة.", color = Palette.Muted, fontSize = 14.sp) }
+                    if (owedList.isEmpty() && oweList.isEmpty()) { Spacer(Modifier.height(10.dp)); Text("لا توجد أرصدة مفتوحة.", color = Palette.Muted, fontSize = 14.sp) }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -1309,8 +1309,8 @@ fun LockScreen(onUnlock: (String) -> Boolean, onFingerprint: (() -> Unit)?, rema
                     if (waiting) {
                         Boxed {
                             Column(Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("محاولات غلط كتير", color = Palette.Red, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text("جرّب كمان بعد", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                                Text("محاولات خاطئة كثيرة", color = Palette.Red, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("جرّب مرة أخرى بعد", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
                                 Text(
                                     LockLogic.clock(left), color = Palette.Ink, fontFamily = Display, fontSize = 34.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(top = 4.dp).testTag("lock-countdown"),
@@ -1319,7 +1319,7 @@ fun LockScreen(onUnlock: (String) -> Boolean, onFingerprint: (() -> Unit)?, rema
                         }
                     } else {
                         Boxed { TextBox(pin, { pin = it.filter { ch -> ch in '0'..'9' }.take(8); wrong = false }, "رمز PIN", Modifier.fillMaxWidth(), keyboard = KeyboardType.NumberPassword, size = 20, transform = androidx.compose.ui.text.input.PasswordVisualTransformation()) }
-                        if (wrong) Text("الرمز غلط", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                        if (wrong) Text("الرمز غير صحيح", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
                         Spacer(Modifier.height(16.dp))
                         InkButton("فتح", {
                             val ok = onUnlock(pin)

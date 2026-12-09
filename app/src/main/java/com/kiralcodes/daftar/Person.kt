@@ -95,7 +95,7 @@ internal fun PersonView(
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (has.isEmpty()) {
-                    Card { Label("ما في قيود لهالشخص بعد.", D.OnVariant, 15.sp) }
+                    Card { Label("لا توجد قيود لهذا الشخص بعد.", D.OnVariant, 15.sp) }
                 } else {
                     // 2) one balance card per currency, never merged
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -115,7 +115,7 @@ internal fun PersonView(
             Rule()
             Column(Modifier.fillMaxWidth().background(D.Surface).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ActionButton("\u2212", "سلّفته", AddRedBg, D.Red, AddRedText, Modifier.weight(1f)) { onAdd(DebtKind.LEND) }
+                    ActionButton("\u2212", "سلّفت له", AddRedBg, D.Red, AddRedText, Modifier.weight(1f)) { onAdd(DebtKind.LEND) }
                     ActionButton("+", "سدّد لي", AddGreenBg, D.Green, AddGreenText, Modifier.weight(1f)) { onAdd(DebtKind.GOT) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -132,7 +132,7 @@ internal fun PersonView(
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         androidx.compose.material3.Text(
-                            (if (e.s > 0) "رح ينقص" else "رح يزيد") + " رصيد الحساب " + UiText.amount(e.a, e.c) + ". الرصيد الحالي للحساب بيتغيّر.",
+                            (if (e.s > 0) "سينقص" else "سيزيد") + " رصيد الحساب " + UiText.amount(e.a, e.c) + ". الرصيد الحالي للحساب سيتغيّر.",
                         )
                         data.accounts.forEach { a ->
                             androidx.compose.material3.TextButton(onClick = {

@@ -330,16 +330,16 @@ object Ledger {
         for (cur in Cur.entries) {
             val b = balance(entries, person.id, cur)
             if (b > 0) lines.add("لي عندك: " + money(b, cur))
-            else if (b < 0) lines.add("إلك عندي: " + money(-b, cur))
+            else if (b < 0) lines.add("لك عندي: " + money(-b, cur))
         }
-        val body = if (lines.isEmpty()) "الحساب بيناتنا مسدّد بالكامل." else lines.joinToString("\n")
-        return "مرحبا " + person.name + "،\nتذكير ودّي بالحساب بيناتنا:\n" + body + "\nشكراً إلك."
+        val body = if (lines.isEmpty()) "الحساب بيننا مسدّد بالكامل." else lines.joinToString("\n")
+        return "مرحباً " + person.name + "،\nتذكير ودّي بالحساب بيننا:\n" + body + "\nشكراً لك."
     }
 
-    /** "اليوم" / "منبارح" / "منذ يومين" / "منذ N أيام" / "منذ N يوم" for the backup indicator. */
+    /** "اليوم" / "أمس" / "منذ يومين" / "منذ N أيام" / "منذ N يوم" for the backup indicator. */
     fun backupAgeText(days: Int): String = when {
         days <= 0 -> "اليوم"
-        days == 1 -> "منبارح"
+        days == 1 -> "أمس"
         days == 2 -> "منذ يومين"
         days in 3..10 -> "منذ $days أيام"
         else -> "منذ $days يوم"

@@ -523,7 +523,7 @@ internal fun FinanceHome(
                                     PencilGlyph()
                                 }
                             } else {
-                                Label(if (data.rate > 0L) "المجموع المحوّل مطفأ. شغّله من سعر الصرف." else "اضبط سعر الصرف إذا بدك مجموعاً واحداً بالدولار.", D.Green, 13.sp, FontWeight.SemiBold, Modifier.clickable(onClick = onRate).padding(vertical = 2.dp))
+                                Label(if (data.rate > 0L) "المجموع المحوَّل متوقف. شغّله من سعر الصرف." else "اضبط سعر الصرف إذا أردت مجموعاً واحداً بالدولار.", D.Green, 13.sp, FontWeight.SemiBold, Modifier.clickable(onClick = onRate).padding(vertical = 2.dp))
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.weight(1f).hard(D.Surface, shadow = 0.dp, radius = 8.dp, thick = 1.5.dp).padding(10.dp)) {
@@ -591,7 +591,7 @@ internal fun FinanceHome(
                         }
                         Box(Modifier.fillMaxWidth().hard(D.Low)) {
                             if (recent.isEmpty()) {
-                                Label(if (data.accounts.isEmpty()) "أضف حساباً (كاش، Whish، بنك) وبعدها سجّل أول مصروف." else "ما في حركات بعد. اضغط + لتسجيل أول مصروف.", D.OnVariant, 14.sp, modifier = Modifier.padding(16.dp))
+                                Label(if (data.accounts.isEmpty()) "أضف حساباً (نقداً، Whish، بنك) ثم سجّل أول مصروف." else "لا توجد حركات بعد. اضغط + لتسجيل أول مصروف.", D.OnVariant, 14.sp, modifier = Modifier.padding(16.dp))
                             } else {
                                 Column {
                                     recent.forEachIndexed { i, t ->
@@ -768,7 +768,7 @@ private fun DebtsCard(data: LedgerData, now: LocalDate, onClick: () -> Unit) {
             ChevronIcon(down = false)
         }
         if (netCurs.isEmpty()) {
-            Label("ما في ديون مفتوحة", D.OnVariant, 14.sp)
+            Label("لا توجد ديون مفتوحة", D.OnVariant, 14.sp)
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DebtBlock("لي عند الناس", Cur.entries.map { UiText.amount(tot.getValue(it).owed, it) }, D.GreenFill, Modifier.weight(1f))
@@ -854,7 +854,7 @@ internal fun TxListScreen(
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             ScreenHeader("الحركات", onBack)
             if (all.isEmpty()) {
-                Label("ما في حركات بعد.", D.OnVariant, 15.sp, modifier = Modifier.padding(16.dp))
+                Label("لا توجد حركات بعد.", D.OnVariant, 15.sp, modifier = Modifier.padding(16.dp))
             } else {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 19.dp, top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
@@ -904,7 +904,7 @@ internal fun TxListScreen(
                     if (list.isEmpty()) item {
                         Column(Modifier.fillMaxWidth().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(Modifier.size(84.dp).hard(Theme.Raised, shadow = 3.dp), contentAlignment = Alignment.Center) { BigSearchIcon() }
-                            Label("ما في حركات مطابقة", D.OnSurface, 18.sp, FontWeight.ExtraBold)
+                            Label("لا توجد حركات مطابقة", D.OnSurface, 18.sp, FontWeight.ExtraBold)
                             Text("جرّب كلمة أخرى أو امسح الفلاتر.", color = D.OnVariant, fontFamily = Display, fontSize = 13.sp)
                             Box(Modifier.testTag("clear-filters").hard(D.GreenFill, shadow = 2.dp).clickable { f = TxFilter() }.padding(horizontal = 22.dp, vertical = 11.dp)) { Label("مسح الفلاتر", Color.White, 15.sp, FontWeight.ExtraBold) }
                         }
@@ -1145,7 +1145,7 @@ internal fun AccountView(data: LedgerData, accId: String, today: () -> LocalDate
                         listOf<Pair<String, Cur?>>("الكل" to null, "$" to Cur.USD, "ل.ل" to Cur.LBP).forEach { (t, c) -> SmallChip(t, curFilter == c) { curFilter = c } }
                     }
                 }
-                if (list.isEmpty()) item { Label("ما في حركات بهالفترة.", D.OnVariant, 14.sp) }
+                if (list.isEmpty()) item { Label("لا توجد حركات في هذه الفترة.", D.OnVariant, 14.sp) }
                 else {
                     val shown = if (showAll) list else list.take(5)
                     var lastDay = ""
@@ -1195,7 +1195,7 @@ internal fun RateScreen(data: LedgerData, onBack: () -> Unit, onSave: (LedgerDat
                 }
                 androidx.compose.material3.Switch(checked = show, onCheckedChange = { show = it }, colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = D.Green, checkedThumbColor = Theme.OnAccent))
             }
-            Text("الأرصدة تبقى بعملتها دائماً. السعر بيُستخدم بس لحساب المجموع، وبسعر واحد لكل الحركات، مش سعر كل يوم. أنت بتغيّره بإيدك.", color = D.OnVariant, fontFamily = Display, fontSize = 13.sp)
+            Text("الأرصدة تبقى بعملتها دائماً. يُستخدم السعر فقط لحساب المجموع، وبسعر واحد لكل الحركات، وليس سعر كل يوم. أنت تغيّره بنفسك.", color = D.OnVariant, fontFamily = Display, fontSize = 13.sp)
             if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
@@ -1226,15 +1226,15 @@ internal fun AccountForm(data: LedgerData, accId: String?, newId: () -> String, 
         val n = name.trim()
         if (n.isEmpty()) { error = "اكتب اسم الحساب."; return }
         if (data.accounts.any { it.id != existing?.id && it.name.trim().equals(n, ignoreCase = true) }) { error = "في حساب بنفس الاسم."; return }
-        val ou = if (usd.isBlank()) 0L else Ledger.parseAmount(usd, Cur.USD) ?: run { error = "الرصيد بالدولار مش مفهوم."; return }
-        val ol = if (lbp.isBlank()) 0L else Ledger.parseAmount(lbp, Cur.LBP) ?: run { error = "الرصيد بالليرة مش مفهوم."; return }
+        val ou = if (usd.isBlank()) 0L else Ledger.parseAmount(usd, Cur.USD) ?: run { error = "الرصيد بالدولار غير مفهوم."; return }
+        val ol = if (lbp.isBlank()) 0L else Ledger.parseAmount(lbp, Cur.LBP) ?: run { error = "الرصيد بالليرة غير مفهوم."; return }
         val acc = Account(existing?.id ?: newId(), n.take(40), ou, ol, icon, col)
         onSave(data.copy(accounts = if (existing == null) data.accounts + acc else data.accounts.map { if (it.id == acc.id) acc else it }))
     }
 
     Column(Modifier.fillMaxSize().background(Palette.Bg).statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
         TopBar(if (existing != null) "تعديل الحساب" else "حساب جديد", onBack)
-        Labeled("اسم الحساب") { Boxed { TextBox(name, { name = it.take(40) }, "كاش، Whish، حساب البنك...", Modifier.fillMaxWidth().padding(vertical = 14.dp)) } }
+        Labeled("اسم الحساب") { Boxed { TextBox(name, { name = it.take(40) }, "نقداً، Whish، حساب البنك...", Modifier.fillMaxWidth().padding(vertical = 14.dp)) } }
         Labeled("الأيقونة") { IconPicker(icon) { icon = it } }
         Labeled("لون البطاقة") { ColorPicker(if (col in AccountColors.indices) AccountColors[col] else existing?.let { accColor(data, it.id) }) { col = it } }
         Labeled("الرصيد الحالي بالدولار (اختياري)") {
@@ -1243,7 +1243,7 @@ internal fun AccountForm(data: LedgerData, accId: String?, newId: () -> String, 
         Labeled("الرصيد الحالي بالليرة (اختياري)") {
             Boxed { TextBox(lbp, { lbp = Ledger.cleanTyping(it, Cur.LBP) }, "0", Modifier.fillMaxWidth().padding(vertical = 14.dp), keyboard = KeyboardType.Decimal, transform = ThousandsTransform) }
         }
-        Text("الرصيد بيتغيّر لحاله مع كل مصروف ودخل وتحويل. الدولار والليرة بيضلوا منفصلين.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 14.dp))
+        Text("الرصيد يتغيّر تلقائياً مع كل مصروف ودخل وتحويل. يبقى الدولار والليرة منفصلين.", color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 14.dp))
         if (error.isNotEmpty()) Text(error, color = Palette.Red, fontSize = 15.sp, modifier = Modifier.padding(bottom = 10.dp))
         InkButton("حفظ الحساب", { save() }, Modifier.fillMaxWidth())
         if (existing != null) {
@@ -1255,7 +1255,7 @@ internal fun AccountForm(data: LedgerData, accId: String?, newId: () -> String, 
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("حذف " + existing.name + "؟") },
-            text = { Text(if (n == 0) "ما في حركات على هالحساب." else "رح تنحذف معه " + UiText.count(n, "حركة وحدة", "حركات") + " (التحويلات منه وإليه كمان). الديون ما بتتأثر.") },
+            text = { Text(if (n == 0) "لا توجد حركات على هذا الحساب." else "ستُحذف معه " + UiText.count(n, "حركة وحدة", "حركات") + " (التحويلات منه وإليه أيضاً). الديون لا تتأثر.") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; onSave(Finance.deleteAccount(data, existing.id)) }) { Text("حذف", color = Palette.Red) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } },
         )
@@ -1338,7 +1338,7 @@ internal fun TxEditor(
         when {
             minor == null -> { error = "اكتب مبلغاً صحيحاً."; return }
             accounts.none { it.id == acc } -> { error = "اختر حساباً (أو أضف واحداً)."; return }
-            kind == TxKind.TRANSFER && accounts.none { it.id == to } -> { error = "التحويل بدو حسابين."; return }
+            kind == TxKind.TRANSFER && accounts.none { it.id == to } -> { error = "التحويل يحتاج إلى حسابين."; return }
             kind == TxKind.TRANSFER && to == acc -> { error = "اختر حسابين مختلفين."; return }
             timeText.isNotEmpty() && Finance.timeFromDigits(timeText) == null -> { error = "اكتب الوقت صح، مثلاً 18:30."; return }
         }
@@ -1535,22 +1535,22 @@ internal fun TxEditor(
         AlertDialog(
             onDismissRequest = { warnSave = null },
             modifier = Modifier.testTag("overdraw-warn"),
-            title = { Text(if (before <= 0L) "ما في $curBare بهالحساب" else "الرصيد ما بيكفي") },
+            title = { Text(if (before <= 0L) "لا يوجد $curBare في هذا الحساب" else "الرصيد غير كافٍ") },
             text = {
                 Text(
-                    (if (before <= 0L) "حساب «$accName» ما فيه $curBare." else "حساب «$accName» فيه " + UiText.amount(before, ptx.c) + " بس.") +
-                        " اذا كملت، رصيد $curDef فيه رح يصير " + UiText.signed(after, ptx.c) + ". ما رح ينخصم من $otherDef شي."
+                    (if (before <= 0L) "حساب «$accName» لا يحتوي $curBare." else "حساب «$accName» يحتوي " + UiText.amount(before, ptx.c) + " فقط.") +
+                        " إذا أكملت، سيصبح رصيد $curDef فيه " + UiText.signed(after, ptx.c) + ". لن يُخصم أي شيء من $otherDef."
                 )
             },
-            confirmButton = { TextButton(onClick = { warnSave = null; onSave(pnext) }) { Text("كمل", color = Palette.Red) } },
+            confirmButton = { TextButton(onClick = { warnSave = null; onSave(pnext) }) { Text("متابعة", color = Palette.Red) } },
             dismissButton = { TextButton(onClick = { warnSave = null; cur = if (ptx.c == Cur.LBP) Cur.USD else Cur.LBP }) { Text("غيّر العملة") } },
         )
     }
     if (confirmDelete && existing != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("حذف هالحركة؟") },
-            text = { Text("بيرجع رصيد الحساب كأنها ما صارت.") },
+            title = { Text("حذف هذه الحركة؟") },
+            text = { Text("يعود رصيد الحساب كما لو لم تحدث.") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; onSave(data.copy(txs = data.txs.filterNot { it.id == existing.id }, pins = data.pins - existing.id)) }) { Text("حذف", color = Palette.Red) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } },
         )
@@ -1763,7 +1763,7 @@ internal fun BudgetsScreen(data: LedgerData, today: () -> LocalDate, newId: () -
                         if (b.c == Cur.LBP && data.rate > 0L) Label("≈ " + UiText.amount(Finance.usdCents(b.limit, data.rate), Cur.USD) + " " + rateLine(data), D.OnVariant, 13.sp)
                     }
                 }
-                if (rows.isEmpty()) Label("حدّد سقفاً شهرياً لكل فئة مصروف، وبنحذّرك قبل ما توصل له.", D.OnVariant, 14.sp)
+                if (rows.isEmpty()) Label("حدّد سقفاً شهرياً لكل فئة مصروف، وسنحذّرك قبل بلوغه.", D.OnVariant, 14.sp)
                 DashedAdd("+ ميزانية جديدة", "add-budget") { editing = "" }
             }
         }
@@ -1797,7 +1797,7 @@ private fun BudgetSheet(data: LedgerData, existing: Budget?, newId: () -> String
                         ) { CatIcon(g.icon, Color.White, 18.dp); Label(g.name, Color.White, 15.sp, FontWeight.ExtraBold) }
                     }
                 }
-                if (existing == null && free.isEmpty()) Label("كل الفئات إلها ميزانية.", D.OnVariant, 14.sp)
+                if (existing == null && free.isEmpty()) Label("كل الفئات لديها ميزانية.", D.OnVariant, 14.sp)
                 Label("الحد الشهري", D.OnVariant, 14.sp, FontWeight.Bold)
                 Row(Modifier.fillMaxWidth().hard(D.Low).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Segment(listOf("$", "ل.ل"), if (cur == Cur.USD) 0 else 1, { if (existing == null) { cur = if (it == 0) Cur.USD else Cur.LBP; amount = "" } }, Modifier.width(110.dp))
@@ -1938,7 +1938,7 @@ internal fun GoalForm(data: LedgerData, goalId: String?, today: () -> LocalDate,
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("حذف " + existing.name + "؟") },
-            text = { Text(if (existing.contribs.any { it.lk }) "بتنحذف المساهمات والمبالغ المضافة بترجع لحساباتها." else "بتنحذف المساهمات المسجّلة. أرصدة الحسابات ما بتتغيّر.") },
+            text = { Text(if (existing.contribs.any { it.lk }) "ستُحذف المساهمات، وستعود المبالغ المضافة إلى حساباتها." else "ستُحذف المساهمات المسجّلة. أرصدة الحسابات لن تتغيّر.") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; onSave(Plans.deleteGoal(data, existing.id)) }) { Text("حذف", color = D.Red) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } },
         )
@@ -1984,7 +1984,7 @@ internal fun GoalDetail(data: LedgerData, goalId: String, today: () -> LocalDate
                     Label("المساهمات", D.OnSurface, 20.sp, FontWeight.ExtraBold, Modifier.weight(1f))
                     Label(g.contribs.size.toString(), D.OnVariant, 14.sp, FontWeight.Bold)
                 }
-                if (g.contribs.isEmpty()) Label("ما في مساهمات بعد. اضغط إضافة مبلغ.", D.OnVariant, 14.sp)
+                if (g.contribs.isEmpty()) Label("لا توجد مساهمات بعد. اضغط إضافة مبلغ.", D.OnVariant, 14.sp)
                 g.contribs.sortedByDescending { it.d }.forEach { c ->
                     val acc = data.accounts.firstOrNull { it.id == c.acc }
                     Row(Modifier.fillMaxWidth().hard(D.Low).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2012,7 +2012,7 @@ internal fun GoalDetail(data: LedgerData, goalId: String, today: () -> LocalDate
             AlertDialog(
                 onDismissRequest = { delCid = "" },
                 title = { Text("حذف المساهمة؟") },
-                text = { Text("المبلغ " + (c?.let { UiText.amount(it.a, it.c) } ?: "") + " بيرجع لحسابه.") },
+                text = { Text("المبلغ " + (c?.let { UiText.amount(it.a, it.c) } ?: "") + " يعود إلى حسابه.") },
                 confirmButton = { TextButton(onClick = { val id = delCid; delCid = ""; onSave(Plans.removeContribution(data, g.id, id)) }) { Text("حذف", color = D.Red) } },
                 dismissButton = { TextButton(onClick = { delCid = "" }) { Text("إلغاء") } },
             )
@@ -2051,8 +2051,8 @@ private fun ContributionSheet(data: LedgerData, g: Goal, now: LocalDate, newId: 
                 if (cur != g.c) {
                     val pv = if (amount.isBlank()) null else Ledger.parseAmount(amount, cur)?.let { Plans.convert(it, cur, g.c, data.rate) }
                     if (pv != null) Label("≈ " + UiText.amount(pv, g.c) + " " + rateLine(data), D.OnVariant, 13.sp)
-                } else if (data.rate <= 0L) Label("اكتب سعر الصرف لتقدر تضيف بعملة ثانية.", D.OnVariant, 12.sp)
-                Label("المبلغ بينسحب من الحساب المختار وبينسجّل بحركاته. إذا حذفت المساهمة بيرجع.", D.OnVariant, 12.sp)
+                } else if (data.rate <= 0L) Label("اكتب سعر الصرف لتتمكن من الإضافة بعملة أخرى.", D.OnVariant, 12.sp)
+                Label("يُسحب المبلغ من الحساب المختار ويُسجَّل في حركاته. إذا حذفت المساهمة يعود.", D.OnVariant, 12.sp)
                 if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.testTag("save-contribution").weight(1f).height(52.dp).hard(D.Ink, shadow = 0.dp).clickable {
@@ -2101,7 +2101,7 @@ internal fun FinanceReportsScreen(data: LedgerData, today: () -> LocalDate, onBa
             Card(padding = 16.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Label("هيكل المصاريف", D.OnSurface, 20.sp, FontWeight.ExtraBold)
-                    if (total <= 0L) Label("ما في مصاريف بهالفترة.", D.OnVariant, 14.sp)
+                    if (total <= 0L) Label("لا توجد مصاريف في هذه الفترة.", D.OnVariant, 14.sp)
                     else {
                         Box(Modifier.size(170.dp).align(Alignment.CenterHorizontally).testTag("report-donut"), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.fillMaxSize()) {
@@ -2209,14 +2209,14 @@ internal fun RecurringScreen(data: LedgerData, today: () -> LocalDate, newId: ()
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Label(Recurrence.when_(r), D.OnSurface, 14.sp, FontWeight.Bold, Modifier.weight(1f))
-                            if (r.on) Label("الجاي: " + Plans.dmy(r.next), D.OnVariant, 13.sp) else Pill("متوقف", Mustard, D.Ink)
+                            if (r.on) Label("القادم: " + Plans.dmy(r.next), D.OnVariant, 13.sp) else Pill("متوقف", Mustard, D.Ink)
                         }
                     }
                 }
-                if (data.recurring.isEmpty()) Label("الإيجار، الراتب، الاشتراكات: سجّلها مرة وبتنزل لحالها بموعدها كل شهر أو كل أسبوع.", D.OnVariant, 14.sp)
-                if (data.accounts.isEmpty()) Label("أضف حساباً أول شي.", D.OnVariant, 14.sp)
+                if (data.recurring.isEmpty()) Label("الإيجار، الراتب، الاشتراكات: سجّلها مرة وستُنزل تلقائياً في موعدها كل شهر أو كل أسبوع.", D.OnVariant, 14.sp)
+                if (data.accounts.isEmpty()) Label("أضف حساباً أولاً.", D.OnVariant, 14.sp)
                 else DashedAdd("+ حركة متكررة", "add-recurring") { editing = "" }
-                Label("بتنزل الحركات لما تفتح التطبيق. لو ما فتحته كم يوم، بتنزل كلها بتواريخها.", D.OnVariant, 12.sp)
+                Label("تُنزل الحركات عند فتح التطبيق. إذا لم تفتحه عدة أيام، تُنزل كلها بتواريخها.", D.OnVariant, 12.sp)
             }
         }
         val e = editing
@@ -2267,7 +2267,7 @@ private fun RecurringSheet(data: LedgerData, existing: Recurring?, today: () -> 
                 }
                 Label("الاسم (اختياري)، مثلاً إيجار البيت", D.OnVariant, 14.sp, FontWeight.Bold)
                 Row(Modifier.fillMaxWidth().hard(D.Low).padding(12.dp)) { TextBox(note, { note = it.take(200) }, "", Modifier.fillMaxWidth().testTag("rec-note"), size = 17) }
-                Label("كل قديش", D.OnVariant, 14.sp, FontWeight.Bold)
+                Label("كل كم", D.OnVariant, 14.sp, FontWeight.Bold)
                 Segment(listOf("كل شهر", "كل أسبوع"), if (weekly) 1 else 0, { weekly = it == 1; error = "" }, Modifier.fillMaxWidth().testTag("rec-freq"))
                 if (weekly) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2278,11 +2278,11 @@ private fun RecurringSheet(data: LedgerData, existing: Recurring?, today: () -> 
                         Label("يوم", D.OnSurface, 16.sp, FontWeight.Bold)
                         TextBox(day, { day = it.filter { ch -> ch in '0'..'9' }.take(2); error = "" }, "1", Modifier.weight(1f).testTag("rec-day"), keyboard = KeyboardType.Number, size = 22)
                     }
-                    Label("بالشهر القصير بينزل آخر يوم فيه.", D.OnVariant, 12.sp)
+                    Label("في الشهر القصير يُنزل في آخر يوم منه.", D.OnVariant, 12.sp)
                 }
                 if (existing != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Label("شغّالة", D.OnSurface, 16.sp, FontWeight.Bold, Modifier.weight(1f))
+                        Label("مفعّلة", D.OnSurface, 16.sp, FontWeight.Bold, Modifier.weight(1f))
                         Segment(listOf("نعم", "متوقفة"), if (on) 0 else 1, { on = it == 0 }, Modifier.width(150.dp).testTag("rec-on"))
                     }
                 }
@@ -2307,7 +2307,7 @@ private fun RecurringSheet(data: LedgerData, existing: Recurring?, today: () -> 
                     Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Label("إلغاء", D.OnSurface, 17.sp, FontWeight.ExtraBold) }
                 }
                 if (existing != null) {
-                    Label("حذف (الحركات اللي نزلت بتبقى)", D.Red, 15.sp, FontWeight.Bold, Modifier.testTag("delete-recurring").clickable { onSave(data.copy(recurring = data.recurring.filterNot { it.id == existing.id })) }.padding(8.dp))
+                    Label("حذف (الحركات التي نزلت تبقى)", D.Red, 15.sp, FontWeight.Bold, Modifier.testTag("delete-recurring").clickable { onSave(data.copy(recurring = data.recurring.filterNot { it.id == existing.id })) }.padding(8.dp))
                 }
             }
         }

@@ -74,9 +74,9 @@ class LedgerTest {
 
     @Test fun reminderNamesThePersonAndBothBalances() {
         val t = Ledger.reminderText(a, listOf(e1, e2, e3))
-        assertTrue(t.startsWith("مرحبا أحمد،"))
+        assertTrue(t.startsWith("مرحباً أحمد،"))
         assertTrue(t.contains("لي عندك: $100"))
-        assertTrue(t.contains("إلك عندي: 1,500,000 ل.ل"))
+        assertTrue(t.contains("لك عندي: 1,500,000 ل.ل"))
         assertTrue(Ledger.reminderText(Person("z", "فاضي"), listOf(e1)).contains("مسدّد بالكامل"))
     }
 
@@ -93,7 +93,7 @@ class LedgerTest {
 
     @Test fun backupAgeWords() {
         assertEquals("اليوم", Ledger.backupAgeText(0))
-        assertEquals("منبارح", Ledger.backupAgeText(1))
+        assertEquals("أمس", Ledger.backupAgeText(1))
         assertEquals("منذ يومين", Ledger.backupAgeText(2))
         assertEquals("منذ 5 أيام", Ledger.backupAgeText(5))
         assertEquals("منذ 12 يوم", Ledger.backupAgeText(12))

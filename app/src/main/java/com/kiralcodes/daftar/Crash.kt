@@ -48,10 +48,10 @@ internal fun CrashDialogScreen(
                     Modifier.fillMaxSize().background(Palette.Bg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text("صار كراش", color = Palette.Ink, fontFamily = Display, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("حدث عطل", color = Palette.Ink, fontFamily = Display, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        "انحفظ على تلفونك تقرير صغير عن الخطأ: نوع المشكلة ومكانها بالكود، إصدار التطبيق، ونوع الموبايل. بلا أي مبلغ أو اسم، وما بينبعت لحالو.",
+                        "حُفظ على هاتفك تقرير صغير عن الخطأ: نوع المشكلة وموقعها في الكود، وإصدار التطبيق، ونوع الهاتف. لا يحتوي أي مبلغ أو اسم، ولا يُرسل تلقائياً.",
                         color = Palette.Muted, fontSize = 16.sp,
                     )
                     Spacer(Modifier.height(28.dp))
@@ -62,7 +62,7 @@ internal fun CrashDialogScreen(
                     InkButton("إغلاق", onClose, Modifier.fillMaxWidth(), filled = false)
                     if (report != null) {
                         Spacer(Modifier.height(20.dp))
-                        Text("بتلاقي التقرير كمان بالإعدادات تحت «تقرير الأعطال».", color = Palette.Muted, fontSize = 13.sp)
+                        Text("تجد التقرير أيضاً في الإعدادات تحت «تقرير الأعطال».", color = Palette.Muted, fontSize = 13.sp)
                     }
                 }
             }
@@ -76,12 +76,12 @@ internal fun CrashReportScreen(report: String?, onShare: () -> Unit, onDelete: (
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
         TopBar("تقرير الأعطال", onBack)
         Text(
-            "إذا صار كراش بينحفظ هون تقرير صغير: نوع الخطأ ومكانه بالكود، إصدار التطبيق، نوع الموبايل ونسخة أندرويد. أبداً ما فيه مبلغ أو اسم أو أي شي من دفترك، وما بينبعت لأي مكان إلا إذا شاركته بإيدك.",
+            "إذا حدث عطل يُحفظ هنا تقرير صغير: نوع الخطأ وموقعه في الكود، وإصدار التطبيق، ونوع الهاتف وإصدار أندرويد. لا يحتوي أبداً على مبلغ أو اسم أو أي شيء من دفترك، ولا يُرسل إلى أي مكان إلا إذا شاركته بنفسك.",
             color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
         )
         if (report == null) {
             Paper {
-                Text("ما في تقرير محفوظ.", color = Palette.Muted, fontSize = 15.sp, modifier = Modifier.padding(16.dp).testTag("crash-none"))
+                Text("لا يوجد تقرير محفوظ.", color = Palette.Muted, fontSize = 15.sp, modifier = Modifier.padding(16.dp).testTag("crash-none"))
             }
         } else {
             Paper(modifier = Modifier.weight(1f, fill = false)) {

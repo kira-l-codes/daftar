@@ -155,7 +155,7 @@ class FlowTest {
         launch(settleData, Route.Editor(null, null, 0))
         typeName("سامي")
         compose.onNodeWithText("تسديد سريع ⚡").performClick()
-        compose.onNodeWithText("ما في رصيد مفتوح باسم سامي").assertExists()
+        compose.onNodeWithText("لا يوجد رصيد مفتوح باسم سامي").assertExists()
         assertTrue(saved == null)
     }
 

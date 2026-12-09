@@ -89,7 +89,7 @@ object Notifier {
     fun test(context: Context): Boolean {
         val app = context.applicationContext
         if (!enabledBySystem(app)) return false
-        val a = Alert(NType.DEBT, "test", "دين بيستحق بكرة", "تجربة: أحمد، لي عنده \$50", "عندك دين بيستحق بكرة")
+        val a = Alert(NType.DEBT, "test", "دين يستحق غداً", "تجربة: أحمد، لي عنده \$50", "عندك دين يستحق غداً")
         post(app, a, Store.notifySettings(app))
         return true
     }

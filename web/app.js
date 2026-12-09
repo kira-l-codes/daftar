@@ -58,10 +58,10 @@
       return `<li class="person${settled ? " settled" : ""}" data-id="${id}"><div><div class="name">${esc(p.name)}</div><div class="sub">${settled ? "خالص الحساب" : count(mine.length, "قيد واحد", "قيود")}</div></div><div class="amts">${amts}</div></li>`;
     }).join("");
     const bDays = daysSince(settings.lastBackup);
-    const backupLine = settings.remind ? `<div class="backup-line${data.entries.length && (bDays < 0 || bDays > 7) ? " stale" : ""}" id="backup-line">☁ ${bDays < 0 ? "ما في نسخة احتياطية بعد" : "آخر نسخة احتياطية: " + L.backupAgeText(bDays)}</div>` : "";
+    const backupLine = settings.remind ? `<div class="backup-line${data.entries.length && (bDays < 0 || bDays > 7) ? " stale" : ""}" id="backup-line">☁ ${bDays < 0 ? "لا توجد نسخة احتياطية بعد" : "آخر نسخة احتياطية: " + L.backupAgeText(bDays)}</div>` : "";
     const quickIds = L.recentPeople(data.people, data.entries, 3);
     const quick = quickIds.length ? `<div class="quick"><span class="lbl">إضافة سريعة:</span>${quickIds.map(id => `<button type="button" class="chip" data-quick="${id}">${esc(person(id).name)}</button>`).join("")}</div>` : "";
-    const emptyMsg = data.people.length ? "جرّب كلمة تانية أو غيّر العملة." : "اضغط «قيد جديد» لتسجل أول مبلغ.";
+    const emptyMsg = data.people.length ? "جرّب كلمة أخرى أو غيّر العملة." : "اضغط «قيد جديد» لتسجيل أول مبلغ.";
     return `<div class="bar"><h1 class="grow">دفتر</h1><button class="link" id="menu" aria-label="القائمة">&#8801;</button></div>
       ${totalsCard()}
       <div class="seg" id="curseg">${[["الكل", null], ["$", "usd"], ["ل.ل", "lbp"]].map(([t, c]) => `<button type="button" data-cur="${c || ""}" class="${ui.cur === c ? "on" : ""}">${t}</button>`).join("")}</div>
@@ -69,7 +69,7 @@
       <div class="row"><span class="lbl">ترتيب</span><div class="chips">${[["date", "الأحدث"], ["name", "الاسم"], ["balance", "الرصيد"]].map(([k, t]) => `<button type="button" class="chip ${ui.sort === k ? "on" : ""}" data-sort="${k}">${t}</button>`).join("")}</div></div>` : ""}
       ${backupLine}
       ${rows ? `<ul class="paper" id="list">${rows}</ul>` : `<div class="empty" id="empty">${emptyMsg}</div>`}
-      <div class="note">نسخة للمراجعة. البيانات محفوظة في هالمتصفح بس.</div>
+      <div class="note">نسخة للمراجعة. البيانات محفوظة في هذا المتصفح فقط.</div>
       <div class="fab">${quick}<button class="btn" id="add" type="button">+  قيد جديد</button></div>`;
   }
 
@@ -91,7 +91,7 @@
     const settled = mine.length && L.CURRENCIES.every(c => L.balance(data.entries, p.id, c) === 0);
     return `<div class="bar"><button class="link" id="back" type="button">&#8594;  رجوع</button><span class="grow"></span><button class="link muted" id="rename" type="button">تعديل الاسم</button><button class="link danger" id="delperson" type="button">حذف</button></div>
       <h1>${esc(p.name)} ${settled ? '<span class="settled-badge">مسدّد ✓</span>' : ""}</h1><div style="height:12px"></div>
-      ${cards || `<div class="paper empty" id="noentries">ما في قيود لهالشخص بعد.</div>`}
+      ${cards || `<div class="paper empty" id="noentries">لا توجد قيود لهذا الشخص بعد.</div>`}
       ${mine.length ? `<div class="row actions"><button class="btn alt" id="settle" type="button">تسديد</button><button class="btn alt" id="wa" type="button">تذكير واتساب</button><button class="btn alt" id="share" type="button">كشف حساب</button></div>
       <div class="row"><h2 class="grow" style="flex:1">العمليات</h2><div class="chips"><button type="button" class="chip ${!ui.filter ? "on" : ""}" data-f="">الكل</button>${has.length > 1 ? `<button type="button" class="chip ${ui.filter === "usd" ? "on" : ""}" data-f="usd">$</button><button type="button" class="chip ${ui.filter === "lbp" ? "on" : ""}" data-f="lbp">ل.ل</button>` : ""}</div></div>
       <ul class="paper">${entries}</ul>` : ""}
@@ -111,7 +111,7 @@
     const recent = L.recentPeople(data.people, data.entries, 4);
     return `<div class="bar"><button class="link" id="back" type="button">&#8594;  رجوع</button><span class="grow"></span>${!ex ? `<button class="link ${ui.settle ? "" : "muted"}" id="settle-toggle" type="button" style="color:${ui.settle ? "var(--ink)" : "var(--green)"}">${ui.settle ? "قيد عادي" : "تسديد سريع ⚡"}</button>` : ""}</div>
       <h1 style="font-size:26px">${ex ? "تعديل القيد" : "قيد معاملة جديدة"}</h1>
-      ${ui.settle ? '<div class="lbl" style="margin-bottom:8px">التسديد بيعبّي الاتجاه والمبلغ من رصيد الشخص.</div>' : ""}
+      ${ui.settle ? '<div class="lbl" style="margin-bottom:8px">يملأ التسديد الاتجاه والمبلغ من رصيد الشخص.</div>' : ""}
       <form id="form" novalidate>
       <div class="field dirs"><button type="button" class="dir green ${d.dir === 1 ? "on" : ""}" data-dir="1"><b>لي عنده ↗</b><span>مستحق لك بذمته</span></button><button type="button" class="dir red ${d.dir === -1 ? "on" : ""}" data-dir="-1"><b>له عندي ↙</b><span>مستحق عليك له</span></button></div>
       <div class="field"><label>المبلغ والعملة</label><div class="row" style="margin:0;gap:10px"><input id="f-amount" inputmode="decimal" dir="ltr" style="text-align:start;flex:1" value="${esc(L.groupTyping(d.amount))}" autocomplete="off"><div class="seg" id="f-cur" style="width:120px;flex:none">${[["usd", "$"], ["lbp", "ل.ل"]].map(([c, t]) => `<button type="button" data-c="${c}" class="${d.cur === c ? "on" : ""}">${t}</button>`).join("")}</div></div></div>
@@ -128,9 +128,9 @@
     const bDays = daysSince(settings.lastBackup);
     return `<div class="bar"><button class="link" id="back" type="button">&#8594;  رجوع</button></div><h1 style="font-size:26px">الإعدادات</h1>
       <div class="sec">الأمان</div>
-      <div class="paper"><div class="toggle-row"><div><div>قفل التطبيق</div><small class="muted">رمز PIN على هالنسخة؛ بصمة الإصبع على التطبيق</small></div><button class="switch ${settings.lockHash ? "on" : ""}" id="m-lock" role="switch" aria-checked="${!!settings.lockHash}" type="button"></button></div></div>
+      <div class="paper"><div class="toggle-row"><div><div>قفل التطبيق</div><small class="muted">رمز PIN على هذه النسخة؛ بصمة الإصبع على التطبيق</small></div><button class="switch ${settings.lockHash ? "on" : ""}" id="m-lock" role="switch" aria-checked="${!!settings.lockHash}" type="button"></button></div></div>
       <div class="sec">النسخ الاحتياطي</div>
-      <div class="paper"><button class="menu-row" id="m-backup" type="button">حفظ نسخة احتياطية<small>${bDays < 0 ? "ما في نسخة بعد" : "آخر نسخة: " + L.backupAgeText(bDays)}</small></button>
+      <div class="paper"><button class="menu-row" id="m-backup" type="button">حفظ نسخة احتياطية<small>${bDays < 0 ? "لا توجد نسخة بعد" : "آخر نسخة: " + L.backupAgeText(bDays)}</small></button>
       <div class="toggle-row"><div><div>تذكير بالنسخ</div><small class="muted">سطر على الصفحة الرئيسية</small></div><button class="switch ${settings.remind ? "on" : ""}" id="m-remind" role="switch" aria-checked="${!!settings.remind}" type="button"></button></div>
       <button class="menu-row" id="m-restore" type="button">استرجاع نسخة<small>استرجاع البيانات من ملف سابق</small></button></div>
       <div class="sec">التقارير</div>
@@ -179,7 +179,7 @@
         <div class="rank"><span>لي عند الناس</span><span class="pos">${esc(money(t.owed, c))}</span></div>
         <div class="rank"><span>للناس عندي</span><span class="neg">${esc(money(t.owe, c))}</span></div>
         <div class="rank"><b>الصافي</b><b class="${cls(t.net)}">${t.net === 0 ? "متوازن" : esc(side(t.net) + " " + money(Math.abs(t.net), c))}</b></div>
-        ${list("أكثر ناس لي عندهم", owed)}${list("أكثر ناس لهم عندي", owe)}${!owed.length && !owe.length ? '<div class="lbl" style="margin-top:10px">ما في أرصدة مفتوحة.</div>' : ""}</div>`;
+        ${list("أكثر ناس لي عندهم", owed)}${list("أكثر ناس لهم عندي", owe)}${!owed.length && !owe.length ? '<div class="lbl" style="margin-top:10px">لا توجد أرصدة مفتوحة.</div>' : ""}</div>`;
     }).join("");
     return `<div class="bar"><button class="link" id="back" type="button">&#8594;  رجوع</button></div><h1 style="font-size:26px">التقارير</h1><div style="height:12px"></div>${blocks}`;
   }
@@ -218,7 +218,7 @@
         e.preventDefault();
         const pin = document.getElementById("lock-pin").value;
         if (hash(pin, settings.lockSalt) === settings.lockHash) { ui.locked = false; render(); }
-        else document.getElementById("lock-err").textContent = "الرمز غلط";
+        else document.getElementById("lock-err").textContent = "الرمز غير صحيح";
       });
       return;
     }
@@ -294,9 +294,9 @@
       const w = window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
       if (!w && navigator.clipboard) navigator.clipboard.writeText(t);
     });
-    on("delperson", () => { const n = data.entries.filter(e => e.p === ui.pid).length; ui.dialog = { kind: "delperson", title: "حذف " + person(ui.pid).name + "؟", body: "رح تنحذف كل قيوده (" + count(n, "قيد واحد", "قيود") + "). ما بتقدر ترجّعها بعد.", ok: "حذف", danger: true }; render(); });
+    on("delperson", () => { const n = data.entries.filter(e => e.p === ui.pid).length; ui.dialog = { kind: "delperson", title: "حذف " + person(ui.pid).name + "؟", body: "ستُحذف كل قيوده (" + count(n, "قيد واحد", "قيود") + "). لا يمكنك استرجاعها بعد ذلك.", ok: "حذف", danger: true }; render(); });
     on("rename", () => { ui.dialog = { kind: "rename", title: "تعديل الاسم", input: person(ui.pid).name, ok: "حفظ" }; render(); });
-    all("[data-close]", el => { ui.dialog = { kind: "close", cur: el.dataset.close, title: "إغلاق حساب " + (el.dataset.close === "usd" ? "الدولار" : "الليرة"), body: "رح يتحول الرصيد لقيد واحد باسم «" + L.CARRY + "» والقيود القديمة بتنحذف من هالعملة.", ok: "إغلاق", danger: true }; render(); });
+    all("[data-close]", el => { ui.dialog = { kind: "close", cur: el.dataset.close, title: "إغلاق حساب " + (el.dataset.close === "usd" ? "الدولار" : "الليرة"), body: "سيتحول الرصيد إلى قيد واحد باسم «" + L.CARRY + "» وستُحذف القيود القديمة من هذه العملة.", ok: "إغلاق", danger: true }; render(); });
     on("share", () => {
       ui.dialog = { kind: "stmt", title: "كشف حساب " + person(ui.pid).name, body: "كشف مرتّب برصيد متحرك بعد كل قيد.", ok: "ملف PDF", alt: "نص للمشاركة" };
       render();
@@ -342,11 +342,11 @@
     on("m-lock", () => {
       ui.dialog = settings.lockHash
         ? { kind: "lock-off", title: "إيقاف قفل التطبيق", body: "أدخل الرمز الحالي لإزالة القفل.", ok: "إيقاف" }
-        : { kind: "lock-setup", title: "قفل التطبيق برمز", body: "الرمز بينحفظ مشفّر عندك بالمتصفح. إذا نسيته ما في استرجاع غير بمسح بيانات الموقع.", ok: "تفعيل" };
+        : { kind: "lock-setup", title: "قفل التطبيق برمز", body: "يُحفظ الرمز مشفّراً عندك في المتصفح. إذا نسيته لا يوجد استرجاع إلا بمسح بيانات الموقع.", ok: "تفعيل" };
       render();
     });
     on("m-pdf", () => {
-      if (!data.people.length) { ui.dialog = { kind: "info", title: "ما في أشخاص بعد", ok: "تم" }; return render(); }
+      if (!data.people.length) { ui.dialog = { kind: "info", title: "لا يوجد أشخاص بعد", ok: "تم" }; return render(); }
       ui.dialog = { kind: "pdfpick", title: "كشف حساب PDF لمين؟", ok: "إلغاء" };
       render();
     });
@@ -375,8 +375,8 @@
     let ok = false;
     try { ok = Array.isArray(JSON.parse(text).people); } catch (e) { ok = false; }
     const parsed = ok ? L.decode(text) : null;
-    if (!parsed) { ui.dialog = { kind: "info", title: "هاد الملف مش نسخة احتياطية من دفتر", ok: "تم" }; return render(); }
-    ui.dialog = { kind: "restore", parsed, title: "استرجاع نسخة احتياطية؟", body: "في النسخة " + count(parsed.people.length, "شخص واحد", "أشخاص") + " و" + count(parsed.entries.length, "قيد واحد", "قيود") + ". رح تنستبدل بياناتك الحالية فيها.", ok: "استرجاع", danger: true };
+    if (!parsed) { ui.dialog = { kind: "info", title: "هذا الملف ليس نسخة احتياطية من دفتر", ok: "تم" }; return render(); }
+    ui.dialog = { kind: "restore", parsed, title: "استرجاع نسخة احتياطية؟", body: "تحتوي النسخة على " + count(parsed.people.length, "شخص واحد", "أشخاص") + " و" + count(parsed.entries.length, "قيد واحد", "قيود") + ". وستستبدل بياناتك الحالية بها.", ok: "استرجاع", danger: true };
     render();
   }
   window.__restoreFrom = restoreFrom;
@@ -406,7 +406,7 @@
     }
     if (d.kind === "lock-off") {
       const p1 = document.getElementById("lock-p1").value;
-      if (hash(p1, settings.lockSalt) !== settings.lockHash) { document.getElementById("lock-dlg-err").textContent = "الرمز غلط"; return; }
+      if (hash(p1, settings.lockSalt) !== settings.lockHash) { document.getElementById("lock-dlg-err").textContent = "الرمز غير صحيح"; return; }
       settings.lockHash = ""; settings.lockSalt = "";
       saveSettings();
       ui.dialog = null; return render();

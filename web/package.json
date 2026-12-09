@@ -1,1 +1,1 @@
-{ "name": "daftar-web", "private": true, "version": "1.0.0", "scripts": { "test": "node --test tests/*.test.mjs" }, "devDependencies": { "jsdom": "^26.1.0" } }
+{"name":"daftar-web","private":true,"version":"1.0.0","scripts":{"test":"node --test tests/*.test.mjs"},"devDependencies":{"jsdom":"^26.1.0"}}

@@ -34,7 +34,7 @@ object DriveAuth {
         return when {
             r.hasResolution() && pending != null -> AuthResult.Consent(pending)
             token != null -> AuthResult.Token(token)
-            else -> AuthResult.Failed("ما قدرت أربط Google Drive")
+            else -> AuthResult.Failed("تعذّر ربط Google Drive")
         }
     }
 

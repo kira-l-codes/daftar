@@ -168,7 +168,7 @@ private val TagRed = Color(0xFF9E3B2B)
 private val TagAmber = Color(0xFF7A5200)
 private val TagPlain: Color get() = if (Theme.dark) Color(0xFF3A342D) else Color(0xFFE8E2DC)
 
-internal fun dueText(days: Int): String = when { days < 0 -> "متأخر " + (-days) + " يوم"; days == 0 -> "اليوم"; days == 1 -> "بكرا"; else -> "بعد " + days + " أيام" }
+internal fun dueText(days: Int): String = when { days < 0 -> "متأخر " + (-days) + " يوم"; days == 0 -> "اليوم"; days == 1 -> "غداً"; else -> "بعد " + days + " أيام" }
 
 @Composable
 internal fun HomeScreen(
@@ -240,8 +240,8 @@ internal fun HomeScreen(
                 }
                 if (rows.isEmpty()) item {
                     Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Label(if (data.people.isEmpty()) "الدفتر فاضي" else if (q.isNotBlank()) "لا يوجد شخص بهذا الاسم" else "ما في نتائج", D.OnSurface, 20.sp, FontWeight.Bold)
-                        Text(if (data.people.isEmpty()) "اضغط + لتسجل أول مبلغ." else "جرّب فلتر تاني أو العملة التانية.", color = D.OnVariant, fontFamily = Display, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                        Label(if (data.people.isEmpty()) "الدفتر فارغ" else if (q.isNotBlank()) "لا يوجد شخص بهذا الاسم" else "لا توجد نتائج", D.OnSurface, 20.sp, FontWeight.Bold)
+                        Text(if (data.people.isEmpty()) "اضغط + لتسجيل أول مبلغ." else "جرّب فلتراً آخر أو العملة الأخرى.", color = D.OnVariant, fontFamily = Display, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
                 items(rows.size) { i -> PersonCard(rows[i], data.entries, shownCur, today()) { onOpen(rows[i].id) } }
@@ -325,7 +325,7 @@ internal fun backupWarning(lastBackupMs: Long, remind: Boolean, hasEntries: Bool
     if (!remind || !hasEntries) return null
     val days = if (lastBackupMs <= 0L) -1 else ((today().toEpochDay() - java.time.Instant.ofEpochMilli(lastBackupMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()).toInt()).coerceAtLeast(0)
     if (days in 0..7) return null
-    return if (days < 0) "ما في نسخة احتياطية بعد" else "آخر نسخة احتياطية: " + Ledger.backupAgeText(days)
+    return if (days < 0) "لا توجد نسخة احتياطية بعد" else "آخر نسخة احتياطية: " + Ledger.backupAgeText(days)
 }
 
 @Composable

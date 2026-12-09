@@ -25,7 +25,7 @@ class LockUiTest {
     @Test fun waitShowsTheCountdownAndTakesNoPin() {
         var tries = 0
         compose.setContent { LockScreen(onUnlock = { tries++; false }, onFingerprint = null, remainingMs = { 252_000L }) }
-        compose.onNodeWithText("محاولات غلط كتير").assertIsDisplayed()
+        compose.onNodeWithText("محاولات خاطئة كثيرة").assertIsDisplayed()
         compose.onNodeWithTag("lock-countdown").assertIsDisplayed()
         compose.onNodeWithText("4:12").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithTextCount("فتح"))
@@ -38,7 +38,7 @@ class LockUiTest {
         compose.setContent { LockScreen(onUnlock = pinCheck, onFingerprint = null, remainingMs = { if (fails >= 5) 30_000L else 0L }) }
         compose.onNodeWithText("فتح").assertIsDisplayed()
         repeat(5) { compose.onNodeWithText("فتح").performClick() }
-        compose.onNodeWithText("محاولات غلط كتير").assertIsDisplayed()
+        compose.onNodeWithText("محاولات خاطئة كثيرة").assertIsDisplayed()
         compose.onNodeWithText("0:30").assertIsDisplayed()
         assertEquals(5, fails)
     }

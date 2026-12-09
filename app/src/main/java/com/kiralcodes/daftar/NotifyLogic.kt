@@ -6,13 +6,13 @@ import java.time.YearMonth
 
 /** The five kinds of notification (1.13.0). Everything is local to the phone: nothing is sent anywhere. */
 enum class NType(val id: String, val title: String, val sub: String, val defaultOn: Boolean) {
-    DEBT("debt", "تذكير الديون", "قبل يوم من الاستحقاق وبيومه، وإذا تأخر الدين", true),
-    RECURRING("rec", "الحركات المتكررة", "لما تنزل حركة متكررة، حتى لو التطبيق مسكّر", true),
-    BUDGET("bud", "الميزانيات", "لما توصل 80% من الميزانية ولما تتعداها", true),
-    DAILY("daily", "تذكير يومي", "بالمسا، لتسجّل مصاريفك", false),
-    BACKUP("bak", "فشل النسخ على Drive", "إذا ما انحفظت النسخة التلقائية", true),
-    BACKUP_OK("bakok", "نجاح النسخ على Drive", "إشعار هادي (بدون صوت) لما تنحفظ النسخة التلقائية", true),
-    UPDATE("upd", "تحديث التطبيق", "لما تنزل نسخة جديدة من دفتر، حتى لو التطبيق مسكّر", true),
+    DEBT("debt", "تذكير الديون", "قبل يوم من الاستحقاق وفي يومه، وإذا تأخر الدين", true),
+    RECURRING("rec", "الحركات المتكررة", "عند نزول حركة متكررة، حتى لو كان التطبيق مغلقاً", true),
+    BUDGET("bud", "الميزانيات", "عند بلوغ 80% من الميزانية وعند تجاوزها", true),
+    DAILY("daily", "تذكير يومي", "مساءً، لتسجيل مصاريفك", false),
+    BACKUP("bak", "فشل النسخ على Drive", "إذا لم تُحفظ النسخة التلقائية", true),
+    BACKUP_OK("bakok", "نجاح النسخ على Drive", "إشعار هادئ (بدون صوت) عند حفظ النسخة التلقائية", true),
+    UPDATE("upd", "تحديث التطبيق", "عند نزول نسخة جديدة من دفتر، حتى لو كان التطبيق مغلقاً", true),
 }
 
 /** What the user chose on the notifications page. Stored on the phone, not in the backup file. */
@@ -70,8 +70,8 @@ object Notify {
             val amount = Ledger.money(Math.abs(bal), e.c)
             val side = if (bal > 0) "لي عنده" else "له عندي"
             val (title, pub) = when (stage) {
-                "d1" -> "دين بيستحق بكرة" to "عندك دين بيستحق بكرة"
-                "d0" -> "دين بيستحق اليوم" to "عندك دين بيستحق اليوم"
+                "d1" -> "دين يستحق غداً" to "عندك دين يستحق غداً"
+                "d0" -> "دين يستحق اليوم" to "عندك دين يستحق اليوم"
                 else -> "دين متأخر" to "عندك دين متأخر"
             }
             out.add(Alert(NType.DEBT, "debt:$stage:${e.p}:${e.c.id}:${e.due}", title, "$who: $side $amount", pub))
@@ -89,8 +89,8 @@ object Notify {
             val of = Ledger.money(r.spent, b.c) + " من " + Ledger.money(b.limit, b.c)
             val near = "bud:${b.id}:$month:near"
             when (r.state) {
-                BudgetState.OVER -> out.add(Alert(NType.BUDGET, "bud:${b.id}:$month:over", "تعدّيت الميزانية", "$name: $of", "تعدّيت ميزانية هالشهر", listOf(near)))
-                BudgetState.NEAR -> out.add(Alert(NType.BUDGET, near, "قربت توصل لسقف الميزانية", "$name: وصلت " + Plans.percentRaw(r.spent, b.limit) + "% ($of)", "قربت توصل لسقف ميزانية"))
+                BudgetState.OVER -> out.add(Alert(NType.BUDGET, "bud:${b.id}:$month:over", "تجاوزت الميزانية", "$name: $of", "تجاوزت ميزانية هذا الشهر", listOf(near)))
+                BudgetState.NEAR -> out.add(Alert(NType.BUDGET, near, "اقتربت من سقف الميزانية", "$name: وصلت " + Plans.percentRaw(r.spent, b.limit) + "% ($of)", "اقتربت من سقف ميزانية"))
                 BudgetState.OK -> {}
             }
         }
@@ -121,18 +121,18 @@ object Notify {
 
     /** The quiet "the automatic copy was saved" notice, at most one a day. */
     fun backupDone(today: LocalDate): Alert =
-        Alert(NType.BACKUP_OK, "bakok:$today", "انحفظت النسخة على Drive", "النسخة التلقائية انحفظت بنجاح", "انحفظت النسخة على Drive")
+        Alert(NType.BACKUP_OK, "bakok:$today", "حُفظت النسخة على Drive", "حُفظت النسخة التلقائية بنجاح", "حُفظت النسخة على Drive")
 
     /** True when a background run should be called late: nothing ran for over [hours] hours. */
     fun stale(lastRunMs: Long, nowMs: Long, hours: Int = 8): Boolean = lastRunMs <= 0L || nowMs - lastRunMs > hours * 3_600_000L
 
     fun backupFailed(today: LocalDate, needsReconnect: Boolean): Alert =
-        if (needsReconnect) Alert(NType.BACKUP, "bak:$today", "النسخ على Drive وقف", "لازم تعيد ربط Google Drive", "النسخ على Drive وقف")
-        else Alert(NType.BACKUP, "bak:$today", "ما انحفظت النسخة على Drive", "فشلت النسخة التلقائية. رح نعيد المحاولة", "ما انحفظت النسخة على Drive")
+        if (needsReconnect) Alert(NType.BACKUP, "bak:$today", "توقف النسخ على Drive", "يجب إعادة ربط Google Drive", "توقف النسخ على Drive")
+        else Alert(NType.BACKUP, "bak:$today", "لم تُحفظ النسخة على Drive", "فشلت النسخة التلقائية. سنعيد المحاولة", "لم تُحفظ النسخة على Drive")
 
     /** 1.19.0: a new version of the app is out. One notice per version (the key carries the version). */
     fun updateAlert(version: String): Alert =
-        Alert(NType.UPDATE, "upd:$version", "في تحديث جديد لدفتر", "النسخة $version جاهزة. افتح دفتر لتنزيلها وتثبيتها.", "في تحديث جديد لدفتر")
+        Alert(NType.UPDATE, "upd:$version", "يوجد تحديث جديد لدفتر", "النسخة $version جاهزة. افتح دفتر لتنزيلها وتثبيتها.", "يوجد تحديث جديد لدفتر")
 
     /** Seen keys are kept as "key@epochDay" and forgotten after 90 days. */
     fun parseSeen(raw: Set<String>, today: LocalDate): Set<String> =

@@ -36,7 +36,7 @@ class CrashActivity : ComponentActivity() {
         } catch (e: Throwable) {
             // Even the crash screen must never crash: fall back to a plain text view.
             val text = TextView(this)
-            text.text = "صار كراش بدفتر. التقرير محفوظ على التلفون: افتح دفتر، الإعدادات، تقرير الأعطال."
+            text.text = "حدث عطل في دفتر. التقرير محفوظ على الهاتف: افتح دفتر، الإعدادات، تقرير الأعطال."
             text.setPadding(48, 96, 48, 48)
             setContentView(text)
         }
@@ -48,7 +48,7 @@ class CrashActivity : ComponentActivity() {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report)
             startActivity(Intent.createChooser(send, null))
         } catch (e: Exception) {
-            Toast.makeText(this, "ما قدرت أفتح المشاركة", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "تعذّر فتح المشاركة", Toast.LENGTH_LONG).show()
         }
     }
 }

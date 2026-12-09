@@ -41,7 +41,7 @@ class NotifyTest {
         )
         val a = Notify.debts(d, today).associateBy { it.key }
         assertEquals(setOf("debt:d1:p1:usd:2026-12-09", "debt:d0:p2:usd:2026-12-08", "debt:late:p1:lbp:2026-12-07"), a.keys)
-        assertEquals("دين بيستحق بكرة", a["debt:d1:p1:usd:2026-12-09"]!!.title)
+        assertEquals("دين يستحق غداً", a["debt:d1:p1:usd:2026-12-09"]!!.title)
         assertEquals("أحمد: لي عنده " + Ledger.money(5000, Cur.USD), a["debt:d1:p1:usd:2026-12-09"]!!.text)
         assertEquals("سارة: له عندي " + Ledger.money(3000, Cur.USD), a["debt:d0:p2:usd:2026-12-08"]!!.text)
         assertEquals("دين متأخر", a["debt:late:p1:lbp:2026-12-07"]!!.title)

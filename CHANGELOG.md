@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.5 (2026-12-09)
+
+- The app now speaks clear standard Arabic instead of the Lebanese dialect, so the same words read naturally for any Arabic speaker. Examples: "بكرا" became "غداً", "ما في نتائج" became "لا توجد نتائج", "ما في نسخة احتياطية بعد" became "لا توجد نسخة احتياطية بعد", "جرّب فلتر تاني أو العملة التانية" became "جرّب فلتراً آخر أو العملة الأخرى", "رح تنحذف" became "ستُحذف", "هلق" became "الآن", "مش صحيح" became "غير صحيح".
+- The words Kira chose stay exactly as they are: "لي عنده / له عندي", "سلّفت / استلفت / سدّد لي / سدّدت", "مسدّد", "حساب مغلق", and every currency name and symbol (دولار، ليرة، ل.ل). No amount, balance, total or saved entry changed: the wording is built when shown, never stored.
+- The same wording is used in the WhatsApp reminder, the PDF statement, the notifications, the update card, the crash report page and the web review build. docs/vectors.json was regenerated from docs/gen_vectors.py so both test suites read the new text.
+
 ## 1.19.4 (2026-12-09)
 
 - Fix: on the people and debts screen, a person who owes you was labelled "له عندي" (the opposite). Now green rows say "لي عنده" (he owes me) and red rows say "له عندي" (I owe him). The amounts and totals were always right; only that word was wrong.

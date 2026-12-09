@@ -55,7 +55,7 @@ class NotifyScreensTest {
     }
 
     @Test fun pageBatteryRestricted() {
-        show("156-notify-page-battery", Route.Notifications, unrestricted = false, exact = false, autostart = "تلفونك HiOS (تكنو): نظامه بيسكّر التطبيقات بالخلفية. اعمل هيك: 1) أدارة الهاتف (Phone Master) > إدارة التشغيل التلقائي > فعّل دفتر. 2) البطارية > دفتر > اسمح بالخلفية بدون قيود. 3) من شاشة التطبيقات الأخيرة اضغط على دفتر مطوّلاً واختار القفل.")
+        show("156-notify-page-battery", Route.Notifications, unrestricted = false, exact = false, autostart = "هاتفك HiOS (تكنو): نظامه يوقف التطبيقات في الخلفية. افعل ما يلي: 1) إدارة الهاتف (Phone Master) > إدارة التشغيل التلقائي > فعّل دفتر. 2) البطارية > دفتر > اسمح بالعمل في الخلفية دون قيود. 3) من شاشة التطبيقات الأخيرة اضغط على دفتر مطوّلاً واختر القفل.")
         compose.onNodeWithTag("notif-status").assertIsDisplayed()
     }
 

@@ -239,7 +239,7 @@ internal fun CategoryEditScreen(
         val n = name.trim()
         if (n.isEmpty()) { error = "اكتب اسم الفئة."; return }
         val siblings = if (parent.isEmpty()) tree.map { it.top } else tree.firstOrNull { it.top.id == parent }?.subs.orEmpty()
-        if (siblings.any { it.id != info?.id && it.name.trim().equals(n, ignoreCase = true) }) { error = "في فئة بنفس الاسم هون."; return }
+        if (siblings.any { it.id != info?.id && it.name.trim().equals(n, ignoreCase = true) }) { error = "توجد فئة بالاسم نفسه."; return }
         val cid = id ?: Cats.freshId(data, newId)
         val raw = data.cats.firstOrNull { it.id == cid }
         val ic = if (iconChanged) icon else raw?.ic ?: ""
@@ -285,7 +285,7 @@ internal fun CategoryEditScreen(
                     Label(parentInfo?.name ?: "فئة رئيسية (بدون أب)", if (locked) D.OnVariant else D.OnSurface, 16.sp, FontWeight.SemiBold, Modifier.weight(1f))
                     if (!locked) ChevronIcon(down = true)
                 }
-                if (locked) Label(if (builtin) "الفئات الجاهزة بتضل بمكانها." else "عندها فرعيات، فما بتنقل تحت فئة تانية.", D.OnVariant, 12.sp)
+                if (locked) Label(if (builtin) "الفئات الجاهزة تبقى في مكانها." else "لديها فئات فرعية، لذا لا يمكن نقلها تحت فئة أخرى.", D.OnVariant, 12.sp)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -315,14 +315,14 @@ internal fun CategoryEditScreen(
                 }
             }
 
-            Paper { ToggleRow("إظهار الفئة", if (hide) "مخفية من القوائم، والحركات القديمة بتضل" else "بتظهر عند اختيار الفئة", !hide) { hide = !it } }
+            Paper { ToggleRow("إظهار الفئة", if (hide) "مخفية من القوائم، وتبقى الحركات القديمة" else "ظاهرة عند اختيار الفئة", !hide) { hide = !it } }
 
             if (error.isNotEmpty()) Label(error, D.Red, 15.sp, FontWeight.Bold)
             InkButton("حفظ", { save() }, Modifier.fillMaxWidth().testTag("cat-save-button"))
             if (info != null && !builtin) {
                 Label("حذف الفئة", D.Red, 16.sp, FontWeight.ExtraBold, Modifier.align(Alignment.CenterHorizontally).testTag("cat-delete").clickable { confirmDelete = true }.padding(12.dp))
             } else if (builtin) {
-                Label("الفئات الجاهزة ما بتنحذف، بس بتنخفي.", D.OnVariant, 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Label("لا يمكن حذف الفئات الجاهزة، إنما إخفاؤها فقط.", D.OnVariant, 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
@@ -347,7 +347,7 @@ internal fun CategoryEditScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("حذف " + info.name + "؟") },
-            text = { Text(if (used == 0) "ما في حركات عليها." else UiText.count(used, "حركة وحدة", "حركات") + " رح تنتقل لـ" + (if (parentInfo != null) parentInfo.name else "«بدون فئة»") + ". الفرعيات (إن وجدت) بتصير فئات رئيسية.") },
+            text = { Text(if (used == 0) "لا توجد حركات عليها." else UiText.count(used, "حركة وحدة", "حركات") + " ستنتقل إلى " + (if (parentInfo != null) parentInfo.name else "«بدون فئة»") + ". الفئات الفرعية (إن وجدت) ستصبح فئات رئيسية.") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; onSave(Cats.delete(data, info.id)) }) { Text("حذف", color = Palette.Red) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } },
         )
@@ -377,7 +377,7 @@ internal fun IconPickerScreen(selected: String, tint: Color, onBack: () -> Unit,
             IconLib.groups.forEach { g -> SmallChip(g, group == g) { group = g } }
         }
         if (list.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Label("ما في أيقونة بهالاسم.", D.OnVariant, 15.sp) }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Label("لا توجد أيقونة بهذا الاسم.", D.OnVariant, 15.sp) }
         } else {
             LazyVerticalGrid(
                 GridCells.Fixed(5), Modifier.weight(1f).fillMaxWidth().testTag("icon-grid"),

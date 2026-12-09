@@ -150,10 +150,10 @@
     for (const cur of CURRENCIES) {
       const b = balance(entries, person.id, cur);
       if (b > 0) lines.push("لي عندك: " + money(b, cur));
-      else if (b < 0) lines.push("إلك عندي: " + money(-b, cur));
+      else if (b < 0) lines.push("لك عندي: " + money(-b, cur));
     }
-    const body = lines.length ? lines.join("\n") : "الحساب بيناتنا مسدّد بالكامل.";
-    return "مرحبا " + person.name + "،\nتذكير ودّي بالحساب بيناتنا:\n" + body + "\nشكراً إلك.";
+    const body = lines.length ? lines.join("\n") : "الحساب بيننا مسدّد بالكامل.";
+    return "مرحباً " + person.name + "،\nتذكير ودّي بالحساب بيننا:\n" + body + "\nشكراً لك.";
   }
 
   /** The people with entries, most recent activity first, for the quick-add chips. */
@@ -168,7 +168,7 @@
       .slice(0, limit).map(p => p.id);
   }
 
-  /** "اليوم" / "منبارح" / "منذ يومين" / "منذ N أيام" / "منذ N يوم" for the backup indicator. */
+  /** "اليوم" / "أمس" / "منذ يومين" / "منذ N أيام" / "منذ N يوم" for the backup indicator. */
   function validPin(pin) { return /^[0-9]{4,8}$/.test(String(pin)); }
 
   function newSalt() {
@@ -180,7 +180,7 @@
 
   function backupAgeText(days) {
     if (days <= 0) return "اليوم";
-    if (days === 1) return "منبارح";
+    if (days === 1) return "أمس";
     if (days === 2) return "منذ يومين";
     if (days <= 10) return "منذ " + days + " أيام";
     return "منذ " + days + " يوم";

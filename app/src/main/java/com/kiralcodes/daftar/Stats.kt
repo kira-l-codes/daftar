@@ -400,7 +400,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                 Card(padding = 16.dp) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Label("الرصيد حسب الحساب", D.OnSurface, 20.sp, FontWeight.ExtraBold)
-                        if (data.accounts.isEmpty()) Label("ما في حسابات بعد.", D.OnVariant, 14.sp)
+                        if (data.accounts.isEmpty()) Label("لا توجد حسابات بعد.", D.OnVariant, 14.sp)
                         // Each currency gets its own scale: a bar compares accounts of the same currency, never dollars against lira.
                         val maxAbs = Cur.entries.associateWith { c -> data.accounts.maxOfOrNull { a -> Math.abs(Stats.accountBalanceOn(data, a.id, c, now)) } ?: 0L }
                         data.accounts.forEach { a ->
@@ -438,7 +438,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                             Spacer(Modifier.weight(1f))
                             LtrText((if (lbp < 0) "-" else "") + UiText.amount(Math.abs(lbp), Cur.LBP), D.OnSurface, 16.sp, FontWeight.ExtraBold)
                         }
-                        Label("العملتان منفصلتان دائماً، ما في مجموع مدموج.", D.OnVariant, 12.sp)
+                        Label("العملتان منفصلتان دائماً، ولا يوجد مجموع مدمج.", D.OnVariant, 12.sp)
                     }
                 }
             } else if (tab == 1) {
@@ -455,7 +455,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                         Label("المصاريف حسب الفئة", D.OnSurface, 20.sp, FontWeight.ExtraBold)
                         val rows = Stats.expenseByCategory(data, spendCur, from, now)
                         val total = rows.sumOf { it.second }
-                        if (total <= 0L) Label("ما في مصاريف بهالفترة.", D.OnVariant, 14.sp)
+                        if (total <= 0L) Label("لا توجد مصاريف في هذه الفترة.", D.OnVariant, 14.sp)
                         else {
                             val shown = rows.take(5)
                             val rest = rows.drop(5).sumOf { it.second }
@@ -573,7 +573,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Label("أكبر 5 مصاريف", D.OnSurface, 20.sp, FontWeight.ExtraBold)
                         val tops = Stats.topExpenses(data, spendCur, from, now, 5)
-                        if (tops.isEmpty()) Label("ما في مصاريف بهالفترة.", D.OnVariant, 14.sp)
+                        if (tops.isEmpty()) Label("لا توجد مصاريف في هذه الفترة.", D.OnVariant, 14.sp)
                         tops.forEach { t ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 RoundCat(t.cat, data, 36.dp)
@@ -622,7 +622,7 @@ internal fun StatsScreen(data: LedgerData, today: () -> LocalDate, onBack: () ->
                         val exp = Cur.entries.map { c -> c to Stats.expenseByCategory(data, c, from, now).toMap() }
                         val inc = Cur.entries.map { c -> c to Stats.incomeByCategory(data, c, from, now).toMap() }
                         val ids = (exp.flatMap { it.second.keys } + inc.flatMap { it.second.keys }).distinct()
-                        if (ids.isEmpty()) Label("ما في حركات بهالفترة.", D.OnVariant, 14.sp)
+                        if (ids.isEmpty()) Label("لا توجد حركات في هذه الفترة.", D.OnVariant, 14.sp)
                         ids.forEach { id ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 RoundCat(id, data, 36.dp)
