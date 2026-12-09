@@ -228,7 +228,7 @@ private fun EntryRow(e: Entry, accounts: List<Account>, today: () -> LocalDate, 
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Label(e.n.ifEmpty { DebtKind.label(e.k) ?: if (e.s > 0) "لي عنده" else "له عندي" }, D.OnSurface, 15.sp, FontWeight.SemiBold)
-            Label(arabicDate(e.d) + (if (e.tm.isNotEmpty()) " " + e.tm else "") + " · " + (accName ?: "بدون حساب"), D.OnVariant, 12.sp)
+            Label(arabicDate(e.d) + (if (e.tm.isNotEmpty()) " " + TimeFmt.show(e.tm) else "") + " · " + (accName ?: "بدون حساب"), D.OnVariant, 12.sp)
             if (accName == null && accounts.isNotEmpty()) {
                 Box(Modifier.padding(top = 4.dp).clip(D.Cell).border(1.dp, D.Outline, D.Cell).clickable { onLink(e) }.padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Label("ربط بحساب", D.OnSurface, 12.sp, FontWeight.SemiBold)

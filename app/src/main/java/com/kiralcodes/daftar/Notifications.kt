@@ -61,7 +61,7 @@ fun NotificationsScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (lastRunMs <= 0L) "آخر فحص بالخلفية: لسا ما صار" else "آخر فحص بالخلفية: " + java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.US).format(java.util.Date(lastRunMs)),
+                    if (lastRunMs <= 0L) "آخر فحص بالخلفية: لسا ما صار" else "آخر فحص بالخلفية: " + java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(lastRunMs)) + " " + java.util.Calendar.getInstance().apply { timeInMillis = lastRunMs }.let { TimeFmt.hm(it.get(java.util.Calendar.HOUR_OF_DAY), it.get(java.util.Calendar.MINUTE)) },
                     color = if (Notify.stale(lastRunMs, nowMs)) Palette.Red else Palette.Ink, fontSize = 15.sp,
                 )
                 if (!exactOk) {
@@ -94,8 +94,8 @@ fun NotificationsScreen(
         if (settings.enabled(NType.DAILY)) {
             SectionHeader("وقت التذكير اليومي")
             Paper {
-                MenuRow("الساعة", Notify.minutesText(settings.dailyMinutes) + " (بتتخطى إذا سجّلت شي ذاك اليوم)") {
-                    TimePickerDialog(context, if (Theme.dark) android.R.style.Theme_Material_Dialog_Alert else 0, { _, h, m -> onChange(settings.copy(dailyMinutes = h * 60 + m)) }, settings.dailyMinutes / 60, settings.dailyMinutes % 60, true).show()
+                MenuRow("الساعة", TimeFmt.minutes(settings.dailyMinutes) + " (بتتخطى إذا سجّلت شي ذاك اليوم)") {
+                    TimePickerDialog(context, if (Theme.dark) android.R.style.Theme_Material_Dialog_Alert else 0, { _, h, m -> onChange(settings.copy(dailyMinutes = h * 60 + m)) }, settings.dailyMinutes / 60, settings.dailyMinutes % 60, !TimeFmt.h12).show()
                 }
             }
         }

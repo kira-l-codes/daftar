@@ -432,7 +432,7 @@ internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String 
     val icon = if (isDebt) "money" else when (t.kind) { TxKind.TRANSFER -> "transfer"; TxKind.GOAL -> goal?.icon ?: "flag"; else -> Cats.icon(t.cat, data.cats) }
     val tint = if (isDebt || t.kind == TxKind.TRANSFER || t.kind == TxKind.GOAL) null else catTint(t.cat, data.cats)
     val where = if (t.kind == TxKind.TRANSFER) accName + " ← " + (data.accounts.firstOrNull { it.id == t.to }?.name ?: "؟") else accName
-    val sub = where + " · " + Finance.dayText(t.d, today) + (if (t.tm.isNotEmpty()) " " + t.tm else "") + (if (t.n.isNotEmpty()) " · " + t.n else "")
+    val sub = where + " · " + Finance.dayText(t.d, today) + (if (t.tm.isNotEmpty()) " " + TimeFmt.show(t.tm) else "") + (if (t.n.isNotEmpty()) " · " + t.n else "")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RoundIcon(icon, tint = tint)
         Column(Modifier.weight(1f)) {
@@ -1454,6 +1454,19 @@ internal fun TxEditor(
                     CalendarIcon()
                     Label(Finance.dayText(date.toString(), today()), D.OnSurface, 13.sp)
                 }
+                val timeCtx = androidx.compose.ui.platform.LocalContext.current
+                if (TimeFmt.h12) {
+                    // 12-hour mode: the chip shows 6:42 م and opens the clock to change it.
+                    val shown = Finance.timeFromDigits(timeText)
+                    Box(
+                        Modifier.height(44.dp).width(96.dp).hard(D.Low).testTag("tx-time").clickable {
+                            val h = shown?.substring(0, 2)?.toInt() ?: 12
+                            val m = shown?.substring(3)?.toInt() ?: 0
+                            android.app.TimePickerDialog(timeCtx, if (Theme.dark) android.R.style.Theme_Material_Dialog_Alert else 0, { _, hh, mm -> timeText = "%02d%02d".format(hh, mm); error = "" }, h, m, false).show()
+                        }.padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Label(if (shown != null) TimeFmt.show(shown) else "ص/م", D.OnSurface, 14.sp) }
+                } else
                 Box(Modifier.height(44.dp).width(78.dp).hard(D.Low).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                     TextBox(timeText, { timeText = it.filter { ch -> ch in '0'..'9' }.take(4); error = "" }, "HH:mm", Modifier.fillMaxWidth().testTag("tx-time"), keyboard = KeyboardType.Number, size = 15, transform = TimeTransform)
                 }

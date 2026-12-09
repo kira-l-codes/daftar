@@ -377,6 +377,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val appContext = applicationContext
+        TimeFmt.load(appContext)
         UpdateController.start(appContext)
         lockOn = Store.lockHash(appContext).isNotEmpty()
         bioOn = Store.bioOn(appContext)

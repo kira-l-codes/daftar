@@ -1070,6 +1070,8 @@ private fun MenuScreen(
         Paper {
             Column {
                 MenuRow("الإشعارات", notifySummary, onNotifications); Hairline()
+                val timeCtx = androidx.compose.ui.platform.LocalContext.current
+                ToggleRow("الوقت بنظام 12 ساعة (ص/م)", if (TimeFmt.h12) "مثلاً 6:42 م" else "مطفي: الوقت بنظام 24 ساعة، مثلاً 18:42", TimeFmt.h12) { on -> TimeFmt.save(timeCtx, on) }; Hairline()
                 ToggleRow("الأصوات", "نقرة خفيفة وصوت للحفظ والحذف، بتسكت مع وضع الصامت", soundsOn, onSoundsOn); Hairline()
                 MenuRow("تحديث التطبيق", if (hasUpdate) "في نسخة جديدة" else "الإصدار $version", onUpdates); Hairline()
                 MenuRow("تقرير الأعطال", crashSummary, onCrash)

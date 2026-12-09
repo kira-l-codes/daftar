@@ -114,7 +114,7 @@ object UpdateLogic {
     fun lastCheckedText(ms: Long, now: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()): String {
         if (ms <= 0L) return UpdateStrings.never
         val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zone)
-        val time = "%02d:%02d".format(java.util.Locale.US, at.hour, at.minute)
+        val time = TimeFmt.hm(at.hour, at.minute)
         return if (at.toLocalDate() == now.toLocalDate()) "اليوم، $time" else "${at.toLocalDate()}، $time"
     }
 }
