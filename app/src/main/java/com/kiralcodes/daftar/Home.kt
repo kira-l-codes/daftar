@@ -179,12 +179,13 @@ internal fun HomeScreen(
 ) {
     val shownCur = cur ?: Cur.USD
     var filter by remember { mutableStateOf(PeopleFilter.ALL) }
+    var q by remember { mutableStateOf("") }
     val ids = Ledger.order(data.people, data.entries, "", null, SortBy.DATE)
     val byId = data.people.associateBy { it.id }
     val rows = ids.mapNotNull { byId[it] }.filter { p ->
         val mine = data.entries.filter { it.p == p.id && it.c == shownCur }
         val b = Ledger.balance(data.entries, p.id, shownCur)
-        mine.isNotEmpty() && when (filter) { PeopleFilter.ALL -> true; PeopleFilter.OWED -> b > 0; PeopleFilter.OWE -> b < 0 }
+        Ledger.nameMatches(p.name, q) && mine.isNotEmpty() && when (filter) { PeopleFilter.ALL -> true; PeopleFilter.OWED -> b > 0; PeopleFilter.OWE -> b < 0 }
     }
 
     Box(Modifier.fillMaxSize().background(D.Surface)) {
@@ -209,6 +210,15 @@ internal fun HomeScreen(
                 backupWarning(lastBackupMs, backupRemind, data.entries.isNotEmpty(), today)?.let { text -> item { Label(text, D.Red, 12.sp) } }
                 item { TotalsStrip(data) }
                 item {
+                    Row(Modifier.fillMaxWidth().height(48.dp).hard(Theme.Raised, shadow = 2.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SearchIcon()
+                        TextBox(q, { q = it.take(40) }, "ابحث بالاسم", Modifier.weight(1f).testTag("people-search"), size = 15)
+                        if (q.isNotEmpty()) Box(Modifier.testTag("people-search-clear").size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { q = "" }, contentAlignment = Alignment.Center) {
+                            Glyph(14.dp, D.OnVariant) { u, c, w -> line(c, w * 1.4f, u, 5f, 5f, 19f, 19f); line(c, w * 1.4f, u, 19f, 5f, 5f, 19f) }
+                        }
+                    }
+                }
+                item {
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).hard(CardPlain, shadow = 2.dp).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             listOf(PeopleFilter.ALL to "الكل", PeopleFilter.OWED to "لي", PeopleFilter.OWE to "عليّ").forEach { (f, label) ->
@@ -230,7 +240,7 @@ internal fun HomeScreen(
                 }
                 if (rows.isEmpty()) item {
                     Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Label(if (data.people.isEmpty()) "الدفتر فاضي" else "ما في نتائج", D.OnSurface, 20.sp, FontWeight.Bold)
+                        Label(if (data.people.isEmpty()) "الدفتر فاضي" else if (q.isNotBlank()) "لا يوجد شخص بهذا الاسم" else "ما في نتائج", D.OnSurface, 20.sp, FontWeight.Bold)
                         Text(if (data.people.isEmpty()) "اضغط + لتسجل أول مبلغ." else "جرّب فلتر تاني أو العملة التانية.", color = D.OnVariant, fontFamily = Display, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
@@ -294,7 +304,7 @@ private fun PersonCard(p: Person, entries: List<Entry>, cur: Cur, now: LocalDate
             }
             // The due badge sits on the second line so a long amount never squeezes the name into "…".
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label(if (settled) "حساب مغلق" else if (b > 0) "له عندي" else "عليّ", text, 14.sp, FontWeight.Medium)
+                Label(if (settled) "حساب مغلق" else if (b > 0) "لي عنده" else "له عندي", text, 14.sp, FontWeight.Medium)
                 if (due != null && !settled) {
                     val days = (LocalDate.parse(due).toEpochDay() - now.toEpochDay()).toInt()
                     Box(Modifier.clip(RoundedCornerShape(4.dp)).background(CardAmber).border(1.5.dp, D.Edge, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {

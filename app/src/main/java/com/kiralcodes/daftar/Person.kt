@@ -116,7 +116,7 @@ internal fun PersonView(
             Column(Modifier.fillMaxWidth().background(D.Surface).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ActionButton("\u2212", "سلّفته", AddRedBg, D.Red, AddRedText, Modifier.weight(1f)) { onAdd(DebtKind.LEND) }
-                    ActionButton("+", "رجّعلي", AddGreenBg, D.Green, AddGreenText, Modifier.weight(1f)) { onAdd(DebtKind.GOT) }
+                    ActionButton("+", "سدّد لي", AddGreenBg, D.Green, AddGreenText, Modifier.weight(1f)) { onAdd(DebtKind.GOT) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ActionButton(null, "تسديد", D.Low, D.Outline, D.OnSurface, Modifier.weight(1f), icon = { PersonCheckIcon() }, onClick = onSettle)

@@ -333,7 +333,7 @@ object Finance {
         val debt = if (t.id.startsWith(DEBT_PREFIX)) data.entries.firstOrNull { it.id == t.id.removePrefix(DEBT_PREFIX) } else null
         if (debt != null) {
             val person = data.people.firstOrNull { it.id == debt.p }?.name ?: ""
-            return (DebtKind.label(debt.k) ?: (if (debt.s > 0) "لي عنده" else "له عندي")) + " " + person
+            return DebtKind.title(debt.k, person) ?: ((if (debt.s > 0) "لي عنده" else "له عندي") + " " + person)
         }
         return when (t.kind) {
             TxKind.TRANSFER -> "تحويل"

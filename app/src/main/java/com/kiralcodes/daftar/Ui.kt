@@ -839,11 +839,11 @@ private fun EditorScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DirOption("سلّفت", "أعطيته مبلغ", kind == DebtKind.LEND, Palette.Green, Palette.GreenSoft, Modifier.weight(1f)) { kind = DebtKind.LEND; dir = 1 }
-                    DirOption("استلفت", "أخدت منه مبلغ", kind == DebtKind.BORROW, Palette.Red, Palette.RedSoft, Modifier.weight(1f)) { kind = DebtKind.BORROW; dir = -1 }
+                    DirOption("استلفت", "أخذت منه مبلغ", kind == DebtKind.BORROW, Palette.Red, Palette.RedSoft, Modifier.weight(1f)) { kind = DebtKind.BORROW; dir = -1 }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DirOption("رجّعلي", "سدّد لي", kind == DebtKind.GOT, Palette.Red, Palette.RedSoft, Modifier.weight(1f)) { kind = DebtKind.GOT; dir = -1 }
-                    DirOption("رجّعت", "سدّدت له", kind == DebtKind.PAID, Palette.Green, Palette.GreenSoft, Modifier.weight(1f)) { kind = DebtKind.PAID; dir = 1 }
+                    DirOption("سدّد لي", "ردّ لي مبلغ", kind == DebtKind.GOT, Palette.Red, Palette.RedSoft, Modifier.weight(1f)) { kind = DebtKind.GOT; dir = -1 }
+                    DirOption("سدّدت", "رددت له مبلغ", kind == DebtKind.PAID, Palette.Green, Palette.GreenSoft, Modifier.weight(1f)) { kind = DebtKind.PAID; dir = 1 }
                 }
             }
         }

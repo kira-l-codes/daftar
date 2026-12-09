@@ -73,7 +73,7 @@ class TimeFormatTest {
             val d = SampleData.live()
             val timed = d.copy(txs = d.txs.mapIndexed { i, t -> if (t.tm.isEmpty()) t.copy(tm = "%02d:%02d".format((7 + i * 3) % 24, (5 + i * 11) % 60)) else t })
             compose.setContent {
-                DaftarScreen(data = timed, onChange = {}, today = { SampleData.TODAY }, initialRoute = route, currentVersion = "1.19.3")
+                DaftarScreen(data = timed, onChange = {}, today = { SampleData.TODAY }, initialRoute = route, currentVersion = "1.19.4")
             }
             compose.mainClock.advanceTimeBy(500)
             shoot(name)

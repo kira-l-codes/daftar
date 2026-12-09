@@ -36,7 +36,19 @@ object DebtKind {
     const val PAID = "p"
     fun valid(k: String): Boolean = k == LEND || k == BORROW || k == GOT || k == PAID
     fun dir(k: String): Int = if (k == LEND || k == PAID) 1 else -1
-    fun label(k: String): String? = when (k) { LEND -> "سلّفت"; BORROW -> "استلفت"; GOT -> "رجّعلي"; PAID -> "رجّعت"; else -> null }
+    fun label(k: String): String? = when (k) { LEND -> "سلّفت"; BORROW -> "استلفت"; GOT -> "سدّد لي"; PAID -> "سدّدت"; else -> null }
+
+    /** The movement title with the person: "سلّفت خالد", "استلفت من مجد", "سدّد لي خالد", "سدّدت لمجد". Built when shown, never stored. */
+    fun title(k: String, person: String): String? {
+        val n = person.trim()
+        return when (k) {
+            LEND -> "سلّفت $n"
+            BORROW -> "استلفت من $n"
+            GOT -> "سدّد لي $n"
+            PAID -> "سدّدت " + (if (n.startsWith("ال")) "لل" + n.drop(2) else "ل$n")
+            else -> null
+        }.trim()
+    }
 }
 
 /** The next due date among open debts: who and when. */
@@ -170,6 +182,26 @@ object Ledger {
             if (b < 0) owe += -b
         }
         return Totals(owed, owe, owed - owe)
+    }
+
+    /** Arabic-friendly name search: ignores diacritics, tatweel, hamza forms of alef, ى/ي and ة/ه, and case. */
+    fun foldName(s: String): String {
+        val sb = StringBuilder()
+        for (ch in s.trim().lowercase()) {
+            when {
+                ch in '\u064B'..'\u065F' || ch == '\u0670' || ch == '\u0640' -> {}
+                ch == 'أ' || ch == 'إ' || ch == 'آ' || ch == 'ٱ' -> sb.append('ا')
+                ch == 'ى' -> sb.append('ي')
+                ch == 'ة' -> sb.append('ه')
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    fun nameMatches(name: String, query: String): Boolean {
+        val q = foldName(query)
+        return q.isEmpty() || foldName(name).contains(q)
     }
 
     private fun plain(e: Entry): String = formatAmount(e.a, e.c).replace(",", "")

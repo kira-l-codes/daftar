@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.4 (2026-12-09)
+
+- Fix: on the people and debts screen, a person who owes you was labelled "له عندي" (the opposite). Now green rows say "لي عنده" (he owes me) and red rows say "له عندي" (I owe him). The amounts and totals were always right; only that word was wrong.
+- New: a name search field on the people and debts screen ("ابحث بالاسم"), under the two totals. It ignores diacritics and letter forms (أ/إ/آ/ا, ة/ه, ى/ي), works together with the الكل / لي / عليّ tabs and the $ / ل.ل switch, and has a clear button. The totals above it do not change while searching.
+- Movement titles for debts now read: "سلّفت خالد", "استلفت من مجد", "سدّد لي خالد", "سدّدت لمجد". They are built when shown, so older movements get the new wording too and nothing saved is rewritten. Entries saved before 1.7 have no recorded kind, so they keep "لي عنده / له عندي" plus the name.
+- The four buttons when adding a debt now read: سلّفت (أعطيته مبلغ), استلفت (أخذت منه مبلغ), سدّد لي (ردّ لي مبلغ), سدّدت (رددت له مبلغ). On the person page the button "رجّعلي" became "سدّد لي".
+
 ## 1.19.3 (2026-12-09)
 
 - The notice about a new version of Daftar is checked about every hour instead of every 3 hours (a small background job of its own, needs internet only). It still stays quiet between 22:00 and 08:00 and while the app is open, and it follows the same two switches. The check sends GitHub the version it saw last time, so when nothing changed GitHub answers "not modified": almost no data or battery, and it does not count against GitHub's limit. The other notification checks (3-hour job, 09:00/13:00/18:00 alarms, evening reminder) are unchanged. Android, and HiOS on some phones, can still delay background jobs, so "about hourly" is not a guarantee.
