@@ -507,9 +507,9 @@ class MainActivity : FragmentActivity() {
                     onNotifyAllow = { allowNotifications() },
                     onNotifyTest = {
                         if (Notifier.test(appContext)) {
-                            Toast.makeText(this, "تم إرسال إشعار تجريبي. إذا لم يظهر، تحقق من إعدادات الإشعارات والبطارية", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "تم إرسال إشعار تجريبي. إذا لم يظهر، تحقق من إعدادات الإشعارات والبطارية", Toast.LENGTH_LONG).show()
                         } else {
-                            Toast.makeText(this, "الإشعارات مقفلة من أندرويد. فعّلها وجرّب مرة أخرى", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "الإشعارات مقفلة من أندرويد. فعّلها وجرّب مرة أخرى", Toast.LENGTH_LONG).show()
                             allowNotifications()
                         }
                     },
@@ -517,7 +517,7 @@ class MainActivity : FragmentActivity() {
                     onNotifyTestAlarm = {
                         val ms = AlarmScheduler.testAlarm(appContext)
                         Toast.makeText(
-                            this,
+                            this@MainActivity,
                             if (ms > 0L) "التنبيه بعد دقيقة. أغلق دفتر واقفل الشاشة، ثم عد إلى هذه الصفحة لترى إن وصل." else "تعذّر ضبط المنبّه",
                             Toast.LENGTH_LONG,
                         ).show()
