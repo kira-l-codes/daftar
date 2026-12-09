@@ -93,7 +93,9 @@ class PeopleSearchTest {
     @Test fun listLight() {
         Theme.dark = false
         screen()
-        compose.onNode(hasText("لي عنده", substring = true)).assertIsDisplayed()
+        // Khaled and Mahmoud owe me (green rows), Majd is owed by me (red row).
+        assertEquals(2, compose.onAllNodes(hasText("لي عنده")).fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodes(hasText("له عندي")).fetchSemanticsNodes().size)
         shoot("200-people-light")
     }
 
