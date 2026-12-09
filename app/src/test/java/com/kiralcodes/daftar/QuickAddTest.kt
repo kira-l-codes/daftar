@@ -87,7 +87,8 @@ class QuickAddTest {
         assertEquals("food.grocery", next.txs.first { it.id == "t1" }.cat)
         assertEquals(data.txs.first { it.id == "t1" }.a, next.txs.first { it.id == "t1" }.a)
         assertEquals("salary", next.txs.first { it.id == "t2" }.cat)
-        assertEquals(9_000L, Finance.balance(next, "a1", Cur.USD))
+        // 10,000 - 1,000 (the expense) + 1,000 (the income stays where it is)
+        assertEquals(10_000L, Finance.balance(next, "a1", Cur.USD))
         assertEquals(listOf("t1"), Finance.unclassified(next.txs).map { it.id })
     }
 }
