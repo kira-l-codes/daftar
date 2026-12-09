@@ -40,6 +40,15 @@ object Notify {
     /** A debt that is overdue by more than this many days is not announced (it was already known long ago). */
     const val LATE_DAYS = 3
 
+    /**
+     * 1.20.2: how far past its minute an armed due alarm may be before the app treats it as taken away by the system.
+     * HiOS freezes a background app and removes its alarms, so an armed minute that never fired is the one sign we get.
+     */
+    const val DROP_GRACE_MS = 2 * 60 * 1000L
+
+    /** True when a moment the app armed an alarm for is this far past and the alarm still has not arrived. */
+    fun dueMissing(armedMs: Long, nowMs: Long): Boolean = armedMs > 0L && nowMs > armedMs + DROP_GRACE_MS
+
     fun awake(hour: Int): Boolean = hour in QUIET_FROM until QUIET_TO
 
     fun minutesText(m: Int): String = "%02d:%02d".format(m / 60, m % 60)

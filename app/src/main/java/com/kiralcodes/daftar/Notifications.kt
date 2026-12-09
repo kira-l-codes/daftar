@@ -13,6 +13,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -27,6 +32,7 @@ fun NotificationsScreen(
     onChange: (NotifySettings) -> Unit,
     onAllow: () -> Unit,
     onTest: () -> Unit,
+    onTestAlarm: () -> Unit = {},
     onBack: () -> Unit,
     unrestricted: Boolean = true,
     onBattery: () -> Unit = {},
@@ -38,6 +44,20 @@ fun NotificationsScreen(
     onExact: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    // 1.20.2: the alarms themselves, read from AlarmState so an alarm that fires while this page is open shows up here.
+    val lastAlarm = AlarmState.lastAlarm
+    val dueArmed = AlarmState.dueArmed
+    val dueDropped = AlarmState.dueDropped
+    val testAt = AlarmState.testAt
+    val testFired = AlarmState.testFired
+    var tick by remember { mutableStateOf(nowMs) }
+    // Only runs while a minute test is on its way, so nothing ticks at any other time.
+    LaunchedEffect(testAt) {
+        while (testAt > 0L) {
+            tick = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
         TopBar("الإشعارات", onBack)
         if (!systemAllowed) {
@@ -63,6 +83,19 @@ fun NotificationsScreen(
                 Text(
                     if (lastRunMs <= 0L) "آخر فحص في الخلفية: لم يحدث بعد" else "آخر فحص في الخلفية: " + java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(lastRunMs)) + " " + java.util.Calendar.getInstance().apply { timeInMillis = lastRunMs }.let { TimeFmt.hm(it.get(java.util.Calendar.HOUR_OF_DAY), it.get(java.util.Calendar.MINUTE)) },
                     color = if (Notify.stale(lastRunMs, nowMs)) Palette.Red else Palette.Ink, fontSize = 15.sp,
+                )
+                if (dueArmed > tick) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("المنبّه القادم: " + hmOf(dueArmed), color = Palette.Ink, fontSize = 15.sp)
+                }
+                if (dueDropped > 0L) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("النظام أزال منبّه " + hmOf(dueDropped) + " قبل أن يصل", color = Palette.Red, fontSize = 15.sp)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (lastAlarm <= 0L) "لم يصل أي منبّه بعد" else "آخر منبّه وصل: " + hmOf(lastAlarm),
+                    color = if (lastAlarm <= 0L) Palette.Muted else Palette.Ink, fontSize = 15.sp,
                 )
                 if (!exactOk) {
                     Spacer(Modifier.height(6.dp))
@@ -107,6 +140,14 @@ fun NotificationsScreen(
         Paper {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 InkButton("أرسل لي إشعاراً تجريبياً", onTest, Modifier.fillMaxWidth(), filled = false)
+                Spacer(Modifier.height(10.dp))
+                // 1.20.2: the real question is not whether a notification can be shown, but whether its minute arrives.
+                InkButton("اختبر تنبيهاً بوقت محدد", onTestAlarm, Modifier.fillMaxWidth(), filled = false)
+                val line = testLine(testAt, testFired, tick)
+                if (line != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(line.first, color = line.second, fontSize = 13.sp)
+                }
             }
         }
         Text(
@@ -114,4 +155,17 @@ fun NotificationsScreen(
             color = Palette.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 12.dp),
         )
     }
+}
+
+/** "14:33" for an epoch time, in the app's 12/24-hour setting. */
+private fun hmOf(ms: Long): String =
+    java.util.Calendar.getInstance().apply { timeInMillis = ms }
+        .let { TimeFmt.hm(it.get(java.util.Calendar.HOUR_OF_DAY), it.get(java.util.Calendar.MINUTE)) }
+
+/** What the minute test says right now: waiting, arrived, or never came. Null when no test has been run yet. */
+private fun testLine(testAt: Long, testFired: Long, nowMs: Long): Pair<String, androidx.compose.ui.graphics.Color>? = when {
+    testAt > nowMs -> ("سيصل بعد " + ((testAt - nowMs + 999) / 1000) + " ثانية. أغلق دفتر واقفل الشاشة.") to Palette.Ink
+    Notify.dueMissing(testAt, nowMs) -> "لم يصل التنبيه التجريبي: النظام أزال المنبّه" to Palette.Red
+    testAt <= 0L && testFired > 0L -> ("وصل التنبيه التجريبي: " + hmOf(testFired)) to Palette.Ink
+    else -> null
 }

@@ -87,6 +87,28 @@ object Store {
     fun setNotifySeeded(context: Context) = prefs(context).edit().putBoolean("notify.seeded", true).apply()
     fun notifyLastRun(context: Context): Long = prefs(context).getLong("notify.lastRun", 0L)
     fun setNotifyLastRun(context: Context, ms: Long) = prefs(context).edit().putLong("notify.lastRun", ms).apply()
+
+    /** 1.20.2: the last time an alarm of ours actually reached the app, so the page can show it instead of guessing. */
+    fun notifyLastAlarm(context: Context): Long = prefs(context).getLong("notify.lastAlarm", 0L)
+    fun setNotifyLastAlarm(context: Context, ms: Long) = prefs(context).edit().putLong("notify.lastAlarm", ms).apply()
+
+    /** The due moment (epoch ms) the app armed for the next timed debt, 0 when none is armed. */
+    fun notifyDueArmed(context: Context): Long = prefs(context).getLong("notify.dueArmed", 0L)
+    fun setNotifyDueArmed(context: Context, ms: Long) = prefs(context).edit().putLong("notify.dueArmed", ms).apply()
+
+    /** A due moment that went past its minute without the alarm firing: the system took the alarm away. */
+    fun notifyDueDropped(context: Context): Long = prefs(context).getLong("notify.dueDropped", 0L)
+    fun setNotifyDueDropped(context: Context, ms: Long) = prefs(context).edit().putLong("notify.dueDropped", ms).apply()
+
+    /** The last unlock that made the app set its alarms again, so unlocks do not cost a run each. */
+    fun notifyLastWake(context: Context): Long = prefs(context).getLong("notify.lastWake", 0L)
+    fun setNotifyLastWake(context: Context, ms: Long) = prefs(context).edit().putLong("notify.lastWake", ms).apply()
+
+    /** The minute test alarm: when it is due, and when it actually arrived (0 while it has not). */
+    fun notifyTestAt(context: Context): Long = prefs(context).getLong("notify.testAt", 0L)
+    fun setNotifyTestAt(context: Context, ms: Long) = prefs(context).edit().putLong("notify.testAt", ms).apply()
+    fun notifyTestFired(context: Context): Long = prefs(context).getLong("notify.testFired", 0L)
+    fun setNotifyTestFired(context: Context, ms: Long) = prefs(context).edit().putLong("notify.testFired", ms).apply()
     fun notifyAsked(context: Context): Boolean = prefs(context).getBoolean("notify.asked", false)
     fun setNotifyAsked(context: Context) = prefs(context).edit().putBoolean("notify.asked", true).apply()
 

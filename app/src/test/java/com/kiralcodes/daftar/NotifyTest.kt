@@ -400,6 +400,42 @@ class NotifyTest {
         assertEquals(1, shown(ctx).size)
     }
 
+    // ---- 1.20.2: the alarm itself
+
+    @Test fun aMinuteTheAlarmNeverReachedIsReported() {
+        val t = 1_000_000L
+        assertFalse(Notify.dueMissing(0L, t))                                   // nothing armed
+        assertFalse(Notify.dueMissing(t, t))                                    // its minute is here
+        assertFalse(Notify.dueMissing(t, t + 60_000L))                          // a minute late: still on its way
+        assertTrue(Notify.dueMissing(t, t + Notify.DROP_GRACE_MS + 1L))         // past the grace: the system took it
+        assertFalse(Notify.dueMissing(t + 600_000L, t))                         // armed for later, not yet due
+    }
+
+    @Test fun theFirstUnlockAnnouncesAMinuteThatPassedWhileFrozen() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        UpdateStore.saveAuto(ctx, false)
+        val d = data(Entry("e1", "p2", Cur.USD, 3000, -1, "2026-12-08", "", due = "2026-12-08", dueTm = "14:33"))
+        Store.save(ctx, d)
+        Store.setNotifySeeded(ctx)
+        // 14:36, the app was frozen at 14:33 and nothing has said it yet: the unlock says it.
+        NotifyRun.catchUp(ctx, now = LocalDateTime.of(2026, 12, 8, 14, 36))
+        assertEquals(1, shown(ctx).size)
+    }
+
+    @Test fun theUnlockStaysQuietWhileTheAppIsOpen() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val d = data(Entry("e1", "p2", Cur.USD, 3000, -1, "2026-12-08", "", due = "2026-12-08", dueTm = "14:33"))
+        Store.save(ctx, d)
+        Store.setNotifySeeded(ctx)
+        AppState.foreground = true
+        try {
+            NotifyRun.catchUp(ctx, now = LocalDateTime.of(2026, 12, 8, 14, 36))
+            assertTrue(shown(ctx).isEmpty())
+        } finally {
+            AppState.foreground = false
+        }
+    }
+
     @Test fun hourlyUpdateJobIsQuietWhileTheAppIsOpen() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         AppState.foreground = true

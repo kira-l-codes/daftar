@@ -48,6 +48,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- 1.20.2: the first unlock after the system froze the app: set the alarms again and say what came due meanwhile. -->
+        <receiver android:name=".WakeReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.USER_PRESENT" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.2 (2026-12-09)
+
+- New: the first unlock after the phone froze the app sets the alarms again and says what came due while Daftar was frozen. HiOS (TECNO, Infinix, itel) freezes a background app and takes its alarms away without telling it, which is why a reminder set for a minute could stay silent until Daftar itself was opened. It now arrives at the next unlock: late, but not lost. No permission is involved, and an unlock never runs the update check, so it costs nothing on the network.
+- New: "اختبر تنبيهاً بوقت محدد" on the notifications page. It sets an alarm one minute ahead on exactly the path a debt reminder takes, then says whether it arrived, so a phone that drops alarms can be told apart from a phone that blocks notifications.
+- New: the status block on the notifications page now shows the alarms themselves: the next armed minute, the last minute an alarm actually reached the app, and, in red, a minute that went past without its alarm ever arriving (the system took it away).
+- Nothing saved changes shape: the new values live in the app's own preferences, not in the ledger or the backup.
+
 ## 1.20.1 (2026-12-09)
 
 - Fix: a debt saved with a due time was announced the moment it was saved ("دين يستحق اليوم") instead of at that time, and the alarm for the minute then had nothing left to say, so no notification arrived at the time. A debt with a time now stays quiet until its minute: saving it no longer uses up the day's one alert, and if the phone was asleep or the app stopped at that minute, the next background check announces it.

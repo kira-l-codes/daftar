@@ -350,6 +350,8 @@ class MainActivity : FragmentActivity() {
         notifyUnrestricted = Notifier.unrestricted(applicationContext)
         notifyExactOk = AlarmScheduler.canExact(applicationContext)
         notifyLastRun = Store.notifyLastRun(applicationContext)
+        // 1.20.2: what the alarms did while the app was closed, read before the sync below may mark one as taken away.
+        AlarmState.load(applicationContext)
         // 1.20.1: set the alarms again every time the app comes back. A phone that froze the app (HiOS) or a permission
         // granted in the meantime then still has its next check set.
         AlarmScheduler.sync(applicationContext)
@@ -499,6 +501,14 @@ class MainActivity : FragmentActivity() {
                         }
                     },
                     notifyUnrestricted = notifyUnrestricted,
+                    onNotifyTestAlarm = {
+                        val ms = AlarmScheduler.testAlarm(appContext)
+                        Toast.makeText(
+                            this,
+                            if (ms > 0L) "التنبيه بعد دقيقة. أغلق دفتر واقفل الشاشة، ثم عد إلى هذه الصفحة لترى إن وصل." else "تعذّر ضبط المنبّه",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    },
                     onNotifyBattery = { openBatterySettings() },
                     notifyLastRunMs = notifyLastRun,
                     notifyVendorHint = vendorHint(),

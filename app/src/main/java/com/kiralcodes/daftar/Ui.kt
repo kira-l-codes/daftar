@@ -214,6 +214,7 @@ fun DaftarScreen(
     onNotifySettings: (NotifySettings) -> Unit = {},
     onNotifyAllow: () -> Unit = {},
     onNotifyTest: () -> Unit = {},
+    onNotifyTestAlarm: () -> Unit = {},
     notifyUnrestricted: Boolean = true,
     onNotifyBattery: () -> Unit = {},
     notifyLastRunMs: Long = 0L,
@@ -422,7 +423,7 @@ fun DaftarScreen(
                         Route.Notifications -> NotificationsScreen(
                             settings = notifySettings, systemAllowed = notifyAllowed, onChange = onNotifySettings,
                             onAllow = onNotifyAllow, onTest = onNotifyTest, onBack = { route = Route.Menu },
-                            unrestricted = notifyUnrestricted, onBattery = onNotifyBattery, lastRunMs = notifyLastRunMs, vendorHint = notifyVendorHint, onAutostart = onNotifyAutostart, exactOk = notifyExactOk, onExact = onNotifyExact,
+                            unrestricted = notifyUnrestricted, onBattery = onNotifyBattery, lastRunMs = notifyLastRunMs, vendorHint = notifyVendorHint, onAutostart = onNotifyAutostart, exactOk = notifyExactOk, onExact = onNotifyExact, onTestAlarm = onNotifyTestAlarm,
                         )
                         is Route.Categories -> CategoriesScreen(
                             data = data, startIncome = r.income, startOpen = r.open, onBack = { route = Route.Menu },

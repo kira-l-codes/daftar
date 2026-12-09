@@ -16,6 +16,9 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -24,6 +27,38 @@ import java.util.concurrent.TimeUnit
 /** True while the screen is open, so a background run never writes behind the open app's back. */
 object AppState {
     @Volatile var foreground = false
+}
+
+/**
+ * 1.20.2: what the notifications page says about the alarms themselves, kept here rather than in the page's parameters so
+ * that an alarm which fires while the page is open shows up on it without reopening the page.
+ */
+object AlarmState {
+    var lastAlarm by mutableStateOf(0L)
+        private set
+    var dueArmed by mutableStateOf(0L)
+        private set
+    var dueDropped by mutableStateOf(0L)
+        private set
+    var testAt by mutableStateOf(0L)
+        private set
+    var testFired by mutableStateOf(0L)
+        private set
+
+    /** Read once when the app comes to the front. */
+    fun load(context: Context) {
+        lastAlarm = Store.notifyLastAlarm(context)
+        dueArmed = Store.notifyDueArmed(context)
+        dueDropped = Store.notifyDueDropped(context)
+        testAt = Store.notifyTestAt(context)
+        testFired = Store.notifyTestFired(context)
+    }
+
+    fun setLastAlarm(context: Context, ms: Long) { lastAlarm = ms; Store.setNotifyLastAlarm(context, ms) }
+    fun setDueArmed(context: Context, ms: Long) { dueArmed = ms; Store.setNotifyDueArmed(context, ms) }
+    fun setDueDropped(context: Context, ms: Long) { dueDropped = ms; Store.setNotifyDueDropped(context, ms) }
+    fun setTestAt(context: Context, ms: Long) { testAt = ms; Store.setNotifyTestAt(context, ms) }
+    fun setTestFired(context: Context, ms: Long) { testFired = ms; Store.setNotifyTestFired(context, ms) }
 }
 
 /** Shows the notifications. Texts and rules live in [Notify]; this is only the Android side. */
@@ -163,6 +198,21 @@ object NotifyRun {
         checkUpdate(app)
     }
 
+    /**
+     * 1.20.2: says what came due while the system had the app frozen, at the first moment the phone is back in his hand.
+     * Same as a background check without the update call: an unlock must not cost a network request.
+     */
+    fun catchUp(app: Context, now: LocalDateTime = LocalDateTime.now()) {
+        if (AppState.foreground) return
+        if (!Notify.awake(now.hour)) return
+        Store.setNotifyLastRun(app, System.currentTimeMillis())
+        val today = now.toLocalDate()
+        val before = Store.load(app)
+        val after = Recurrence.run(before, today)
+        if (after !== before) Store.save(app, after)
+        Notifier.evaluate(app, after, today, listOfNotNull(Notify.recurringCreated(before, after)), now = now)
+    }
+
     fun daily(app: Context) {
         Store.setNotifyLastRun(app, System.currentTimeMillis())
         if (Store.notifySettings(app).enabled(NType.DAILY)) {
@@ -182,6 +232,7 @@ object AlarmScheduler {
     private const val SCAN = 71
     private const val DAILY = 72
     private const val DUE = 73
+    private const val TEST = 74
 
     fun canExact(context: Context): Boolean {
         if (android.os.Build.VERSION.SDK_INT < 31) return true
@@ -195,8 +246,13 @@ object AlarmScheduler {
         )
 
     private fun set(context: Context, code: Int, kind: String, at: LocalDateTime) {
-        val am = context.getSystemService(android.app.AlarmManager::class.java) ?: return
         val ms = at.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        arm(context, code, kind, ms)
+    }
+
+    /** 1.20.2: one place that arms an alarm, so the minute test takes exactly the path a real reminder takes. */
+    private fun arm(context: Context, code: Int, kind: String, ms: Long) {
+        val am = context.getSystemService(android.app.AlarmManager::class.java) ?: return
         val pi = pending(context, code, kind)
         try {
             if (canExact(context)) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, ms, pi)
@@ -206,14 +262,36 @@ object AlarmScheduler {
         }
     }
 
+    /**
+     * 1.20.2: a minute from now, on the same path as a debt reminder. If this one does not arrive, the phone is taking the
+     * alarms away and the page says so, instead of the app looking fine and staying silent.
+     */
+    fun testAlarm(context: Context): Long {
+        val app = context.applicationContext
+        val ms = System.currentTimeMillis() + 60_000L
+        AlarmState.setTestFired(app, 0L)
+        AlarmState.setTestAt(app, ms)
+        arm(app, TEST, "test", ms)
+        return ms
+    }
+
     fun sync(context: Context) {
         val app = context.applicationContext
         val now = LocalDateTime.now()
         set(app, SCAN, "scan", Notify.nextScan(now))
         // 1.20: a debt saved with a time gets its own alarm at that minute; the scan above stays as the safety net.
         val dueAt = Notify.dueAlarm(Store.load(app), now)
-        if (dueAt != null) set(app, DUE, "due", dueAt)
-        else app.getSystemService(android.app.AlarmManager::class.java)?.cancel(pending(app, DUE, "due"))
+        // 1.20.2: an armed minute that went past without the alarm firing was taken away by the system (HiOS does this to a
+        // frozen app). Remember it, so the page can say it instead of staying quiet.
+        val armed = Store.notifyDueArmed(app)
+        if (Notify.dueMissing(armed, System.currentTimeMillis())) AlarmState.setDueDropped(app, armed)
+        if (dueAt != null) {
+            set(app, DUE, "due", dueAt)
+            AlarmState.setDueArmed(app, dueAt.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+        } else {
+            app.getSystemService(android.app.AlarmManager::class.java)?.cancel(pending(app, DUE, "due"))
+            AlarmState.setDueArmed(app, 0L)
+        }
         val s = Store.notifySettings(app)
         if (s.enabled(NType.DAILY)) {
             set(app, DAILY, "daily", Notify.nextAt(now, s.dailyMinutes))
@@ -227,10 +305,26 @@ class AlarmReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
         val kind = intent.getStringExtra("kind")
+        AlarmState.setLastAlarm(app, System.currentTimeMillis())
+        if (kind == "due") {
+            // It fired, so the minute the app was waiting for is done, and the path is working again.
+            AlarmState.setDueArmed(app, 0L)
+            AlarmState.setDueDropped(app, 0L)
+        }
         val result = goAsync()
         Thread {
             try {
-                if (kind == "daily") NotifyRun.daily(app) else NotifyRun.scan(app, force = kind == "due")
+                when (kind) {
+                    "test" -> {
+                        // 1.20.2: the minute test. Recorded only when the notification was really shown, so a phone that
+                        // blocks notifications does not look like a phone that delivers them.
+                        val shown = Notifier.test(app)
+                        AlarmState.setTestAt(app, 0L)
+                        if (shown) AlarmState.setTestFired(app, System.currentTimeMillis())
+                    }
+                    "daily" -> NotifyRun.daily(app)
+                    else -> NotifyRun.scan(app, force = kind == "due")
+                }
             } finally {
                 try { AlarmScheduler.sync(app) } finally { result.finish() }
             }
@@ -242,6 +336,32 @@ class AlarmReceiver : android.content.BroadcastReceiver() {
 class RescheduleReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         NotifyScheduler.sync(context.applicationContext)
+    }
+}
+
+/**
+ * 1.20.2: the first sign of life. HiOS freezes a background app and takes its alarms away, and only something that wakes
+ * the app can put them back. An unlock is the moment the phone is in his hand, so that is when the alarms are set again
+ * and whatever came due while the app was frozen is announced. At most one run a minute.
+ */
+class WakeReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_USER_PRESENT) return
+        val app = context.applicationContext
+        val now = System.currentTimeMillis()
+        if (now - Store.notifyLastWake(app) < 60_000L) return
+        Store.setNotifyLastWake(app, now)
+        val result = goAsync()
+        Thread {
+            try {
+                AlarmScheduler.sync(app)
+                NotifyRun.catchUp(app)
+            } catch (e: Exception) {
+                // A catch-up that fails must never break the unlock.
+            } finally {
+                result.finish()
+            }
+        }.start()
     }
 }
 
