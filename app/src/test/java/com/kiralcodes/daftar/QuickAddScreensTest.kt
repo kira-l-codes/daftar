@@ -93,6 +93,7 @@ class QuickAddScreensTest {
         show(Route.QuickAdd(TxKind.EXPENSE))
         type("4", "5", "0", "0", "0")
         compose.onNodeWithTag("quick-new-cat").performClick()
+        compose.mainClock.advanceTimeBy(500) // the card takes the keypad's place on the next frame
         compose.onNodeWithTag("newcat-name").performTextInput("بنزين")
         shoot("173-quick-add-new-category")
     }

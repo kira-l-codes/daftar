@@ -89,6 +89,7 @@ class QuickAddTest {
         assertEquals("salary", next.txs.first { it.id == "t2" }.cat)
         // 10,000 - 1,000 (the expense) + 1,000 (the income stays where it is)
         assertEquals(10_000L, Finance.balance(next, "a1", Cur.USD))
-        assertEquals(listOf("t1"), Finance.unclassified(next.txs).map { it.id })
+        // The movement that was just given a category is no longer waiting for one.
+        assertTrue(Finance.unclassified(next.txs).isEmpty())
     }
 }
