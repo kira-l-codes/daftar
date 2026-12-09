@@ -89,16 +89,18 @@ private fun DrawScope.drawOpening(t: Float, ink: Color, red: Color, page: Color,
         val top = inset
         val right = w - inset
         val bottom = h - inset
-        val arm = minOf((right - left) / 2f, (bottom - top) / 2f) * fp
+        // The arms meet in the middle of each side, so the last frame is the whole rectangle.
+        val hArm = (right - left) / 2f * fp
+        val vArm = (bottom - top) / 2f * fp
         val c = ink.copy(alpha = 0.22f)
-        drawLine(c, Offset(left, top), Offset(left + arm, top), stroke)
-        drawLine(c, Offset(left, top), Offset(left, top + arm), stroke)
-        drawLine(c, Offset(right, top), Offset(right - arm, top), stroke)
-        drawLine(c, Offset(right, top), Offset(right, top + arm), stroke)
-        drawLine(c, Offset(left, bottom), Offset(left + arm, bottom), stroke)
-        drawLine(c, Offset(left, bottom), Offset(left, bottom - arm), stroke)
-        drawLine(c, Offset(right, bottom), Offset(right - arm, bottom), stroke)
-        drawLine(c, Offset(right, bottom), Offset(right, bottom - arm), stroke)
+        drawLine(c, Offset(left, top), Offset(left + hArm, top), stroke)
+        drawLine(c, Offset(left, top), Offset(left, top + vArm), stroke)
+        drawLine(c, Offset(right, top), Offset(right - hArm, top), stroke)
+        drawLine(c, Offset(right, top), Offset(right, top + vArm), stroke)
+        drawLine(c, Offset(left, bottom), Offset(left + hArm, bottom), stroke)
+        drawLine(c, Offset(left, bottom), Offset(left, bottom - vArm), stroke)
+        drawLine(c, Offset(right, bottom), Offset(right - hArm, bottom), stroke)
+        drawLine(c, Offset(right, bottom), Offset(right, bottom - vArm), stroke)
     }
 
     // 2. 120-520 ms: the notebook rises 24 dp into place.
