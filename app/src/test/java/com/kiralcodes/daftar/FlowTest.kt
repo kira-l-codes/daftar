@@ -132,7 +132,7 @@ class FlowTest {
     @Test fun quickSettleWithoutAPersonSaysSoAndOffersOnlyWhoHasABalance() {
         launch(settleData, Route.Editor(null, null, 0))
         compose.onNodeWithText("تسديد سريع ⚡").performClick()
-        compose.onNode(hasText("اختار الشخص", substring = true)).assertExists()
+        compose.onNode(hasText("اختر الشخص", substring = true)).assertExists()
         // سامي has no open balance, so he is not offered.
         compose.onNodeWithText("سامي").assertDoesNotExist()
         assertTrue(saved == null)
@@ -363,7 +363,7 @@ class FlowTest {
         compose.waitForIdle()
         assertEquals(null, saved)
         compose.onNodeWithTag("overdraw-warn").assertExists()
-        compose.onNodeWithText("كمل").performClick()
+        compose.onNodeWithText("متابعة").performClick()
         compose.waitForIdle()
         val tx = saved!!.txs.single()
         assertEquals(Cur.LBP, tx.c)
@@ -400,7 +400,7 @@ class FlowTest {
         compose.waitForIdle()
         assertEquals(null, saved)
         compose.onNodeWithTag("overdraw-warn").assertExists()
-        compose.onNodeWithText("كمل").performClick()
+        compose.onNodeWithText("متابعة").performClick()
         compose.waitForIdle()
         val tx = saved!!.txs.single()
         assertEquals(TxKind.TRANSFER, tx.kind)
