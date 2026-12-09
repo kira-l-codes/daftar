@@ -72,7 +72,7 @@ internal fun QuickAddScreen(
     data: LedgerData, kind0: TxKind, accPreset: String = "", lastCur: Cur?, onLastCur: (Cur) -> Unit,
     today: () -> LocalDate, newId: () -> String,
     onClose: () -> Unit, onSave: (LedgerData) -> Unit, onChangeData: (LedgerData) -> Unit,
-    onNewAccount: () -> Unit, onDetails: () -> Unit, openCategoryCard: Boolean = false,
+    onNewAccount: () -> Unit, onDetails: () -> Unit,
 ) {
     val accounts = data.accounts
     var kind by remember { mutableStateOf(if (kind0 == TxKind.INCOME) TxKind.INCOME else TxKind.EXPENSE) }
@@ -88,7 +88,7 @@ internal fun QuickAddScreen(
                 ?: accounts.firstOrNull()?.id ?: "",
         )
     }
-    var creating by remember { mutableStateOf(openCategoryCard) }
+    var creating by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var pickAcc by remember { mutableStateOf(false) }
     var pickCat by remember { mutableStateOf(false) }

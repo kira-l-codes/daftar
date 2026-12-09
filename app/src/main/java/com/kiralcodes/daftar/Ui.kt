@@ -142,7 +142,7 @@ sealed interface Route {
     data object Debts : Route
     data class TxEdit(val txId: String?, val kind: TxKind, val categories: Boolean = false, val acc: String = "") : Route
     /** 1.22.0: the quick entry for a new income or expense: amount, keypad, save. */
-    data class QuickAdd(val kind: TxKind, val acc: String = "", val openCategoryCard: Boolean = false) : Route
+    data class QuickAdd(val kind: TxKind, val acc: String = "") : Route
     data class AccountView(val id: String) : Route
     data object Rate : Route
     data class AccountEdit(val id: String?) : Route
@@ -350,7 +350,6 @@ fun DaftarScreen(
                             onTrail = { route = Route.TrailDetail(it) },
                         )
                         is Route.QuickAdd -> QuickAddScreen(
-                            openCategoryCard = r.openCategoryCard,
                             data = data, kind0 = r.kind, accPreset = r.acc, lastCur = lastCur, onLastCur = onLastCur,
                             today = today, newId = newId,
                             onClose = { route = txBack },
