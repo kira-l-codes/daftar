@@ -141,6 +141,8 @@ sealed interface Route {
     /** The debts dashboard (the home screen before 1.4). */
     data object Debts : Route
     data class TxEdit(val txId: String?, val kind: TxKind, val categories: Boolean = false, val acc: String = "") : Route
+    /** 1.22.0: the quick entry for a new income or expense: amount, keypad, save. */
+    data class QuickAdd(val kind: TxKind, val acc: String = "") : Route
     data class AccountView(val id: String) : Route
     data object Rate : Route
     data class AccountEdit(val id: String?) : Route
@@ -289,7 +291,7 @@ fun DaftarScreen(
             is Route.Categories -> Route.Menu
             is Route.CategoryEdit -> back2(r)
             Route.Menu -> menuBack
-            is Route.TxEdit -> txBack
+            is Route.TxEdit, is Route.QuickAdd -> txBack
             Route.Rate -> rateBack
             else -> Route.Home
         }
@@ -312,7 +314,8 @@ fun DaftarScreen(
                             onTx = { txBack = Route.Home; route = openTx(it) },
                             onAllTx = { route = Route.TxList },
                             onDebts = { route = Route.Debts },
-                            onAdd = { k -> txBack = Route.Home; route = Route.TxEdit(null, k) },
+                            // 1.22.0: income and expense open the quick entry; a transfer still needs the full form.
+                            onAdd = { k -> txBack = Route.Home; route = if (k == TxKind.TRANSFER) Route.TxEdit(null, k) else Route.QuickAdd(k) },
                             onMenu = { menuBack = Route.Home; route = Route.Menu },
                             onReports = { route = Route.FinReports },
                             onStats = { route = Route.Stats },
@@ -346,6 +349,15 @@ fun DaftarScreen(
                             onManageCats = { inc -> route = Route.Categories(inc) },
                             onTrail = { route = Route.TrailDetail(it) },
                         )
+                        is Route.QuickAdd -> QuickAddScreen(
+                            data = data, kind0 = r.kind, accPreset = r.acc, lastCur = lastCur, onLastCur = onLastCur,
+                            today = today, newId = newId,
+                            onClose = { route = txBack },
+                            onSave = { next -> onChange(next); route = txBack },
+                            onChangeData = onChange,
+                            onNewAccount = { accBack = Route.Home; route = Route.AccountEdit(null) },
+                            onDetails = { route = Route.TxEdit(null, r.kind, acc = r.acc) },
+                        )
                         is Route.AccountEdit -> AccountForm(
                             data = data, accId = r.id, newId = newId,
                             onBack = { route = accBack },
@@ -360,13 +372,14 @@ fun DaftarScreen(
                             onBack = { route = Route.Home },
                             onEdit = { accBack = Route.AccountView(r.id); route = Route.AccountEdit(r.id) },
                             onTx = { txBack = Route.AccountView(r.id); route = openTx(it) },
-                            onAdd = { txBack = Route.AccountView(r.id); route = Route.TxEdit(null, TxKind.EXPENSE, acc = r.id) },
+                            onAdd = { txBack = Route.AccountView(r.id); route = Route.QuickAdd(TxKind.EXPENSE, acc = r.id) },
                         )
                         Route.Rate -> RateScreen(data = data, onBack = { route = rateBack }, onSave = { next -> onChange(next); route = rateBack })
                         Route.TxList -> TxListScreen(
                             data = data, today = today, onBack = { route = Route.Home },
                             onTx = { txBack = Route.TxList; route = openTx(it) },
                             initialFilter = initialFilter, initialSheet = initialFilterSheet,
+                            onChange = onChange, newId = newId,
                         )
                         is Route.PersonPage -> PersonScreen(
                             data = data, personId = r.id,

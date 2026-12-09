@@ -441,6 +441,28 @@ object Finance {
             recurring = data.recurring.filterNot { it.acc == id },
         )
 
+    /**
+     * 1.22.0: the category a note suggests. A word of three letters or more that appeared in the note of an earlier
+     * movement of the same kind gives that movement's category, newest first. Nothing else is guessed.
+     */
+    fun suggestCat(txs: List<Tx>, kind: TxKind, note: String, custom: List<Category>): String? {
+        val words = norm(note).split(' ').filter { it.length >= 3 }
+        if (words.isEmpty()) return null
+        val past = newestFirst(txs).filter { it.kind == kind && it.cat.isNotEmpty() && it.n.isNotEmpty() && Cats.exists(it.cat, custom) }
+        val hit = past.firstOrNull { t -> val n = norm(t.n); words.any { w -> n.contains(w) } }
+        return hit?.cat
+    }
+
+    /** 1.22.0: a movement saved with no category. A transfer, goal money and a linked debt have no category of their own. */
+    fun isUnclassified(t: Tx): Boolean = !isDebt(t) && (t.kind == TxKind.EXPENSE || t.kind == TxKind.INCOME) && t.cat.isEmpty()
+
+    /** Every movement still waiting for a category, newest first. */
+    fun unclassified(txs: List<Tx>): List<Tx> = newestFirst(txs).filter { isUnclassified(it) }
+
+    /** 1.22.0: one tap from the movements list. Only the category changes; the amount, the account and the date stay. */
+    fun classify(data: LedgerData, id: String, cat: String): LedgerData =
+        data.copy(txs = data.txs.map { if (it.id == id) it.copy(cat = cat) else it })
+
     /** Deletes one movement. A goal movement takes its contribution with it, so the goal total follows the balance. */
     fun deleteTx(data: LedgerData, id: String): LedgerData =
         data.copy(

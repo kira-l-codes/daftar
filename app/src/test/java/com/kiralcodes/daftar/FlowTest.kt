@@ -417,4 +417,64 @@ class FlowTest {
         compose.onNodeWithTag("overdraw-warn").assertDoesNotExist()
         assertEquals(1, saved!!.txs.size)
     }
+
+    // ---------- the quick entry (1.22.0) ----------
+
+    @Test fun aQuickEntrySavesWithNoCategory() {
+        launch(twoAccounts, Route.Home)
+        compose.onNodeWithTag("add-record").performClick()
+        compose.onAllNodesWithText("مصروف").onLast().performClick()
+        compose.onNodeWithText("3").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        val tx = saved!!.txs.single()
+        assertEquals(TxKind.EXPENSE, tx.kind)
+        assertEquals("", tx.cat)
+        assertEquals("2026-12-01", tx.d)
+        assertTrue(Finance.isUnclassified(tx))
+    }
+
+    @Test fun aChipGivesTheQuickEntryItsCategory() {
+        launch(twoAccounts, Route.Home)
+        compose.onNodeWithTag("add-record").performClick()
+        compose.onAllNodesWithText("مصروف").onLast().performClick()
+        compose.onNodeWithText("4").performClick()
+        compose.onNodeWithText("بقالة").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        assertEquals("food.grocery", saved!!.txs.single().cat)
+    }
+
+    @Test fun theNoteSuggestsACategoryAndOneTapTakesIt() {
+        val start = twoAccounts.copy(txs = listOf(Tx("t0", TxKind.EXPENSE, "a1", "", Cur.USD, 100, "car.fuel", "2026-11-30", "بنزين")))
+        launch(start, Route.Home)
+        compose.onNodeWithTag("add-record").performClick()
+        compose.onAllNodesWithText("مصروف").onLast().performClick()
+        compose.onNodeWithTag("quick-note").performTextInput("بنزين")
+        compose.waitForIdle()
+        compose.onNodeWithTag("quick-suggest").performClick()
+        compose.onNodeWithText("7").performClick()
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        assertEquals("car.fuel", saved!!.txs.last().cat)
+    }
+
+    @Test fun oneTapClassifiesAMovementFromTheList() {
+        val start = twoAccounts.copy(txs = listOf(Tx("t1", TxKind.EXPENSE, "a1", "", Cur.USD, 2500, "", "2026-12-01")))
+        launch(start, Route.TxList)
+        compose.onNodeWithTag("classify-t1").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("بقالة").performClick()
+        compose.waitForIdle()
+        assertEquals("food.grocery", saved!!.txs.single().cat)
+    }
+
+    @Test fun aTransferStillOpensTheFullForm() {
+        launch(twoAccounts, Route.Home)
+        compose.onNodeWithTag("add-record").performClick()
+        compose.onNodeWithText("تحويل بين الحسابات").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("save-record").assertExists()
+        compose.onNodeWithText("تحويل").assertExists()
+    }
 }

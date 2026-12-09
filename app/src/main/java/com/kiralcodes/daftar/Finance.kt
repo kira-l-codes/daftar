@@ -431,7 +431,7 @@ private fun amountColor(t: Tx): Color = when (t.kind) {
 }
 
 @Composable
-internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String = "", onClick: () -> Unit) {
+internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String = "", onClassify: (() -> Unit)? = null, onClick: () -> Unit) {
     val accName = data.accounts.firstOrNull { it.id == t.acc }?.name ?: "؟"
     val goal = if (t.kind == TxKind.GOAL) data.goals.firstOrNull { it.id == t.to } else null
     val isDebt = Finance.isDebt(t)
@@ -445,6 +445,14 @@ internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String 
         Column(Modifier.weight(1f)) {
             Highlighted(title, highlight, D.OnSurface, 16.sp, FontWeight.Bold)
             Highlighted(sub, highlight, D.OnVariant, 12.sp, FontWeight.Normal)
+        }
+        // 1.22.0: a movement saved with no category is classified from here, in one tap.
+        if (onClassify != null && Finance.isUnclassified(t)) {
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp)).border(1.5.dp, D.Edge, RoundedCornerShape(8.dp))
+                    .clickable(onClick = onClassify).testTag("classify-" + t.id).padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) { Label("صنّف", D.OnSurface, 12.sp, FontWeight.Bold) }
         }
         LtrText(amountText(t), amountColor(t), 17.sp, FontWeight.Bold)
     }
@@ -850,9 +858,11 @@ private fun ActiveChip(text: String, tag: String, onRemove: () -> Unit) {
 internal fun TxListScreen(
     data: LedgerData, today: () -> LocalDate, onBack: () -> Unit, onTx: (String) -> Unit,
     initialFilter: TxFilter = TxFilter(), initialSheet: Boolean = false,
+    onChange: (LedgerData) -> Unit = {}, newId: () -> String = { "x" + System.currentTimeMillis().toString(36) },
 ) {
     var f by remember { mutableStateOf(initialFilter) }
     var sheet by remember { mutableStateOf(initialSheet) }
+    var classify by remember { mutableStateOf<Tx?>(null) }
     val now = today()
     val all = Finance.newestFirst(data.txs + Finance.debtTxs(data))
     val list = all.filter { Finance.matches(it, data, f) }
@@ -942,7 +952,12 @@ internal fun TxListScreen(
                             if (day != lastDay) { lastDay = day; item(key = "h" + day) { Label(Finance.dayText(day, now), D.OnVariant, 13.sp, FontWeight.Bold) } }
                             item(key = "g" + day) {
                                 Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 2.dp)) {
-                                    Column { rows.forEachIndexed { i, t -> if (i > 0) Rule(); TxRow(t, data, now, highlight = f.q) { onTx(t.id) } } }
+                                    Column {
+                                        rows.forEachIndexed { i, t ->
+                                            if (i > 0) Rule()
+                                            TxRow(t, data, now, highlight = f.q, onClassify = if (Finance.isUnclassified(t)) ({ classify = t }) else null) { onTx(t.id) }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -951,6 +966,15 @@ internal fun TxListScreen(
             }
         }
         if (sheet) FilterSheet(data, f, now, onClose = { sheet = false }, onApply = { f = it; sheet = false })
+        val picking = classify
+        if (picking != null) {
+            ClassifySheet(
+                data = data, tx = picking, newId = newId,
+                onPick = { id -> onChange(Finance.classify(data, picking.id, id)); classify = null },
+                onCreate = { c -> onChange(Finance.classify(data.copy(cats = data.cats + c), picking.id, c.id)); classify = null },
+                onClose = { classify = null },
+            )
+        }
     }
 }
 
@@ -1567,7 +1591,7 @@ internal fun TxEditor(
 // ---------- category picker ----------
 
 @Composable
-private fun CategoryPicker(
+internal fun CategoryPicker(
     data: LedgerData, kind: TxKind, selected: String, newId: () -> String,
     onPick: (String) -> Unit, onBack: () -> Unit, onChangeData: (LedgerData) -> Unit, onManage: () -> Unit = {},
 ) {

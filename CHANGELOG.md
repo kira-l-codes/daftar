@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.22.0 (2026-12-09)
+
+- New: a quicker way to record an income or an expense. "إضافة سريعة" opens on the amount with the app's own calculator keypad already open under it, so a movement is: type the amount, tap a category chip if you want one, save. The full form stays one tap away behind "تفاصيل" at the top, for a transfer, a chosen time or a linked income.
+- New: a movement can be saved with no category at all. It is then "بدون فئة", and the movements list puts a "صنّف" button on it that opens "صنّف الحركة": one tap on a chip and it is classified. Nothing is guessed for you and nothing is blocked.
+- New: the note suggests a category. If an earlier movement of the same kind had a note with the same word (three letters or more), its category shows as "فئة مقترحة: ..." under the chips, and one tap takes it. With no such history there is no suggestion.
+- New: a category can be made without leaving the screen. The "+" chip at the end of the chips row turns the keypad into the category card (name, colour, icon), and the movement is saved with it.
+- The screen keeps the app's rules: the same keypad (no "=" key; the save button works out an open sum like 120+30), the same currency switch, the same account and date defaults, the same warning before an account goes below zero in that currency, and dollars and lira are still never mixed.
+- Nothing saved changes shape: a quick entry is an ordinary movement, and "بدون فئة" is a movement with an empty category, which every older version and every backup already reads. The web review build has no quick entry.
+
 ## 1.21.0 (2026-12-09)
 
 - New: a home-screen widget. It shows the nearest debt that has a date, in the app's own words ("أحمد · اليوم · 18:30", or "متأخر 2 يوم" in red), the amount and which way it goes ("لي عنده $50" in green, "له عندي" in red), how many debts are due today, and a small line with the time Daftar last checked. Tapping it opens the app. Nothing is stored for it: every draw reads the ledger on the phone, so it can never show an old balance, and it sends nothing anywhere.

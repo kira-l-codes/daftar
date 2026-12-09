@@ -7,6 +7,7 @@ A simple Arabic ledger for tracking who owes you and who you owe. Android app, w
 - Two currencies: US dollars and Lebanese lira. Each person has a separate balance per currency. Nothing is ever converted.
 - Add entries as "لي عنده" (he owes me) or "له عندي" (I owe him), edit them, delete with undo, close a balance.
 - Quick add: amount focused, direction preset, last currency remembered, one-tap settle ("تسديد سريع") that prefills from the person's balance, recent-people chips, optional due dates.
+- Quick entry (1.22.0): "إضافة سريعة" for an income or an expense with the calculator keypad always open, category chips in one row, a category suggested by the note, a category made in place, and a movement that may be saved with no category ("بدون فئة") and classified later in one tap from the movements list.
 - Settled people show a green "مسدّد ✓" badge.
 - Share an account statement as text or save it as a PDF with the running balance after each entry.
 - Remind a person over WhatsApp with a ready polite text of the open balances.
@@ -25,7 +26,7 @@ A simple Arabic ledger for tracking who owes you and who you owe. Android app, w
 
 ## Layout
 
-- `app/` Android app. `LedgerLogic.kt` holds the rules, `Ui.kt` the screens, `Updater.kt` the update check, `FinanceLogic.kt` and `Finance.kt` the accounts, movements, categories and keypad, `Notifier.kt` the alarms and the background checks, `Widget.kt` the home-screen widget.
+- `app/` Android app. `LedgerLogic.kt` holds the rules, `Ui.kt` the screens, `Updater.kt` the update check, `FinanceLogic.kt` and `Finance.kt` the accounts, movements, categories and keypad, `QuickAdd.kt` the quick entry and the classify sheet, `Notifier.kt` the alarms and the background checks, `Widget.kt` the home-screen widget.
 - `web/` review build. `logic.js` is the same rules in JavaScript.
 - `docs/vectors.json` shared test cases, run by both the Kotlin and the JavaScript tests. Regenerate with `docs/gen_vectors.py`.
 - `docs/CONTRACT.md` the rules in words. `docs/DECISIONS.md` why things are the way they are.
