@@ -6,6 +6,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -419,6 +425,8 @@ class MainActivity : FragmentActivity() {
             var soundsOn by remember { mutableStateOf(Store.soundsOn(appContext)) }
             var lastCur by remember { mutableStateOf(Store.lastCur(appContext)) }
             val crashReport = remember(crashTick) { CrashStore.load(appContext) }
+            // 1.23.0: the opening screen plays once per app start, then fades out over the app.
+            var splashDone by remember { mutableStateOf(false) }
             current = data
             fun apply(next: LedgerData) {
                 SoundLogic.forChange(data, next)?.let { Sounds.event(appContext, it) }
@@ -431,6 +439,7 @@ class MainActivity : FragmentActivity() {
                 Widgets.render(appContext)
                 thread { Notifier.evaluate(appContext, next, LocalDate.now()) }
             }
+            Box(Modifier.fillMaxSize()) {
             if (locked) {
                 val canBio = bioOn && bioAvailable()
                 androidx.compose.runtime.LaunchedEffect(canBio) { if (canBio) showBiometric() }
@@ -566,6 +575,13 @@ class MainActivity : FragmentActivity() {
                         current.people.firstOrNull { it.id == pid }?.let { whatsapp(it) }
                     },
                 )
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !splashDone,
+                exit = fadeOut(tween(200)),
+            ) {
+                SplashScreen(dark = darkNow, onDone = { splashDone = true })
+            }
             }
         }
     }

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="paper">#FBF8F2</color>
+    <!-- 1.23.0: the window and system-splash colour is exactly the app's own background, so the opening screen
+         starts on the colour that is already on screen. -->
+    <color name="paper">#FCF7F1</color>
 
     <!-- 1.21.0: the home-screen widget. A widget cannot read the app's own light/dark switch, so these follow the
          phone's night mode through values-night/colors.xml. Light values are Palette's. -->

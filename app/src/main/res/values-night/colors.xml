@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 1.23.0: the same paper colour the app draws, so a phone in dark mode does not flash light on the way in. -->
+    <color name="paper">#161310</color>
     <!-- 1.21.0: the widget in the phone's dark mode. Same tokens as the app's dark palette. -->
     <color name="widget_card">#1F1B17</color>
     <color name="widget_edge">#6B6154</color>

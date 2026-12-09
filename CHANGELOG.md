@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.23.0 (2026-12-09)
+
+- New: an opening screen for the app, "الغلاف بينفتح". The notebook rises into place, its cover swings open around the spine, «دفتر» and its red rule appear, and the thin rule at the bottom fills as the app gets ready. About a second and a quarter, then the home screen fades in.
+- The opening screen follows the app's own look setting: light paper in light, near-black in dark, so a phone in night mode does not flash cream.
+- On Android 12 and newer the system's own moment before the app draws is set to the same paper colour with no icon, so the app opens on one continuous surface instead of an icon, a flash and then the animation.
+- The wordmark on the opening screen is Amiri (SIL Open Font License, see docs/FONT-Amiri-OFL.txt). Every other word in the app is still Cairo.
+- Nothing saved changes shape, and the web review build has no opening screen.
+
 ## 1.22.0 (2026-12-09)
 
 - New: a quicker way to record an income or an expense. "إضافة سريعة" opens on the amount with the app's own calculator keypad already open under it, so a movement is: type the amount, tap a category chip if you want one, save. The full form stays one tap away behind "تفاصيل" at the top, for a transfer, a chosen time or a linked income.
