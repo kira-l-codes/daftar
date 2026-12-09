@@ -47,7 +47,7 @@ object DebtKind {
             GOT -> "سدّد لي $n"
             PAID -> "سدّدت " + (if (n.startsWith("ال")) "لل" + n.drop(2) else "ل$n")
             else -> null
-        }.trim()
+        }?.trim()
     }
 }
 
