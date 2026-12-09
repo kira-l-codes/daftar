@@ -84,7 +84,8 @@ class WidgetScreensTest {
         val line = view.findViewById<android.widget.TextView>(R.id.widget_line)
         val amount = view.findViewById<android.widget.TextView>(R.id.widget_amount)
         val footer = view.findViewById<android.widget.TextView>(R.id.widget_status)
-        org.junit.Assert.assertTrue("the footer is inside the card: ${footer.bottom} <= $h", footer.bottom <= h)
+        val slack = (4 * d).toInt()
+        org.junit.Assert.assertTrue("the footer keeps clear of the card edge: ${footer.bottom} <= ${h - slack}", footer.bottom <= h - slack)
         org.junit.Assert.assertTrue("the amount sits above the footer", amount.bottom <= footer.top)
         org.junit.Assert.assertTrue("the due line sits above the amount", line.bottom <= amount.top)
     }
