@@ -321,4 +321,15 @@ class NotifyTest {
         NotifyRun.checkUpdate(ctx, { release("9.0.0") }, "1.19.0")
         assertTrue(shown(ctx).isEmpty())
     }
+
+    @Test fun hourlyUpdateJobIsQuietWhileTheAppIsOpen() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        AppState.foreground = true
+        try {
+            NotifyRun.updateOnly(ctx)
+            assertTrue(shown(ctx).isEmpty())
+        } finally {
+            AppState.foreground = false
+        }
+    }
 }

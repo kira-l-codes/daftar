@@ -110,6 +110,14 @@ class NotifyWorker(context: Context, params: WorkerParameters) : Worker(context,
     }
 }
 
+/** Looks for a new Daftar version about every hour. Needs a network, nothing else. */
+class UpdateWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    override fun doWork(): Result {
+        NotifyRun.updateOnly(applicationContext)
+        return Result.success()
+    }
+}
+
 /** The background check, shared by the 3-hour job and the alarms. */
 object NotifyRun {
     fun scan(app: Context) {
@@ -130,7 +138,7 @@ object NotifyRun {
      */
     fun checkUpdate(
         app: Context,
-        fetch: () -> ReleaseInfo? = { UpdateClient.fetchLatest() },
+        fetch: () -> ReleaseInfo? = { UpdateClient.fetchLatestCached(app) },
         current: String = BuildConfig.VERSION_NAME,
     ) {
         if (!UpdateStore.auto(app)) return
@@ -138,6 +146,13 @@ object NotifyRun {
         if (!UpdateLogic.isNewer(info.version, current)) return
         val today = LocalDate.now()
         Notifier.evaluate(app, Store.load(app), today, listOf(Notify.updateAlert(info.version)), scan = false)
+    }
+
+    /** 1.19.3: the hourly job that only looks for a new version (not while the app is open, not between 22:00 and 08:00). */
+    fun updateOnly(app: Context) {
+        if (AppState.foreground) return
+        if (!Notify.awake(LocalDateTime.now().hour)) return
+        checkUpdate(app)
     }
 
     fun daily(app: Context) {
@@ -233,6 +248,7 @@ class DailyWorker(context: Context, params: WorkerParameters) : Worker(context, 
 object NotifyScheduler {
     private const val PERIODIC = "daftar-notify"
     private const val DAILY = "daftar-daily"
+    private const val UPDATE = "daftar-update"
 
     /** Call on every app start and whenever the settings change. */
     fun sync(context: Context) {
@@ -240,6 +256,10 @@ object NotifyScheduler {
         val wm = WorkManager.getInstance(context.applicationContext)
         val periodic = PeriodicWorkRequest.Builder(NotifyWorker::class.java, 3, TimeUnit.HOURS).build()
         wm.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic)
+        val hourly = PeriodicWorkRequest.Builder(UpdateWorker::class.java, 60, TimeUnit.MINUTES)
+            .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+            .build()
+        wm.enqueueUniquePeriodicWork(UPDATE, ExistingPeriodicWorkPolicy.KEEP, hourly)
         val s = Store.notifySettings(context.applicationContext)
         if (s.enabled(NType.DAILY)) {
             val now = LocalDateTime.now()

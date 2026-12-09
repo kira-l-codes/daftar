@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.3 (2026-12-09)
+
+- The notice about a new version of Daftar is checked about every hour instead of every 3 hours (a small background job of its own, needs internet only). It still stays quiet between 22:00 and 08:00 and while the app is open, and it follows the same two switches. The check sends GitHub the version it saw last time, so when nothing changed GitHub answers "not modified": almost no data or battery, and it does not count against GitHub's limit. The other notification checks (3-hour job, 09:00/13:00/18:00 alarms, evening reminder) are unchanged. Android, and HiOS on some phones, can still delay background jobs, so "about hourly" is not a guarantee.
+
 ## 1.19.2 (2026-12-09)
 
 - Fix: on phones with a bigger system font or display size the $ / ل.ل switch was cut off at the bottom of the amount panel. The amount panel now keeps a minimum height that grows with the font size, and the screen above the keypad scrolls when there is not enough room, so the switch is always whole. New tests draw the screen at 1.3x and 2x font size and check the switch stays inside the panel.

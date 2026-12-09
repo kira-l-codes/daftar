@@ -162,6 +162,33 @@ object UpdateStore {
 
 /** Talks to GitHub, downloads the APK, checks it, hands it to Android's installer. */
 object UpdateClient {
+    /**
+     * The background check (1.19.3): same call, but sends the saved ETag so GitHub answers "not modified" (304) when nothing changed.
+     * A 304 does not count against GitHub's limit for calls without a token, and costs almost no data or battery.
+     */
+    fun fetchLatestCached(context: Context): ReleaseInfo? {
+        val prefs = context.getSharedPreferences("daftar", Context.MODE_PRIVATE)
+        val etag = prefs.getString("upd.etag", null)
+        val body = prefs.getString("upd.body", null)
+        val c = URL(UpdateLogic.LATEST_URL).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10_000
+            c.readTimeout = 15_000
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            c.setRequestProperty("User-Agent", "Daftar/" + BuildConfig.VERSION_NAME)
+            if (etag != null && body != null) c.setRequestProperty("If-None-Match", etag)
+            val code = c.responseCode
+            if (code == 304 && body != null) return UpdateLogic.parseRelease(body)
+            if (code != 200) return null
+            val text = c.inputStream.bufferedReader().use { it.readText() }
+            val tag = c.getHeaderField("ETag")
+            if (tag != null) prefs.edit().putString("upd.etag", tag).putString("upd.body", text).apply()
+            return UpdateLogic.parseRelease(text)
+        } finally {
+            c.disconnect()
+        }
+    }
+
     fun fetchLatest(): ReleaseInfo? {
         val c = URL(UpdateLogic.LATEST_URL).openConnection() as HttpURLConnection
         try {
