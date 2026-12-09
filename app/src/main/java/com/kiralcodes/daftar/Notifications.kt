@@ -66,7 +66,7 @@ fun NotificationsScreen(
                 )
                 if (!exactOk) {
                     Spacer(Modifier.height(6.dp))
-                    Text("المنبّهات الدقيقة غير مسموحة: قد تتأخر الإشعارات دقائق (وستبقى تصل).", color = Palette.Muted, fontSize = 15.sp)
+                    Text("المنبّهات الدقيقة غير مسموحة: تذكير الدين بوقت محدد قد يتأخر دقائق، وباقي الإشعارات كذلك. ستصل كلها في النهاية.", color = Palette.Muted, fontSize = 15.sp)
                     Spacer(Modifier.height(10.dp))
                     InkButton("السماح بالمنبّهات الدقيقة", onExact, Modifier.fillMaxWidth(), filled = false)
                 }

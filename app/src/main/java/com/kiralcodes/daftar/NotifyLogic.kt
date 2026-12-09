@@ -49,8 +49,9 @@ object Notify {
     /**
      * Debts with a due date whose person still owes (or is owed) in that currency: one alert the day before, one on the day, one after it passed.
      * Only the stage that matches today is returned, so a phone that was off for a week does not get a pile of old reminders.
+     * A debt that carries a due time is left out until that minute is here, so its own alarm announces it (1.20.1).
      */
-    fun debts(data: LedgerData, today: LocalDate): List<Alert> {
+    fun debts(data: LedgerData, today: LocalDate, now: LocalDateTime = LocalDateTime.now()): List<Alert> {
         val out = ArrayList<Alert>()
         val seen = HashSet<String>()
         for (e in data.entries) {
@@ -62,6 +63,12 @@ object Notify {
                 days == 0 -> "d0"
                 days < 0 && days >= -LATE_DAYS -> "late"
                 else -> continue
+            }
+            // 1.20.1: a debt saved with a due time is announced at that minute by its own alarm. Until then it stays out of
+            // the list, so saving the debt (or any earlier check that day) cannot use up its one alert for the day.
+            if (stage == "d0") {
+                val at = Ledger.dueMoment(e)
+                if (at != null && at.isAfter(now)) continue
             }
             if (!seen.add(e.p + "|" + e.c.id + "|" + e.due)) continue
             val bal = Ledger.balance(data.entries, e.p, e.c)

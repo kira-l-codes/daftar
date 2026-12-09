@@ -71,13 +71,13 @@ object Notifier {
      * Looks at the debts and budgets (when [scan]) plus any [extra] alerts, shows what is new and remembers it.
      * The first scan on a phone only remembers, so enabling the feature does not announce old news.
      */
-    fun evaluate(context: Context, data: LedgerData, today: LocalDate, extra: List<Alert> = emptyList(), scan: Boolean = true) {
+    fun evaluate(context: Context, data: LedgerData, today: LocalDate, extra: List<Alert> = emptyList(), scan: Boolean = true, now: LocalDateTime = LocalDateTime.now()) {
         synchronized(lock) {
             val app = context.applicationContext
             val settings = Store.notifySettings(app)
             val seen = Notify.parseSeen(Store.notifySeen(app), today)
             val seeding = !Store.notifySeeded(app)
-            val candidates = (if (scan) Notify.debts(data, today) + Notify.budgets(data, today) else emptyList()) + extra
+            val candidates = (if (scan) Notify.debts(data, today, now) + Notify.budgets(data, today) else emptyList()) + extra
             val (show, mark) = Notify.decide(candidates, seen, settings, seeding)
             for (a in show) post(app, a, settings)
             if (mark.isNotEmpty()) Store.setNotifySeen(app, Notify.packSeen(Store.notifySeen(app), mark, today))
@@ -120,15 +120,23 @@ class UpdateWorker(context: Context, params: WorkerParameters) : Worker(context,
 
 /** The background check, shared by the 3-hour job and the alarms. */
 object NotifyRun {
-    fun scan(app: Context) {
+    /**
+     * [force] is set by the alarm of a debt that came due at a set time: that reminder has to arrive even when the app
+     * happens to be open at that minute (1.20.1). An ordinary background run still keeps out of the open screen's way.
+     */
+    fun scan(app: Context, force: Boolean = false, now: LocalDateTime = LocalDateTime.now()) {
         Store.setNotifyLastRun(app, System.currentTimeMillis())
-        if (AppState.foreground) return
-        if (!Notify.awake(LocalDateTime.now().hour)) return
-        val today = LocalDate.now()
+        if (!Notify.awake(now.hour)) return
+        val today = now.toLocalDate()
+        if (AppState.foreground) {
+            // The open screen owns the data: announce what is saved, but never write the ledger from here.
+            if (force) Notifier.evaluate(app, Store.load(app), today, now = now)
+            return
+        }
         val before = Store.load(app)
         val after = Recurrence.run(before, today)
         if (after !== before) Store.save(app, after)
-        Notifier.evaluate(app, after, today, listOfNotNull(Notify.recurringCreated(before, after)))
+        Notifier.evaluate(app, after, today, listOfNotNull(Notify.recurringCreated(before, after)), now = now)
         checkUpdate(app)
     }
 
@@ -222,7 +230,7 @@ class AlarmReceiver : android.content.BroadcastReceiver() {
         val result = goAsync()
         Thread {
             try {
-                if (kind == "daily") NotifyRun.daily(app) else NotifyRun.scan(app)
+                if (kind == "daily") NotifyRun.daily(app) else NotifyRun.scan(app, force = kind == "due")
             } finally {
                 try { AlarmScheduler.sync(app) } finally { result.finish() }
             }

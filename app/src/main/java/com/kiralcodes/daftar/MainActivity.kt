@@ -350,6 +350,9 @@ class MainActivity : FragmentActivity() {
         notifyUnrestricted = Notifier.unrestricted(applicationContext)
         notifyExactOk = AlarmScheduler.canExact(applicationContext)
         notifyLastRun = Store.notifyLastRun(applicationContext)
+        // 1.20.1: set the alarms again every time the app comes back. A phone that froze the app (HiOS) or a permission
+        // granted in the meantime then still has its next check set.
+        AlarmScheduler.sync(applicationContext)
         val snapshot = current
         thread { Notifier.evaluate(applicationContext, snapshot, LocalDate.now()) }
         // The daily worker may have saved a copy while the app was closed.

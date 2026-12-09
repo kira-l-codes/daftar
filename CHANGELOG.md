@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.1 (2026-12-09)
+
+- Fix: a debt saved with a due time was announced the moment it was saved ("دين يستحق اليوم") instead of at that time, and the alarm for the minute then had nothing left to say, so no notification arrived at the time. A debt with a time now stays quiet until its minute: saving it no longer uses up the day's one alert, and if the phone was asleep or the app stopped at that minute, the next background check announces it.
+- Fix: the reminder for a due time now also arrives while Daftar is open at that minute. Before, a background check stayed silent whenever the app was on screen.
+- The alarms are set again every time the app opens, and again when exact alarms are allowed in Android settings, so a phone that stopped the app in the background (HiOS) picks the next check up as soon as Daftar is opened.
+- The notifications page keeps its "المنبّهات الدقيقة غير مسموحة" line when Android withholds exact alarms, and now says what that means for a debt with a time.
+
 ## 1.20.0 (2026-12-09)
 
 - The optional due date on a debt can now carry a time as well. The same row takes the date on the right and the time on its left, and one "مسح" clears both. The time follows the 12/24-hour setting and is saved in 24 hours, like every other time in the app. A date without a time works exactly as before, so a debt can still be due "on the day".

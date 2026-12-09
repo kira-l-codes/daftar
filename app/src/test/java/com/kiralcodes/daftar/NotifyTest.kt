@@ -342,6 +342,64 @@ class NotifyTest {
         assertNull(Notify.dueAlarm(settled, now))
     }
 
+    // 1.20.1: the save (and any check before the minute) must not use up the alert of a debt that carries a time.
+
+    @Test fun aDebtWithATimeWaitsForThatMinute() {
+        val d = data(Entry("e1", "p2", Cur.USD, 3000, -1, "2026-12-08", "", due = "2026-12-08", dueTm = "14:10"))
+        // Saved at 14:05: nothing yet.
+        assertTrue(Notify.debts(d, today, LocalDateTime.of(2026, 12, 8, 14, 5)).isEmpty())
+        // At that minute the alert is there, once.
+        val at = Notify.debts(d, today, LocalDateTime.of(2026, 12, 8, 14, 10))
+        assertEquals(listOf("debt:d0:p2:usd:2026-12-08"), at.map { it.key })
+        // A phone that was asleep at 14:10 still hears about it at the next check that day.
+        assertEquals(1, Notify.debts(d, today, LocalDateTime.of(2026, 12, 8, 18, 0)).size)
+        // The next day it is the ordinary overdue reminder.
+        assertEquals(listOf("debt:late:p2:usd:2026-12-08"), Notify.debts(d, today.plusDays(1), LocalDateTime.of(2026, 12, 9, 9, 0)).map { it.key })
+    }
+
+    @Test fun aDateWithoutATimeIsAnnouncedByTheFirstCheckOfTheDay() {
+        val d = data(entry("e1", "p2", -1, 3000, "2026-12-08"))
+        assertEquals(1, Notify.debts(d, today, LocalDateTime.of(2026, 12, 8, 0, 30)).size)
+    }
+
+    @Test fun savingADebtWithATimeDoesNotUseUpItsAlert() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        UpdateStore.saveAuto(ctx, false)
+        val d = data(Entry("e1", "p2", Cur.USD, 3000, -1, "2026-12-08", "", due = "2026-12-08", dueTm = "14:10"))
+        Notifier.evaluate(ctx, d, today, now = LocalDateTime.of(2026, 12, 8, 14, 5))
+        assertTrue(shown(ctx).isEmpty())
+        Notifier.evaluate(ctx, d, today, now = LocalDateTime.of(2026, 12, 8, 14, 10))
+        assertEquals(1, shown(ctx).size)
+    }
+
+    @Test fun aDueReminderArrivesWhileTheAppIsOpen() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        UpdateStore.saveAuto(ctx, false)
+        val d = data(Entry("e1", "p2", Cur.USD, 3000, -1, "2026-12-08", "", due = "2026-12-08", dueTm = "13:55"))
+        Store.save(ctx, d)
+        Store.setNotifySeeded(ctx)
+        val now = LocalDateTime.of(2026, 12, 8, 14, 0)
+        AppState.foreground = true
+        try {
+            NotifyRun.scan(ctx, now = now)
+            assertTrue(shown(ctx).isEmpty())
+            NotifyRun.scan(ctx, force = true, now = now)
+            assertEquals(1, shown(ctx).size)
+        } finally {
+            AppState.foreground = false
+        }
+    }
+
+    @Test fun aMissedDueMinuteIsAnnouncedByTheNextBackgroundCheck() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        UpdateStore.saveAuto(ctx, false)
+        val d = data(Entry("e1", "p2", Cur.USD, 3000, -1, "2026-12-08", "", due = "2026-12-08", dueTm = "14:10"))
+        Store.save(ctx, d)
+        Store.setNotifySeeded(ctx)
+        NotifyRun.scan(ctx, now = LocalDateTime.of(2026, 12, 8, 15, 0))
+        assertEquals(1, shown(ctx).size)
+    }
+
     @Test fun hourlyUpdateJobIsQuietWhileTheAppIsOpen() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         AppState.foreground = true
