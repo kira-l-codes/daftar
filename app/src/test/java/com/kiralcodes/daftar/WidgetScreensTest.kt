@@ -61,6 +61,34 @@ class WidgetScreensTest {
         FileOutputStream(File(output, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /**
+     * The card has to fit a 4x2 cell, about 110dp tall on a phone's home screen, with the tallest wording it can hold
+     * (a lira amount with a long number, and an overdue line). RemoteViews cannot shrink text to fit, so this is measured.
+     */
+    @Test fun theCardFitsAFourByTwoCell() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val d = ctx.resources.displayMetrics.density
+        val w = (250 * d).toInt()
+        val h = (110 * d).toInt()
+        val tall = LedgerData(
+            listOf(Person("p2", "مكتبة الفلاح")),
+            listOf(Entry("e1", "p2", Cur.LBP, 47_000_000, -1, "2026-11-20", "", "2026-12-07")),
+        )
+        val parent = FrameLayout(ctx)
+        val view = Widgets.views(ctx, WidgetLogic.content(tall, today, now, lastCheck)).apply(ctx, parent)
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, w, h)
+        val line = view.findViewById<android.widget.TextView>(R.id.widget_line)
+        val amount = view.findViewById<android.widget.TextView>(R.id.widget_amount)
+        val footer = view.findViewById<android.widget.TextView>(R.id.widget_status)
+        org.junit.Assert.assertTrue("the footer is inside the card: ${footer.bottom} <= $h", footer.bottom <= h)
+        org.junit.Assert.assertTrue("the amount sits above the footer", amount.bottom <= footer.top)
+        org.junit.Assert.assertTrue("the due line sits above the amount", line.bottom <= amount.top)
+    }
+
     @Test fun widgetWithADebtDueToday() {
         shoot("160-widget", WidgetLogic.content(data, today, now, lastCheck))
     }
