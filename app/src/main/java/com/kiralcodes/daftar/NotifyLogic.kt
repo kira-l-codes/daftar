@@ -161,6 +161,15 @@ object Notify {
         return show to mark
     }
 
+    /**
+     * 1.20: the next moment a debt that carries both a date and a time comes due, so its reminder lands on that minute
+     * instead of the next scan. Null when nothing is due with a time ahead of [now].
+     */
+    fun dueAlarm(data: LedgerData, now: LocalDateTime): LocalDateTime? =
+        data.entries
+            .mapNotNull { e -> Ledger.dueMoment(e)?.takeIf { it.isAfter(now) && Ledger.balance(data.entries, e.p, e.c) != 0L } }
+            .minOrNull()
+
     /** Hours of the day when the alarm checks debts and budgets, so a due date is announced even if the background job was stopped. */
     val SCAN_HOURS = listOf(9, 13, 18)
 

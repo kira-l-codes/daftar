@@ -322,6 +322,26 @@ class NotifyTest {
         assertTrue(shown(ctx).isEmpty())
     }
 
+    @Test fun aDebtWithATimeSetsTheAlarmForThatMinute() {
+        val now = LocalDateTime.of(2026, 6, 1, 8, 0)
+        val data = LedgerData(
+            listOf(Person("a", "أحمد")),
+            listOf(
+                Entry("1", "a", Cur.USD, 500, 1, "2026-06-01", "", due = "2026-06-01", dueTm = "18:30"),
+                Entry("2", "a", Cur.USD, 500, 1, "2026-06-01", "", due = "2026-06-02", dueTm = "09:00"),
+            ),
+        )
+        assertEquals(LocalDateTime.of(2026, 6, 1, 18, 30), Notify.dueAlarm(data, now))
+        // Past today's time, the next one ahead is tomorrow's.
+        assertEquals(LocalDateTime.of(2026, 6, 2, 9, 0), Notify.dueAlarm(data, LocalDateTime.of(2026, 6, 1, 19, 0)))
+        // A date with no time stays on the ordinary scan and never sets this alarm.
+        val dayOnly = LedgerData(data.people, listOf(Entry("3", "a", Cur.USD, 500, 1, "2026-06-01", "", due = "2026-06-01")))
+        assertNull(Notify.dueAlarm(dayOnly, now))
+        // A person whose balance is settled wakes nothing.
+        val settled = LedgerData(data.people, data.entries + Entry("4", "a", Cur.USD, 1000, -1, "2026-06-01"))
+        assertNull(Notify.dueAlarm(settled, now))
+    }
+
     @Test fun hourlyUpdateJobIsQuietWhileTheAppIsOpen() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         AppState.foreground = true

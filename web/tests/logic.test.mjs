@@ -91,6 +91,26 @@ test("csv escapes quotes and keeps Western digits", () => {
   assert.match(L.csv(data), /"A ""B""",2026-12-01,usd,owed_to_me,1.50,"x,y"/);
 });
 
+test("validTime", () => {
+  assert.ok(L.validTime("00:00")); assert.ok(L.validTime("23:59"));
+  assert.ok(!L.validTime("24:00")); assert.ok(!L.validTime("9:30")); assert.ok(!L.validTime("")); assert.ok(!L.validTime(undefined));
+});
+
+test("a due time is kept only with a date and only when well formed", () => {
+  const raw = JSON.stringify({ v: 1, people: [{ id: "a", name: "أحمد" }], entries: [
+    { id: "1", p: "a", c: "usd", a: 100, s: 1, d: "2026-05-01", due: "2026-06-01", dueTm: "18:30" },
+    { id: "2", p: "a", c: "usd", a: 100, s: 1, d: "2026-05-01", due: "2026-06-01", dueTm: "25:99" },
+    { id: "3", p: "a", c: "usd", a: 100, s: 1, d: "2026-05-01", dueTm: "18:30" },
+  ] });
+  const d = L.decode(raw);
+  assert.deepEqual(d.entries.map(e => e.dueTm || ""), ["18:30", "", ""]);
+  assert.equal(L.statementRows(d.entries, "a", "usd")[0].dueTm, "18:30");
+  // A file written before 1.20 has no dueTm and reads exactly as before.
+  const old = L.decode(JSON.stringify({ v: 1, people: [{ id: "a", name: "أحمد" }], entries: [{ id: "1", p: "a", c: "usd", a: 100, s: 1, d: "2026-05-01", due: "2026-06-01" }] }));
+  assert.equal(old.entries[0].dueTm || "", "");
+  assert.equal(old.entries[0].due, "2026-06-01");
+});
+
 test("validDate", () => {
   assert.ok(L.validDate("2026-02-28")); assert.ok(L.validDate("2024-02-29"));
   assert.ok(!L.validDate("2026-02-29")); assert.ok(!L.validDate("26-1-1")); assert.ok(!L.validDate(""));

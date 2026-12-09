@@ -97,7 +97,7 @@ def statement_rows(entries, pid, cur):
     rows, run = [], 0
     for e in mine:
         run += e["s"] * e["a"]
-        rows.append({"d": e["d"], "n": e["n"], "a": e["a"], "s": e["s"], "run": run, "due": e.get("due", "")})
+        rows.append({"d": e["d"], "n": e["n"], "a": e["a"], "s": e["s"], "run": run, "due": e.get("due", ""), "dueTm": e.get("dueTm", "")})
     return rows
 
 def reminder(person, entries):
@@ -133,8 +133,14 @@ def scenario(rng, n_people, n_entries):
     for i in range(n_entries if people else 0):
         c = rng.choice(["usd", "lbp"])
         a = rng.choice([5, 150, 2500, 99999, 12345]) if c == "usd" else rng.choice([50000, 1500000, 250000, 7, 89500000])
-        entries.append({"id": f"e{i}", "p": rng.choice(people)["id"], "c": c, "a": a, "s": rng.choice([1, -1]),
-                        "d": f"2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}", "n": rng.choice(NOTES)})
+        e = {"id": f"e{i}", "p": rng.choice(people)["id"], "c": c, "a": a, "s": rng.choice([1, -1]),
+             "d": f"2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}", "n": rng.choice(NOTES)}
+        # 1.20: some rows carry a due date, and half of those a due time, so both clients are checked on the new field.
+        if rng.random() < 0.4:
+            e["due"] = f"2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"
+            if rng.random() < 0.5:
+                e["dueTm"] = f"{rng.randint(0, 23):02d}:{rng.randint(0, 59):02d}"
+        entries.append(e)
     return people, entries
 
 def build():

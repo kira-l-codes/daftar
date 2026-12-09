@@ -230,6 +230,29 @@ test("the statement dialog offers PDF and text", () => {
   assert.match($(w, "dlg").textContent, /نص للمشاركة/);
 });
 
+test("a due time saves with the entry and shows on the row", () => {
+  const w = open();
+  $(w, "add").click();
+  fill(w, "f-name", "سارة");
+  fill(w, "f-amount", "10");
+  fill(w, "f-due", "2026-12-20");
+  fill(w, "f-due-tm", "18:30");
+  submit(w);
+  assert.equal(stored(w).entries[0].dueTm, "18:30");
+  assert.match(w.document.querySelector(".entry .meta").textContent, /الاستحقاق: 2026-12-20 18:30/);
+});
+
+test("a due time without a date is refused", () => {
+  const w = open();
+  $(w, "add").click();
+  fill(w, "f-name", "سارة");
+  fill(w, "f-amount", "10");
+  fill(w, "f-due-tm", "18:30");
+  submit(w);
+  assert.match($(w, "err").textContent, /اختر تاريخ الاستحقاق أولاً/);
+  assert.equal(((stored(w) || {}).entries || []).length, 0);
+});
+
 test("a due date saves with the entry and shows on the row", () => {
   const w = open();
   $(w, "add").click();

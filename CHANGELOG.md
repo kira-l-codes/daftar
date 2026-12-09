@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.20.0 (2026-12-09)
+
+- The optional due date on a debt can now carry a time as well. The same row takes the date on the right and the time on its left, and one "مسح" clears both. The time follows the 12/24-hour setting and is saved in 24 hours, like every other time in the app. A date without a time works exactly as before, so a debt can still be due "on the day".
+- A debt saved with a due time gets its reminder at that minute instead of waiting for the 09:00, 13:00 or 18:00 check. Alerts still stay quiet between 22:00 and 08:00, so a time in those hours is announced at the first check after 08:00. The day-before and overdue reminders are unchanged, and the same debt is never announced twice in one day.
+- The due time now shows beside the due date on the person page, in the home "أقرب استحقاق" line, on the person cards and in the PDF statement.
+- Nothing saved changes shape. The new `dueTm` field is written only when a time is set: old backups restore exactly as before, and an older version of Daftar reading a new backup ignores the extra field. The web review build asks for the time too.
+
 ## 1.19.5 (2026-12-09)
 
 - The app now speaks clear standard Arabic instead of the Lebanese dialect, so the same words read naturally for any Arabic speaker. Examples: "بكرا" became "غداً", "ما في نتائج" became "لا توجد نتائج", "ما في نسخة احتياطية بعد" became "لا توجد نسخة احتياطية بعد", "جرّب فلتر تاني أو العملة التانية" became "جرّب فلتراً آخر أو العملة الأخرى", "رح تنحذف" became "ستُحذف", "هلق" became "الآن", "مش صحيح" became "غير صحيح".

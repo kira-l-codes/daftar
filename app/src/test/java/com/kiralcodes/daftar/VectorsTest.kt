@@ -81,7 +81,7 @@ class VectorsTest {
                 val want = st.getJSONArray(c.id).let { a ->
                     (0 until a.length()).map {
                         val o = a.getJSONObject(it)
-                        Ledger.StatementRow(o.getString("d"), o.getString("n"), o.getLong("a"), o.getInt("s"), o.getLong("run"), o.optString("due", ""))
+                        Ledger.StatementRow(o.getString("d"), o.getString("n"), o.getLong("a"), o.getInt("s"), o.getLong("run"), o.optString("due", ""), o.optString("dueTm", ""))
                     }
                 }
                 assertEquals("scenario $i statement ${c.id}", want, Ledger.statementRows(es, pid, c))

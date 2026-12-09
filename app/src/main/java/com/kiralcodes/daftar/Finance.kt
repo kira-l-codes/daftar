@@ -280,9 +280,16 @@ private fun BackspaceIcon() = Glyph(24.dp, D.OnSurface) { u, c, w ->
 }
 
 @Composable
-private fun CalendarIcon() = Glyph(18.dp, D.OnVariant) { u, c, w ->
+internal fun CalendarIcon(color: Color = D.OnVariant) = Glyph(18.dp, color) { u, c, w ->
     drawRoundRect(c, Offset(3.5f * u, 5f * u), Size(17f * u, 15f * u), CornerRadius(1.5f * u), style = Stroke(width = w))
     line(c, w, u, 3.5f, 10f, 20.5f, 10f); line(c, w, u, 8f, 3f, 8f, 7f); line(c, w, u, 16f, 3f, 16f, 7f)
+}
+
+/** 1.20: the clock beside a due time, drawn like the calendar so the two sit together in one row. */
+@Composable
+internal fun ClockIcon(color: Color = D.OnVariant) = Glyph(18.dp, color) { u, c, w ->
+    drawCircle(c, 8.6f * u, Offset(12f * u, 12f * u), style = Stroke(width = w))
+    line(c, w, u, 12f, 7.2f, 12f, 12.2f); line(c, w, u, 12f, 12.2f, 15.4f, 14f)
 }
 
 @Composable
@@ -787,7 +794,7 @@ private fun DebtsCard(data: LedgerData, now: LocalDate, onClick: () -> Unit) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(D.Surface).border(1.5.dp, D.Edge, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Label("أقرب استحقاق: " + who + " " + dueText(days), if (days < 0) D.Red else D.OnSurface, 13.sp, FontWeight.SemiBold, Modifier.weight(1f))
+                Label("أقرب استحقاق: " + who + " " + dueText(days) + (if (due.tm.isNotEmpty()) " · " + TimeFmt.show(due.tm) else ""), if (days < 0) D.Red else D.OnSurface, 13.sp, FontWeight.SemiBold, Modifier.weight(1f))
             }
         }
     }
@@ -1865,7 +1872,7 @@ internal fun GoalsScreen(data: LedgerData, onBack: () -> Unit, onOpen: (String) 
 private fun arabicMonthOf(iso: String): String = if (Ledger.validDate(iso)) monthLabelOf(LocalDate.parse(iso)) else iso
 
 /** Shows typed digits as HH:mm. */
-private object TimeTransform : androidx.compose.ui.text.input.VisualTransformation {
+internal object TimeTransform : androidx.compose.ui.text.input.VisualTransformation {
     override fun filter(text: androidx.compose.ui.text.AnnotatedString): androidx.compose.ui.text.input.TransformedText {
         val d = text.text
         val out = StringBuilder()

@@ -134,11 +134,14 @@
     return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
   }
 
+  /** 1.20: a due time, "HH:mm" in 24 hours. Anything else is read as no time. */
+  function validTime(t) { return typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
+
   /** A person's entries in one currency, oldest first, each with the running balance after it. */
   function statementRows(entries, pid, cur) {
     const mine = entries.filter(e => e.p === pid && e.c === cur).sort((a, b) => cmp(a.d, b.d) || cmp(a.id, b.id));
     let run = 0;
-    return mine.map(e => { run += e.s * e.a; return { d: e.d, n: e.n, a: e.a, s: e.s, run, due: e.due || "" }; });
+    return mine.map(e => { run += e.s * e.a; return { d: e.d, n: e.n, a: e.a, s: e.s, run, due: e.due || "", dueTm: e.dueTm || "" }; });
   }
 
   /** Amount with its currency mark, the way it reads in messages: "$320" or "1,500,000 ل.ل". */
@@ -220,7 +223,11 @@
       if (!Number.isInteger(e.a) || e.a <= 0 || (e.s !== 1 && e.s !== -1) || !validDate(e.d)) continue;
       const due = typeof e.due === "string" ? e.due : "";
       if (due && !validDate(due)) continue;
-      entries.push({ id: e.id, p: e.p, c: e.c, a: e.a, s: e.s, d: e.d, n: typeof e.n === "string" ? e.n.slice(0, 200) : "", due });
+      // 1.20: a due time rides along only when there is a due date and the time is well formed.
+      const dueTm = due && validTime(e.dueTm) ? e.dueTm : "";
+      const row = { id: e.id, p: e.p, c: e.c, a: e.a, s: e.s, d: e.d, n: typeof e.n === "string" ? e.n.slice(0, 200) : "", due };
+      if (dueTm) row.dueTm = dueTm;
+      entries.push(row);
     }
     return { people, entries };
   }
@@ -237,6 +244,6 @@
     return rows.join("\n") + "\n";
   }
 
-  const L = { CARRY, CURRENCIES, SYMBOL, formatAmount, parseAmount, balance, totals, order, closeBalance, validDate, validPin, newSalt, cleanTyping, groupTyping, statement, statementRows, money, reminderText, recentPeople, backupAgeText, decode, encode, csv };
+  const L = { CARRY, CURRENCIES, SYMBOL, formatAmount, parseAmount, balance, totals, order, closeBalance, validDate, validTime, validPin, newSalt, cleanTyping, groupTyping, statement, statementRows, money, reminderText, recentPeople, backupAgeText, decode, encode, csv };
   if (typeof module !== "undefined" && module.exports) module.exports = L; else root.Ledger = L;
 })(typeof window !== "undefined" ? window : globalThis);

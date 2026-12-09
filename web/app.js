@@ -86,7 +86,7 @@
     }).join("");
     const list = mine.filter(e => !ui.filter || e.c === ui.filter).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : a.id < b.id ? 1 : -1));
     const entries = list.map(e => `<li class="entry" data-eid="${e.id}"><div class="top"><span class="${e.s > 0 ? "pos" : "neg"}">${e.s > 0 ? "+" : "-"}${esc(money(e.a, e.c))}</span><span>${e.s > 0 ? "لي عنده" : "له عندي"}</span></div>
-      <div class="meta">${e.d}${e.due ? ` · <span class="${e.due < iso(now()) ? "neg" : ""}">الاستحقاق: ${e.due}</span>` : ""}${e.n ? " · " + esc(e.n) : ""}</div>
+      <div class="meta">${e.d}${e.due ? ` · <span class="${e.due < iso(now()) ? "neg" : ""}">الاستحقاق: ${e.due}${e.dueTm ? " " + e.dueTm : ""}</span>` : ""}${e.n ? " · " + esc(e.n) : ""}</div>
       <div class="acts"><button class="link" data-edit="${e.id}" type="button">تعديل</button><button class="link danger" data-del="${e.id}" type="button">حذف</button></div></li>`).join("");
     const settled = mine.length && L.CURRENCIES.every(c => L.balance(data.entries, p.id, c) === 0);
     return `<div class="bar"><button class="link" id="back" type="button">&#8594;  رجوع</button><span class="grow"></span><button class="link muted" id="rename" type="button">تعديل الاسم</button><button class="link danger" id="delperson" type="button">حذف</button></div>
@@ -106,7 +106,7 @@
       name: fixed ? fixed.name : "", dir: ex ? ex.s : (settleInit ? -Math.sign(settleInit[1]) : (ui.dir || 1)),
       cur: ex ? ex.c : (settleInit ? settleInit[0] : ui.cur || settings.lastCur || "usd"),
       amount: ex ? L.formatAmount(ex.a, ex.c).replace(/,/g, "") : (settleInit ? L.formatAmount(Math.abs(settleInit[1]), settleInit[0]).replace(/,/g, "") : ""),
-      date: ex ? ex.d : iso(now()), due: ex ? ex.due || "" : "", note: ex ? ex.n : "",
+      date: ex ? ex.d : iso(now()), due: ex ? ex.due || "" : "", dueTm: ex ? ex.dueTm || "" : "", note: ex ? ex.n : "",
     });
     const recent = L.recentPeople(data.people, data.entries, 4);
     return `<div class="bar"><button class="link" id="back" type="button">&#8594;  رجوع</button><span class="grow"></span>${!ex ? `<button class="link ${ui.settle ? "" : "muted"}" id="settle-toggle" type="button" style="color:${ui.settle ? "var(--ink)" : "var(--green)"}">${ui.settle ? "قيد عادي" : "تسديد سريع ⚡"}</button>` : ""}</div>
@@ -118,7 +118,7 @@
       <div class="field"><label for="f-name">الطرف المقابل (الاسم أو الحساب)</label><input id="f-name" value="${esc(d.name)}" ${fixed ? "readonly" : ""} maxlength="60" autocomplete="off" placeholder="اكتب اسم الشخص أو الجهة..."></div>
       ${!fixed && !ex && recent.length ? `<div class="chips" style="flex-wrap:wrap;margin:-4px 0 8px">${recent.map(id => `<button type="button" class="chip" data-recent="${id}">${esc(person(id).name)}</button>`).join("")}</div>` : ""}
       <div class="field"><label for="f-date">التاريخ</label><input id="f-date" type="date" value="${esc(d.date)}"></div>
-      <div class="field"><label for="f-due">تاريخ الاستحقاق (اختياري)</label><input id="f-due" type="date" value="${esc(d.due)}"></div>
+      <div class="field"><label for="f-due">تاريخ الاستحقاق (اختياري)</label><div class="row" style="margin:0;gap:10px"><input id="f-due" type="date" value="${esc(d.due)}"><input id="f-due-tm" type="time" value="${esc(d.dueTm)}" style="width:130px;flex:none" aria-label="وقت الاستحقاق"></div></div>
       <div class="field"><label for="f-note">البيان (اختياري)</label><input id="f-note" value="${esc(d.note)}" maxlength="200" autocomplete="off" placeholder="أدخل تفاصيل إضافية..."></div>
       <div class="err" id="err">${esc(ui.error)}</div>
       <button class="btn" id="save" type="submit">حفظ القيد</button></form>`;
@@ -150,7 +150,7 @@
 
   function statementPrint(p) {
     const rows = c => L.statementRows(data.entries, p.id, c).map(r =>
-      `<tr><td>${r.d}</td><td>${esc(r.n)}${r.due ? ` (استحقاق ${r.due})` : ""}</td><td class="${r.s > 0 ? "pos" : "neg"}">${r.s > 0 ? "+" : "-"}${esc(L.money(r.a, c))}</td><td>${esc(L.money(Math.abs(r.run), c))}</td></tr>`).join("");
+      `<tr><td>${r.d}</td><td>${esc(r.n)}${r.due ? ` (استحقاق ${r.due}${r.dueTm ? " " + r.dueTm : ""})` : ""}</td><td class="${r.s > 0 ? "pos" : "neg"}">${r.s > 0 ? "+" : "-"}${esc(L.money(r.a, c))}</td><td>${esc(L.money(Math.abs(r.run), c))}</td></tr>`).join("");
     const sections = L.CURRENCIES.filter(c => L.statementRows(data.entries, p.id, c).length).map(c => {
       const b = L.balance(data.entries, p.id, c);
       const bal = b === 0 ? "الرصيد: صفر (مسدّد)" : b > 0 ? "الرصيد: لي عنده " + L.money(b, c) : "الرصيد: له عندي " + L.money(-b, c);
@@ -246,7 +246,9 @@
     let p = ui.pid ? person(ui.pid) : data.people.find(x => x.name.trim().toLowerCase() === name.toLowerCase());
     if (!p) { p = { id: uid(), name }; data.people.push(p); }
     if (d.due && !L.validDate(d.due)) { ui.error = "تاريخ الاستحقاق غير صحيح"; return render(); }
-    const entry = { id: ui.eid || uid(), p: p.id, c: d.cur, a, s: d.dir, d: d.date, n: d.note.trim(), due: d.due || "" };
+    if (d.dueTm && !d.due) { ui.error = "اختر تاريخ الاستحقاق أولاً"; return render(); }
+    if (d.dueTm && !L.validTime(d.dueTm)) { ui.error = "وقت الاستحقاق غير صحيح"; return render(); }
+    const entry = { id: ui.eid || uid(), p: p.id, c: d.cur, a, s: d.dir, d: d.date, n: d.note.trim(), due: d.due || "", dueTm: d.due ? d.dueTm || "" : "" };
     data.entries = ui.eid ? data.entries.map(e => (e.id === ui.eid ? entry : e)) : data.entries.concat([entry]);
     if (!ui.eid) { settings.lastCur = d.cur; saveSettings(); }
     save();
@@ -318,7 +320,7 @@
       });
       if (!ui.eid && ui.route === "editor" && document.activeElement === document.body) amt.focus();
     }
-    bind("f-date", "date"); bind("f-due", "due"); bind("f-note", "note");
+    bind("f-date", "date"); bind("f-due", "due"); bind("f-due-tm", "dueTm"); bind("f-note", "note");
     all("[data-dir]", el => { d.dir = +el.dataset.dir; ui.error = ""; render(); });
     all("[data-c]", el => { d.cur = el.dataset.c; d.amount = L.cleanTyping(d.amount, d.cur); render(); });
     on("settle-toggle", () => { ui.settle = !ui.settle; ui.draft = null; render(); });

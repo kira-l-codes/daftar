@@ -90,6 +90,12 @@ class ScreenshotTest {
     @Test fun addEntry() { show(route = Route.Editor(null, null, 0)); shoot("07-add-entry") }
     @Test fun addEntryForPerson() { show(route = Route.Editor("p1", null, -1), cur = Cur.LBP); shoot("08-add-entry-person") }
     @Test fun editEntry() { show(route = Route.Editor("p1", "e1", 0)); shoot("09-edit-entry") }
+    // 1.20: the optional due date with a time beside it.
+    @Test fun addEntryWithDueTime() {
+        val withDue = LedgerData(people, entries + Entry("d1", "p1", Cur.USD, 5000, 1, "2026-11-28", "قرض بموعد", due = "2026-12-15", dueTm = "18:30"))
+        show(withDue, route = Route.Editor("p1", "d1", 0))
+        shoot("07b-add-entry-due-time")
+    }
     // The made-up people from the approved Stitch screen, for a side-by-side check of the home dashboard.
     private val designData = LedgerData(
         listOf(Person("t", "طارق"), Person("a", "عبد الرحمن"), Person("k", "خالد"), Person("f", "فهد")),

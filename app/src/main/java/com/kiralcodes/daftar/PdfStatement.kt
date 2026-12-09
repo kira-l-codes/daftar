@@ -63,7 +63,7 @@ object PdfStatement {
             y += ROW + 2f
             for (r in rows) {
                 ensure(ROW)
-                val label = r.d + (if (r.n.isNotEmpty()) "  " + r.n else "") + (if (r.due.isNotEmpty()) "  (استحقاق " + r.due + ")" else "")
+                val label = r.d + (if (r.n.isNotEmpty()) "  " + r.n else "") + (if (r.due.isNotEmpty()) "  (استحقاق " + r.due + (if (r.dueTm.isNotEmpty()) " " + r.dueTm else "") + ")" else "")
                 canvas.drawText(label, W - M, y, ink)
                 val signed = (if (r.s > 0) "+" else "-") + Ledger.money(r.a, cur)
                 canvas.drawText(signed, M + 118f, y, if (r.s > 0) green else red)

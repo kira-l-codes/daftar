@@ -3,6 +3,7 @@ package com.kiralcodes.daftar
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Locale
 
 /** The two currencies. Amounts are whole minor units: cents for dollars, lira for lira. They are never converted. */
@@ -26,6 +27,8 @@ data class Entry(
     val tm: String = "",
     /** What the user pressed (see [DebtKind]), empty for entries saved before 1.7. */
     val k: String = "",
+    /** 1.20: the time the debt is due, "HH:mm" in 24 hours, empty when only the day matters or the row is older. */
+    val dueTm: String = "",
 )
 
 /** The four debt actions. Lend and repay-by-me give s = 1 (his side grows or mine shrinks); borrow and paid-back-to-me give s = -1. The account always moves by -s*a. */
@@ -52,7 +55,7 @@ object DebtKind {
 }
 
 /** The next due date among open debts: who and when. */
-data class DueItem(val pid: String, val date: String)
+data class DueItem(val pid: String, val date: String, val tm: String = "")
 
 /** Everything the app keeps. The debts part (people, entries) is unchanged since 1.0; accounts, txs and cats arrived in 1.4. */
 data class LedgerData(
@@ -284,9 +287,14 @@ object Ledger {
         val ids = people.map { it.id }.toSet()
         return entries
             .filter { it.due.isNotEmpty() && validDate(it.due) && it.p in ids && balance(entries, it.p, it.c) != 0L }
-            .minWithOrNull(compareBy<Entry>({ it.due }, { it.p }))
-            ?.let { DueItem(it.p, it.due) }
+            .minWithOrNull(compareBy<Entry>({ it.due }, { it.dueTm }, { it.p }))
+            ?.let { DueItem(it.p, it.due, it.dueTm) }
     }
+
+    /** 1.20: the moment a debt comes due, date and time together, or null when it has no time (or a broken one). */
+    fun dueMoment(e: Entry): LocalDateTime? =
+        if (e.due.isEmpty() || e.dueTm.isEmpty() || !validDate(e.due) || !Finance.validTime(e.dueTm)) null
+        else runCatching { LocalDateTime.parse(e.due + "T" + e.dueTm) }.getOrNull()
 
     fun validDate(iso: String): Boolean {
         if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(iso)) return false
@@ -299,13 +307,13 @@ object Ledger {
     }
 
     /** One row of a printed statement: the entry plus the running balance right after it. */
-    data class StatementRow(val d: String, val n: String, val a: Long, val s: Int, val run: Long, val due: String)
+    data class StatementRow(val d: String, val n: String, val a: Long, val s: Int, val run: Long, val due: String, val dueTm: String = "")
 
     /** A person's entries in one currency, oldest first, each with the running balance after it. */
     fun statementRows(entries: List<Entry>, pid: String, cur: Cur): List<StatementRow> {
         val mine = entries.filter { it.p == pid && it.c == cur }.sortedWith(compareBy({ it.d }, { it.id }))
         var run = 0L
-        return mine.map { e -> run += e.s * e.a; StatementRow(e.d, e.n, e.a, e.s, run, e.due) }
+        return mine.map { e -> run += e.s * e.a; StatementRow(e.d, e.n, e.a, e.s, run, e.due, e.dueTm) }
     }
 
     /** The people with entries, most recent activity first, for the quick-add chips. */
@@ -388,6 +396,7 @@ object Ledger {
                 if (e.acc.isNotEmpty()) put("acc", e.acc)
                 if (e.tm.isNotEmpty()) put("tm", e.tm)
                 if (e.k.isNotEmpty()) put("k", e.k)
+                if (e.dueTm.isNotEmpty()) put("dueTm", e.dueTm)
             })
         }
         val accounts = JSONArray()
@@ -445,6 +454,7 @@ object Ledger {
                     Entry(
                         id, o.getString("p"), cur, a, s, d, o.optString("n", "").take(200), due,
                         o.optString("acc", "").take(60), o.optString("tm", "").takeIf { Finance.validTime(it) } ?: "", o.optString("k", "").takeIf { DebtKind.valid(it) } ?: "",
+                        if (due.isEmpty()) "" else o.optString("dueTm", "").takeIf { Finance.validTime(it) } ?: "",
                     ),
                 )
             }

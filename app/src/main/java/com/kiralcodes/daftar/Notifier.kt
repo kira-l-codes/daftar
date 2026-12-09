@@ -173,6 +173,7 @@ object NotifyRun {
 object AlarmScheduler {
     private const val SCAN = 71
     private const val DAILY = 72
+    private const val DUE = 73
 
     fun canExact(context: Context): Boolean {
         if (android.os.Build.VERSION.SDK_INT < 31) return true
@@ -201,6 +202,10 @@ object AlarmScheduler {
         val app = context.applicationContext
         val now = LocalDateTime.now()
         set(app, SCAN, "scan", Notify.nextScan(now))
+        // 1.20: a debt saved with a time gets its own alarm at that minute; the scan above stays as the safety net.
+        val dueAt = Notify.dueAlarm(Store.load(app), now)
+        if (dueAt != null) set(app, DUE, "due", dueAt)
+        else app.getSystemService(android.app.AlarmManager::class.java)?.cancel(pending(app, DUE, "due"))
         val s = Store.notifySettings(app)
         if (s.enabled(NType.DAILY)) {
             set(app, DAILY, "daily", Notify.nextAt(now, s.dailyMinutes))

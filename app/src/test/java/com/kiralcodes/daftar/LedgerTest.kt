@@ -31,6 +31,28 @@ class LedgerTest {
         assertEquals(LedgerData(), Ledger.decode(null))
     }
 
+    @Test fun dueTimeSurvivesTheBackupAndOldFilesStillRead() {
+        val withTime = Entry("1", "a", Cur.USD, 12000, 1, "2026-05-01", "قرض", due = "2026-06-01", dueTm = "18:30")
+        val data = LedgerData(listOf(a), listOf(withTime))
+        assertEquals(data, Ledger.decode(Ledger.encode(data)))
+        // A file written before 1.20 has no dueTm: the debt reads as due on the day only.
+        val old = """{"v":1,"people":[{"id":"a","name":"أحمد"}],"entries":[{"id":"1","p":"a","c":"usd","a":12000,"s":1,"d":"2026-05-01","due":"2026-06-01"}]}"""
+        assertEquals("", Ledger.decode(old)!!.entries.single().dueTm)
+        // A broken time, or a time with no date, is read as no time at all.
+        val broken = """{"v":1,"people":[{"id":"a","name":"أحمد"}],"entries":[
+            {"id":"1","p":"a","c":"usd","a":12000,"s":1,"d":"2026-05-01","due":"2026-06-01","dueTm":"25:99"},
+            {"id":"2","p":"a","c":"usd","a":500,"s":1,"d":"2026-05-02","dueTm":"18:30"}]}"""
+        assertEquals(listOf("", ""), Ledger.decode(broken)!!.entries.map { it.dueTm })
+        assertEquals(java.time.LocalDateTime.of(2026, 6, 1, 18, 30), Ledger.dueMoment(withTime))
+        assertNull(Ledger.dueMoment(Entry("2", "a", Cur.USD, 500, 1, "2026-06-01", "", due = "2026-06-01")))
+    }
+
+    @Test fun nextDueBreaksATieOnTheTime() {
+        val early = Entry("1", "a", Cur.USD, 100, 1, "2026-05-01", "", due = "2026-06-01", dueTm = "09:00")
+        val late = Entry("2", "a", Cur.USD, 100, 1, "2026-05-01", "", due = "2026-06-01", dueTm = "17:00")
+        assertEquals("09:00", Ledger.nextDue(listOf(a), listOf(late, early))!!.tm)
+    }
+
     @Test fun statementKeepsCurrenciesApart() {
         val text = Ledger.statement(a, listOf(e1, e2, e3), "2026-12-01")
         assertTrue(text.contains("الرصيد: لي عنده 100 $"))

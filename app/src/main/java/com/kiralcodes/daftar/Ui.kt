@@ -748,6 +748,8 @@ private fun EditorScreen(
     }
     var date by remember { mutableStateOf(existing?.let { LocalDate.parse(it.d) } ?: today()) }
     var due by remember { mutableStateOf<LocalDate?>(existing?.takeIf { it.due.isNotEmpty() }?.let { LocalDate.parse(it.due) }) }
+    // 1.20: the due time as typed digits ("1830"), empty when the debt is due on the day only.
+    var dueTime by remember { mutableStateOf(existing?.dueTm?.replace(":", "") ?: "") }
     var note by remember { mutableStateOf(existing?.n ?: "") }
     var error by remember { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
@@ -783,6 +785,10 @@ private fun EditorScreen(
         if (dir == 0) { error = "اختر: لي عنده أو له عندي"; return }
         val iso = date.toString()
         if (!Ledger.validDate(iso)) { error = "التاريخ غير صحيح"; return }
+        if (dueTime.isNotEmpty()) {
+            if (due == null) { error = "اختر تاريخ الاستحقاق أولاً"; return }
+            if (Finance.timeFromDigits(dueTime) == null) { error = "اكتب الوقت صح، مثلاً 18:30"; return }
+        }
         var people = data.people
         val pid: String
         if (fixedPerson != null) {
@@ -793,7 +799,10 @@ private fun EditorScreen(
         }
         val tm = existing?.tm ?: java.time.LocalTime.now().let { "%02d:%02d".format(it.hour, it.minute) }
         val accOk = acc.takeIf { a -> data.accounts.any { it.id == a } } ?: ""
-        val entry = Entry(existing?.id ?: newId(), pid, cur, minor, dir, iso, note.trim().take(200), due?.toString() ?: "", accOk, tm, kind)
+        val entry = Entry(
+            existing?.id ?: newId(), pid, cur, minor, dir, iso, note.trim().take(200), due?.toString() ?: "", accOk, tm, kind,
+            if (due != null) Finance.timeFromDigits(dueTime) ?: "" else "",
+        )
         val entries = if (existing != null) data.entries.map { if (it.id == existing.id) entry else it } else data.entries + entry
         if (existing == null) onLastCur(cur)
         onSave(data.copy(people = people, entries = entries), pid)
@@ -892,9 +901,48 @@ private fun EditorScreen(
         }
         Labeled("تاريخ الاستحقاق (اختياري)") {
             Boxed {
-                Row(Modifier.fillMaxWidth().clickable { pickingDue = true }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(due?.let { Plans.dmy(it.toString()) } ?: "اختر تاريخ الاستحقاق...", color = if (due != null) Palette.Ink else Palette.Muted, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                    if (due != null) Text("مسح", color = Palette.Red, fontSize = 14.sp, modifier = Modifier.clickable { due = null }.padding(6.dp))
+                // 1.20: the date on the right, the time on its left, and one "مسح" that clears both.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.weight(1f).clickable { pickingDue = true }.padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(due?.let { Plans.dmy(it.toString()) } ?: "اختر تاريخ الاستحقاق...", color = if (due != null) Palette.Ink else Palette.Muted, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                        CalendarIcon(Palette.Muted)
+                    }
+                    val timeCtx = androidx.compose.ui.platform.LocalContext.current
+                    if (TimeFmt.h12) {
+                        // 12-hour setting: the clock chip shows 6:30 م and opens the clock to change it.
+                        val shown = Finance.timeFromDigits(dueTime)
+                        Row(
+                            Modifier.testTag("due-time").clip(RoundedCornerShape(8.dp)).clickable {
+                                if (due == null) due = today()
+                                val h = shown?.substring(0, 2)?.toInt() ?: 12
+                                val m = shown?.substring(3)?.toInt() ?: 0
+                                android.app.TimePickerDialog(timeCtx, if (Theme.dark) android.R.style.Theme_Material_Dialog_Alert else 0, { _, hh, mm -> dueTime = "%02d%02d".format(hh, mm); error = "" }, h, m, false).show()
+                            }.padding(start = 6.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            ClockIcon(Palette.Muted)
+                            Text(if (shown != null) TimeFmt.show(shown) else "الوقت", color = if (shown != null) Palette.Ink else Palette.Muted, fontSize = 16.sp)
+                        }
+                    } else {
+                        // 24-hour setting: four digits, the same way the movement form asks for a time.
+                        Row(
+                            Modifier.padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            ClockIcon(Palette.Muted)
+                            Box(Modifier.width(58.dp)) {
+                                TextBox(dueTime, { dueTime = it.filter { ch -> ch in '0'..'9' }.take(4); error = "" }, "HH:mm", Modifier.fillMaxWidth().testTag("due-time"), keyboard = KeyboardType.Number, size = 16, transform = TimeTransform)
+                            }
+                        }
+                    }
+                    if (due != null || dueTime.isNotEmpty()) {
+                        Text(
+                            "مسح", color = Palette.Red, fontSize = 14.sp,
+                            modifier = Modifier.testTag("due-clear").clickable { due = null; dueTime = "" }.padding(start = 8.dp, top = 14.dp, bottom = 14.dp, end = 2.dp),
+                        )
+                    }
                 }
             }
         }

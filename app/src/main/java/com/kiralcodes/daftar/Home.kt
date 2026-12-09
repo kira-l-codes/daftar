@@ -292,7 +292,8 @@ private fun PersonCard(p: Person, entries: List<Entry>, cur: Cur, now: LocalDate
     val fill = when { settled -> CardPlain; b < 0 -> CardRed; cur == Cur.LBP -> CardAmber; else -> CardGreen }
     val tag = when { settled -> TagPlain; b < 0 -> TagRed; cur == Cur.LBP -> TagAmber; else -> TagGreen }
     val text = when { settled -> D.Ink; b < 0 -> D.Red; cur == Cur.LBP -> Theme.AmberText; else -> D.Green }
-    val due = entries.filter { it.p == p.id && it.due.isNotEmpty() && Ledger.validDate(it.due) && Ledger.balance(entries, p.id, it.c) != 0L }.minOfOrNull { it.due }
+    val dueEntry = entries.filter { it.p == p.id && it.due.isNotEmpty() && Ledger.validDate(it.due) && Ledger.balance(entries, p.id, it.c) != 0L }.minWithOrNull(compareBy({ it.due }, { it.dueTm }))
+    val due = dueEntry?.due
     Row(Modifier.fillMaxWidth().hard(fill).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(tag).border(2.dp, D.Edge, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
             Label(p.name.trim().take(1), if (settled) D.Ink else Color.White, 22.sp, FontWeight.ExtraBold)
@@ -308,7 +309,7 @@ private fun PersonCard(p: Person, entries: List<Entry>, cur: Cur, now: LocalDate
                 if (due != null && !settled) {
                     val days = (LocalDate.parse(due).toEpochDay() - now.toEpochDay()).toInt()
                     Box(Modifier.clip(RoundedCornerShape(4.dp)).background(CardAmber).border(1.5.dp, D.Edge, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                        Label(dueText(days), if (days < 0) D.Red else D.Ink, 12.sp, FontWeight.Bold)
+                        Label(dueText(days) + (if (dueEntry != null && dueEntry.dueTm.isNotEmpty()) " · " + TimeFmt.show(dueEntry.dueTm) else ""), if (days < 0) D.Red else D.Ink, 12.sp, FontWeight.Bold)
                     }
                 }
             }

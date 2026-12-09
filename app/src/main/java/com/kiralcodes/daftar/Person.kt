@@ -234,7 +234,7 @@ private fun EntryRow(e: Entry, accounts: List<Account>, today: () -> LocalDate, 
                     Label("ربط بحساب", D.OnSurface, 12.sp, FontWeight.SemiBold)
                 }
             }
-            if (e.due.isNotEmpty()) Label("الاستحقاق: " + arabicDate(e.due), if (e.due < today().toString()) D.Red else D.OnVariant, 12.sp)
+            if (e.due.isNotEmpty()) Label("الاستحقاق: " + arabicDate(e.due) + (if (e.dueTm.isNotEmpty()) " · " + TimeFmt.show(e.dueTm) else ""), if (e.due < today().toString()) D.Red else D.OnVariant, 12.sp)
         }
         Spacer(Modifier.width(8.dp))
         LtrText(signedAmount(e.s * e.a, e.c), tint, if (e.c == Cur.USD) 18.sp else 15.sp, FontWeight.SemiBold)

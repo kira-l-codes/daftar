@@ -418,6 +418,8 @@ class MainActivity : FragmentActivity() {
                 data = next
                 current = next
                 Store.save(appContext, next)
+                // A debt saved with a due time must set its alarm now, not at the next app start.
+                AlarmScheduler.sync(appContext)
                 thread { Notifier.evaluate(appContext, next, LocalDate.now()) }
             }
             if (locked) {

@@ -93,10 +93,13 @@ jobs:
           # 1.19.5: every screen's copy moved from the Lebanese dialect to standard Arabic. Only these twelve light screens still differ after the
           # earlier sets (the rest were already listed above); each one differs in its wording only, checked by eye against the new strings.
           wording = {"111-six-recurring.png", "14-updates.png", "19b-lock-wait.png", "30-finance-home.png", "31-finance-home-sheet.png", "32-finance-home-empty.png", "44-rate.png", "45-finance-home-no-rate.png", "60-home-debts-integrated.png", "73-search-no-results.png", "90-recurring.png", "91-recurring-empty.png"}
+          # 1.20.0: the optional due date on a debt gained a time beside it (a clock chip, or four digits in 24-hour mode)
+          # and one "مسح" that clears both. Only the screens that draw the debt form change.
+          duetime = {"07-add-entry.png", "08-add-entry-person.png", "09-edit-entry.png", "18-settle-entry.png", "62-add-debt.png"}
           alld = [f for f in both if h(f"{t}/before/{f}") != h(f"{t}/after/{f}")]
-          diff = [f for f in alld if f not in settings and f not in notifypage and f not in clock and f not in cats and f not in drawer and f not in addmove and f not in debts and f not in wording]
+          diff = [f for f in alld if f not in settings and f not in notifypage and f not in clock and f not in cats and f not in drawer and f not in addmove and f not in debts and f not in wording and f not in duetime]
           print(f"### Light screens: {len(both)} compared, {len(both) - len(alld)} identical, {len(alld) - len(diff)} changed as expected (account form, settings menu, clock digits), {len(diff)} other differences, {len(b - a)} only before, {len(a - b)} only after")
-          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "NOTIFY PAGE (1.18.2 status block)" if f in notifypage else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DRAWER (1.17.1 الفئات row)" if f in drawer else "ADD MOVEMENT (1.19.0 redesign)" if f in addmove else "DEBTS (1.19.4 search and wording)" if f in debts else "WORDING (1.19.5 standard Arabic)" if f in wording else "DIFF", f)
+          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "NOTIFY PAGE (1.18.2 status block)" if f in notifypage else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DRAWER (1.17.1 الفئات row)" if f in drawer else "ADD MOVEMENT (1.19.0 redesign)" if f in addmove else "DEBTS (1.19.4 search and wording)" if f in debts else "WORDING (1.19.5 standard Arabic)" if f in wording else "DUE TIME (1.20.0 debt form)" if f in duetime else "DIFF", f)
           for f in sorted(b - a): print("MISSING after", f)
           sys.exit(1 if diff or (b - a) or not both else 0)
           PY
