@@ -112,16 +112,26 @@ class WidgetTest {
         val view = Widgets.views(ctx, content(d, lastCheckMs = System.currentTimeMillis())).apply(ctx, FrameLayout(ctx))
         assertEquals("أحمد · اليوم · 18:30", view.findViewById<TextView>(R.id.widget_line).text.toString())
         assertEquals("لي عنده " + Ledger.money(5000, Cur.USD), view.findViewById<TextView>(R.id.widget_amount).text.toString())
-        assertEquals("استحقاقات اليوم: 1", view.findViewById<TextView>(R.id.widget_count).text.toString())
         assertEquals("09/12", view.findViewById<TextView>(R.id.widget_day).text.toString())
-        assertTrue(view.findViewById<TextView>(R.id.widget_status).text.toString().startsWith("آخر فحص "))
+        val footer = view.findViewById<TextView>(R.id.widget_status).text.toString()
+        assertTrue(footer.startsWith("استحقاقات اليوم: 1 · آخر فحص "))
     }
 
-    /** Nothing to say: the two lines that would be empty are hidden, so the card keeps its shape. */
+    /** Nothing to say: the amount line is hidden, so the card keeps its shape, and the footer says only what it knows. */
     @Test fun emptyLinesAreHidden() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val view = Widgets.views(ctx, content(LedgerData())).apply(ctx, FrameLayout(ctx))
         assertEquals(android.view.View.GONE, view.findViewById<TextView>(R.id.widget_amount).visibility)
-        assertEquals(android.view.View.GONE, view.findViewById<TextView>(R.id.widget_count).visibility)
+        assertEquals("لم يجرِ فحص بعد", view.findViewById<TextView>(R.id.widget_status).text.toString())
+    }
+
+    /** The footer joins what is due today and the last check, and drops whichever is missing. */
+    @Test fun theFooterCarriesTheCountAndTheLastCheck() {
+        val d = LedgerData(people, listOf(entry("e1", "p1", Cur.USD, 5000, 1, "2026-12-09")))
+        assertEquals("استحقاقات اليوم: 1 · لم يجرِ فحص بعد", content(d).footer)
+        assertEquals("لم يجرِ فحص بعد", content(LedgerData()).footer)
+        val later = LedgerData(people, listOf(entry("e1", "p1", Cur.USD, 5000, 1, "2026-12-12")))
+        val ms = LocalDateTime.of(2026, 12, 9, 15, 42).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals("آخر فحص 15:42", content(later, lastCheckMs = ms).footer)
     }
 }

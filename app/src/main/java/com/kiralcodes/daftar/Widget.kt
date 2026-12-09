@@ -33,7 +33,10 @@ data class WidgetContent(
     /** "آخر فحص 15:42", or "لم يجرِ فحص بعد". */
     val status: String = "",
     val hasDue: Boolean = false,
-)
+) {
+    /** The quiet line under the amount: what is due today and when the app last looked, whichever of them exists. */
+    val footer: String get() = listOf(count, status).filter { it.isNotEmpty() }.joinToString(" · ")
+}
 
 /**
  * The widget's rules. The nearest debt that still has money on it, how many are due today, and the time of the last
@@ -137,11 +140,9 @@ object Widgets {
         rv.setTextViewText(R.id.widget_line, c.line)
         rv.setTextViewText(R.id.widget_amount, c.amount)
         rv.setTextColor(R.id.widget_amount, app.getColor(if (c.owed) R.color.widget_green else R.color.widget_red))
-        rv.setTextViewText(R.id.widget_count, c.count)
-        rv.setTextViewText(R.id.widget_status, c.status)
-        // An empty line would still take its height: hide the ones that have nothing to say.
+        rv.setTextViewText(R.id.widget_status, c.footer)
+        // An empty amount would still take its height: hide it when there is nothing due.
         rv.setViewVisibility(R.id.widget_amount, if (c.amount.isEmpty()) View.GONE else View.VISIBLE)
-        rv.setViewVisibility(R.id.widget_count, if (c.count.isEmpty()) View.GONE else View.VISIBLE)
         return rv
     }
 }

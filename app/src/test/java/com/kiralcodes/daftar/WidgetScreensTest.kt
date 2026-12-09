@@ -82,7 +82,7 @@ class WidgetScreensTest {
 /** The widget in dark mode. Its colours come from values-night, since a widget cannot read the app's own switch. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi-night")
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-night-xxhdpi")
 class WidgetScreensDarkTest {
     private val output: File
         get() = File(System.getProperty("screens.dir") ?: "build/outputs/screens").apply { mkdirs() }
