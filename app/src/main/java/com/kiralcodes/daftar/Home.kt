@@ -328,8 +328,8 @@ internal fun CardHeader(title: String, trailing: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun CurToggle(cur: Cur, onCur: (Cur) -> Unit) {
-    Row(Modifier.hard(D.Surface).padding(2.dp)) {
+internal fun CurToggle(cur: Cur, modifier: Modifier = Modifier, onCur: (Cur) -> Unit) {
+    Row(modifier.hard(D.Surface).padding(2.dp)) {
         listOf(Cur.USD to "$", Cur.LBP to "ل.ل").forEach { (c, label) ->
             val on = c == cur
             Box(Modifier.clip(D.Cell).background(if (on) D.Ink else Color.Transparent).clickable { onCur(c) }.padding(horizontal = 10.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
@@ -365,7 +365,7 @@ internal fun ChartCard(data: LedgerData, cur: Cur, selected: String?, range: Cha
             if (onCur == null) CardHeader("تطور الرصيد (" + cur.symbol + ")") { chips() }
             else {
                 // Person screen: the title row carries the currency toggle, the period chips sit under it.
-                CardHeader("تطور الرصيد") { CurToggle(cur, onCur) }
+                CardHeader("تطور الرصيد") { CurToggle(cur, onCur = onCur) }
                 Spacer(Modifier.height(12.dp))
                 chips()
             }

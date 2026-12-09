@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.1 (2026-12-09)
+
+- Fix: on the expense screen the $ / ل.ل currency switch was squeezed out of the amount panel and could not be seen or tapped. The income-link row takes a row the income and transfer screens do not have, which left the panel too short for the big amount plus the switch. When the panel is short the amount now shrinks, so the switch always shows and taps. Income and transfer screens keep the large amount.
+
 ## 1.19.0 (2026-12-09)
 
 - The add and edit movement screen is redesigned. The amount sits in a large panel tinted by the type (green for income, red for expense, dark for transfer) with the calculator line and the currency switch inside it. The selected tab fills with its colour. A clear filled "حفظ" button sits in the top corner next to the title.

@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -1396,14 +1397,18 @@ internal fun TxEditor(
                 ) { Label(label, color, 15.sp, FontWeight.SemiBold) }
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).hard(accent.copy(alpha = 0.16f).compositeOver(D.Surface)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        // 1.19.1: the expense screen's income-link row leaves this panel short; when it is, the amount shrinks so the currency switch never clips out of view.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).hard(accent.copy(alpha = 0.16f).compositeOver(D.Surface)).padding(vertical = 8.dp).testTag("amount-panel"), contentAlignment = Alignment.Center) {
+            val tight = maxHeight < 150.dp
             val shown = Calc.display(expr)
-            LtrText(shown, accent, if (shown.length > 16) 30.sp else if (shown.length > 10) 40.sp else 56.sp, FontWeight.Bold)
-            if (Calc.hasOperator(expr)) {
-                Calc.minor(expr, cur)?.let { LtrText("= " + UiText.amount(it, cur), D.OnVariant, 15.sp, modifier = Modifier.padding(top = 2.dp)) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                LtrText(shown, accent, if (shown.length > 16) 30.sp else if (shown.length > 10) 40.sp else if (tight) 34.sp else 56.sp, FontWeight.Bold)
+                if (Calc.hasOperator(expr)) {
+                    Calc.minor(expr, cur)?.let { LtrText("= " + UiText.amount(it, cur), D.OnVariant, if (tight) 13.sp else 15.sp, modifier = Modifier.padding(top = 2.dp)) }
+                }
+                Spacer(Modifier.height(if (tight) 4.dp else 10.dp))
+                CurToggle(cur, Modifier.testTag("cur-toggle")) { cur = it }
             }
-            Spacer(Modifier.height(10.dp))
-            CurToggle(cur) { cur = it }
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (kind == TxKind.TRANSFER) {

@@ -3,6 +3,7 @@ package com.kiralcodes.daftar
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -173,6 +175,28 @@ class ScreenshotTest {
     @Test fun financeHomeSheet() { show(financeData, route = Route.Home, day = finDay, sheet = true); shoot("31-finance-home-sheet") }
     @Test fun financeHomeEmpty() { show(LedgerData(), route = Route.Home, day = finDay); shoot("32-finance-home-empty") }
     @Test fun addExpense() { show(financeData, route = Route.TxEdit(null, TxKind.EXPENSE), day = finDay); shoot("33-add-expense") }
+
+    // 1.19.1: the expense screen's income-link row squeezes the amount panel; the currency switch must stay fully inside it (it clipped out of view in 1.19.0).
+    @Test fun expenseKeepsCurrencySwitchInsidePanel() {
+        show(financeData, route = Route.TxEdit(null, TxKind.EXPENSE), day = finDay)
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        val panel = compose.onNodeWithTag("amount-panel").getBoundsInRoot()
+        val toggle = compose.onNodeWithTag("cur-toggle").getBoundsInRoot()
+        assertTrue("currency switch $toggle leaks out of amount panel $panel",
+            toggle.top >= panel.top && toggle.bottom <= panel.bottom && toggle.left >= panel.left && toggle.right <= panel.right)
+    }
+
+    @Test fun expenseWithOpenSumKeepsCurrencySwitchInsidePanel() {
+        show(financeData, route = Route.TxEdit(null, TxKind.EXPENSE), day = finDay)
+        listOf("1", "2", "0", "+", "3", "0").forEach { compose.onNodeWithText(it).performClick() }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        val panel = compose.onNodeWithTag("amount-panel").getBoundsInRoot()
+        val toggle = compose.onNodeWithTag("cur-toggle").getBoundsInRoot()
+        assertTrue("currency switch $toggle leaks out of amount panel $panel with a sum open",
+            toggle.top >= panel.top && toggle.bottom <= panel.bottom && toggle.left >= panel.left && toggle.right <= panel.right)
+    }
     @Test fun addIncome() { show(financeData, route = Route.TxEdit(null, TxKind.INCOME), day = finDay); shoot("34-add-income") }
     @Test fun addTransfer() { show(financeData, route = Route.TxEdit(null, TxKind.TRANSFER), day = finDay); shoot("35-add-transfer") }
     @Test fun editExpense() { show(financeData, route = Route.TxEdit("t6", TxKind.EXPENSE), day = finDay); shoot("36-edit-expense") }
