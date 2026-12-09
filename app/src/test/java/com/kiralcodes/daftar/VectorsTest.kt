@@ -17,7 +17,11 @@ class VectorsTest {
     private fun people(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it).let { o -> Person(o.getString("id"), o.getString("name")) } }
     private fun entries(a: JSONArray) = (0 until a.length()).map {
         val o = a.getJSONObject(it)
-        Entry(o.getString("id"), o.getString("p"), cur(o.getString("c")), o.getLong("a"), o.getInt("s"), o.getString("d"), o.getString("n"))
+        // 1.20: the vectors now carry due dates and due times, so the rows are built with them.
+        Entry(
+            o.getString("id"), o.getString("p"), cur(o.getString("c")), o.getLong("a"), o.getInt("s"), o.getString("d"), o.getString("n"),
+            o.optString("due", ""), "", "", "", o.optString("dueTm", ""),
+        )
     }
 
     @Test fun carryNoteMatches() = assertEquals(vectors.getString("carry"), Ledger.CARRY)
