@@ -94,11 +94,8 @@ class PeopleSearchTest {
         Theme.dark = false
         screen()
         // Khaled, Mahmoud and Al-Amin owe me (green rows), Majd is owed by me (red row).
-        val texts = compose.onAllNodes(hasText("عند", substring = true)).fetchSemanticsNodes().flatMap { n ->
-            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.map { it.text } ?: emptyList()
-        }
-        assertEquals(texts.toString(), 3, texts.count { it == "لي عنده" })
-        assertEquals(texts.toString(), 1, texts.count { it == "له عندي" })
+        assertEquals(3, compose.onAllNodes(hasText("لي عنده")).fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodes(hasText("له عندي")).fetchSemanticsNodes().size)
         shoot("200-people-light")
     }
 
