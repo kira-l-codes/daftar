@@ -90,10 +90,8 @@ class QuickAddScreensTest {
         // The card takes the keypad's place, so this state is taller than the entry alone: draw it on a phone tall enough
         // for the whole card, the way the approved screen shows it.
         org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h1000dp-xxhdpi")
-        show(Route.QuickAdd(TxKind.EXPENSE))
+        show(Route.QuickAdd(TxKind.EXPENSE, openCategoryCard = true))
         type("4", "5", "0", "0", "0")
-        compose.onNodeWithTag("quick-new-cat").performClick()
-        compose.mainClock.advanceTimeBy(500) // the card takes the keypad's place on the next frame
         compose.onNodeWithTag("newcat-name").performTextInput("بنزين")
         shoot("173-quick-add-new-category")
     }
