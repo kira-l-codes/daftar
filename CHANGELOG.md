@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.2 (2026-12-09)
+
+- Fix: on phones with a bigger system font or display size the $ / ل.ل switch was cut off at the bottom of the amount panel. The amount panel now keeps a minimum height that grows with the font size, and the screen above the keypad scrolls when there is not enough room, so the switch is always whole. New tests draw the screen at 1.3x and 2x font size and check the switch stays inside the panel.
+- The save button was shown twice (top corner and a wide key at the bottom). Only the one at the top stays. The wide bottom row is gone and its space goes to the screen above the keypad; "=" is now a normal key next to "+" and only works while a sum is open.
+
 ## 1.19.1 (2026-12-09)
 
 - Fix: on the expense screen the $ / ل.ل currency switch was squeezed out of the amount panel and could not be seen or tapped. The income-link row takes a row the income and transfer screens do not have, which left the panel too short for the big amount plus the switch. When the panel is short the amount now shrinks, so the switch always shows and taps. Income and transfer screens keep the large amount.

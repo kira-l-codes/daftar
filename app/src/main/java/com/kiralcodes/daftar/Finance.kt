@@ -44,6 +44,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -1286,7 +1289,7 @@ internal fun SmallChip(text: String, on: Boolean, icon: String? = null, onClick:
 
 @Composable
 private fun Key(k: String, modifier: Modifier, tint: Color = Color.Unspecified, onPress: () -> Unit) {
-    val op = k == "÷" || k == "×" || k == "-" || k == "+"
+    val op = k == "÷" || k == "×" || k == "-" || k == "+" || k == "="
     Box(
         modifier.height(50.dp).hard(if (op) tint.copy(alpha = 0.22f).compositeOver(D.Container) else Theme.Raised).clickable(onClick = onPress),
         contentAlignment = Alignment.Center,
@@ -1382,7 +1385,16 @@ internal fun TxEditor(
             }
         }
         Rule()
-        Row(Modifier.fillMaxWidth().padding(16.dp).hard(D.Low).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        // 1.19.2: everything between the header and the keypad scrolls when a big system font or display size leaves too little room; the amount panel keeps a minimum height so the currency switch never clips.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val avail = maxHeight
+        var topH by remember { mutableIntStateOf(0) }
+        var botH by remember { mutableIntStateOf(0) }
+        val dens = LocalDensity.current
+        val minPanel = (120f * dens.fontScale.coerceAtLeast(1f) + 20f).dp
+        val panelH = with(dens) { maxOf(minPanel, avail - (topH + botH).toDp()) }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Row(Modifier.onSizeChanged { topH = it.height }.fillMaxWidth().padding(16.dp).hard(D.Low).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             listOf(TxKind.INCOME to "دخل", TxKind.EXPENSE to "مصروف", TxKind.TRANSFER to "تحويل").forEach { (k, label) ->
                 val on = k == kind
                 val fill = when (k) { TxKind.EXPENSE, TxKind.GOAL -> D.Red; TxKind.INCOME -> D.Green; TxKind.TRANSFER -> D.Ink }
@@ -1398,7 +1410,7 @@ internal fun TxEditor(
             }
         }
         // 1.19.1: the expense screen's income-link row leaves this panel short; when it is, the amount shrinks so the currency switch never clips out of view.
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).hard(accent.copy(alpha = 0.16f).compositeOver(D.Surface)).padding(vertical = 8.dp).testTag("amount-panel"), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.height(panelH).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).hard(accent.copy(alpha = 0.16f).compositeOver(D.Surface)).padding(vertical = 8.dp).testTag("amount-panel"), contentAlignment = Alignment.Center) {
             val tight = maxHeight < 150.dp
             val shown = Calc.display(expr)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -1410,7 +1422,7 @@ internal fun TxEditor(
                 CurToggle(cur, Modifier.testTag("cur-toggle")) { cur = it }
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.onSizeChanged { botH = it.height }.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (kind == TxKind.TRANSFER) {
                 PickBox("من: " + accLabel(acc), Modifier.fillMaxWidth()) { pickAcc = 1 }
                 Box(Modifier.fillMaxWidth().clickable { val t = acc; acc = to; to = t }, contentAlignment = Alignment.Center) { SwapIcon() }
@@ -1452,16 +1464,23 @@ internal fun TxEditor(
             }
             if (error.isNotEmpty()) Label(error, D.Red, 14.sp)
         }
+        }
+        }
         Rule()
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(Modifier.fillMaxWidth().background(D.Low).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(listOf("7", "8", "9", "÷"), listOf("4", "5", "6", "×"), listOf("1", "2", "3", "-"), listOf(".", "0", "⌫", "+")).forEach { row ->
+                // 1.19.2: no wide bottom row; "=" is a normal key next to "+", and only works while a sum is open (the top button saves).
+                listOf(listOf("7", "8", "9", "÷"), listOf("4", "5", "6", "×"), listOf("1", "2", "3", "-")).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { k -> Key(k, Modifier.weight(1f), accent) { expr = Calc.press(expr, k); error = "" } }
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(48.dp).hard(accent, radius = 10.dp).clickable { ok() }.testTag("key-equals"), contentAlignment = Alignment.Center) {
-                    Text(if (Calc.hasOperator(expr)) "=" else "حفظ", color = Theme.OnAccent, fontFamily = Display, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(".", "0", "⌫").forEach { k -> Key(k, Modifier.weight(1f), accent) { expr = Calc.press(expr, k); error = "" } }
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Key("+", Modifier.weight(1f), accent) { expr = Calc.press(expr, "+"); error = "" }
+                        Key("=", Modifier.weight(1f).testTag("key-equals"), accent) { if (Calc.hasOperator(expr)) ok() }
+                    }
                 }
             }
         }

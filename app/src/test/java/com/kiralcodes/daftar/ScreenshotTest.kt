@@ -1,7 +1,10 @@
 package com.kiralcodes.daftar
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -66,14 +69,16 @@ class ScreenshotTest {
         d: LedgerData = data, route: Route = Route.Debts, cur: Cur? = null,
         restore: LedgerData? = null, updates: UpdateUiState = UpdateUiState(), opens: Int = 0,
         day: LocalDate = LocalDate.of(2026, 12, 1), sheet: Boolean = false, drawer: Boolean = false,
-        filter: TxFilter = TxFilter(), filterSheet: Boolean = false,
+        filter: TxFilter = TxFilter(), filterSheet: Boolean = false, fontScale: Float = 0f,
     ) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
+            CompositionLocalProvider(LocalDensity provides if (fontScale > 0f) Density(LocalDensity.current.density, fontScale) else LocalDensity.current) {
             DaftarScreen(
                 data = d, onChange = {}, today = { day }, initialRoute = route, initialSheet = sheet, initialDrawer = drawer, initialCur = cur, initialFilter = filter, initialFilterSheet = filterSheet,
                 restorePreview = restore, updates = updates, currentVersion = "1.0.0", opens = opens,
             )
+            }
         }
     }
 
@@ -197,6 +202,24 @@ class ScreenshotTest {
         assertTrue("currency switch $toggle leaks out of amount panel $panel with a sum open",
             toggle.top >= panel.top && toggle.bottom <= panel.bottom && toggle.left >= panel.left && toggle.right <= panel.right)
     }
+
+    // 1.19.2: Kira's phone has a bigger system font than the CI renders; the switch must stay inside the amount panel at big font sizes too.
+    private fun assertSwitchInside(tag: String) {
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        val panel = compose.onNodeWithTag("amount-panel").getBoundsInRoot()
+        val toggle = compose.onNodeWithTag("cur-toggle").getBoundsInRoot()
+        assertTrue("$tag: currency switch $toggle leaks out of amount panel $panel",
+            toggle.top >= panel.top && toggle.bottom <= panel.bottom && toggle.left >= panel.left && toggle.right <= panel.right)
+    }
+    @Test fun expenseFont13() { show(financeData, route = Route.TxEdit(null, TxKind.EXPENSE), day = finDay, fontScale = 1.3f); assertSwitchInside("font 1.3"); shoot("37-add-expense-font-1.3") }
+    @Test fun expenseFont20() { show(financeData, route = Route.TxEdit(null, TxKind.EXPENSE), day = finDay, fontScale = 2.0f); assertSwitchInside("font 2.0"); shoot("38-add-expense-font-2.0") }
+    @Test fun expenseFont13OpenSum() {
+        show(financeData, route = Route.TxEdit(null, TxKind.EXPENSE), day = finDay, fontScale = 1.3f)
+        listOf("1", "2", "0", "+", "3", "0").forEach { compose.onNodeWithText(it).performClick() }
+        assertSwitchInside("font 1.3 with a sum"); shoot("39-add-expense-font-1.3-sum")
+    }
+    @Test fun transferFont20() { show(financeData, route = Route.TxEdit(null, TxKind.TRANSFER), day = finDay, fontScale = 2.0f); assertSwitchInside("transfer font 2.0"); shoot("40-add-transfer-font-2.0") }
     @Test fun addIncome() { show(financeData, route = Route.TxEdit(null, TxKind.INCOME), day = finDay); shoot("34-add-income") }
     @Test fun addTransfer() { show(financeData, route = Route.TxEdit(null, TxKind.TRANSFER), day = finDay); shoot("35-add-transfer") }
     @Test fun editExpense() { show(financeData, route = Route.TxEdit("t6", TxKind.EXPENSE), day = finDay); shoot("36-edit-expense") }
