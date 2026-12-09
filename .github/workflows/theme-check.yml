@@ -96,10 +96,14 @@ jobs:
           # 1.20.0: the optional due date on a debt gained a time beside it (a clock chip, or four digits in 24-hour mode)
           # and one "مسح" that clears both. Only the screens that draw the debt form change.
           duetime = {"07-add-entry.png", "08-add-entry-person.png", "09-edit-entry.png", "18-settle-entry.png", "62-add-debt.png"}
+          # 1.22.0: a movement with no category now shows a one-tap "صنّف" button in the movements list, which opens the classify
+          # sheet. Only the screens that draw that list change: the movements, goal, debt and search lists, the six-month and heavy
+          # lists, and the 12-hour list.
+          quick = {"40-all-movements.png", "58-movements-goal.png", "64-movements-with-debts.png", "71-search-results.png", "72-search-filter-sheet.png", "73-search-no-results.png", "74-search-debts.png", "101-six-movements.png", "116-heavy-movements.png", "190-time12-movements.png"}
           alld = [f for f in both if h(f"{t}/before/{f}") != h(f"{t}/after/{f}")]
-          diff = [f for f in alld if f not in settings and f not in notifypage and f not in clock and f not in cats and f not in drawer and f not in addmove and f not in debts and f not in wording and f not in duetime]
+          diff = [f for f in alld if f not in settings and f not in notifypage and f not in clock and f not in cats and f not in drawer and f not in addmove and f not in debts and f not in wording and f not in duetime and f not in quick]
           print(f"### Light screens: {len(both)} compared, {len(both) - len(alld)} identical, {len(alld) - len(diff)} changed as expected (account form, settings menu, clock digits), {len(diff)} other differences, {len(b - a)} only before, {len(a - b)} only after")
-          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "NOTIFY PAGE (1.18.2 status block)" if f in notifypage else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DRAWER (1.17.1 الفئات row)" if f in drawer else "ADD MOVEMENT (1.19.0 redesign)" if f in addmove else "DEBTS (1.19.4 search and wording)" if f in debts else "WORDING (1.19.5 standard Arabic)" if f in wording else "DUE TIME (1.20.0 debt form)" if f in duetime else "DIFF", f)
+          for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "NOTIFY PAGE (1.18.2 status block)" if f in notifypage else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DRAWER (1.17.1 الفئات row)" if f in drawer else "ADD MOVEMENT (1.19.0 redesign)" if f in addmove else "DEBTS (1.19.4 search and wording)" if f in debts else "WORDING (1.19.5 standard Arabic)" if f in wording else "DUE TIME (1.20.0 debt form)" if f in duetime else "QUICK (1.22.0 classify button)" if f in quick else "DIFF", f)
           for f in sorted(b - a): print("MISSING after", f)
           sys.exit(1 if diff or (b - a) or not both else 0)
           PY
