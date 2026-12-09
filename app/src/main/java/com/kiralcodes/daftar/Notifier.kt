@@ -332,10 +332,18 @@ class AlarmReceiver : android.content.BroadcastReceiver() {
     }
 }
 
-/** After a restart, an app update or a clock change Android forgets alarms: set them (and the jobs) again. */
+/**
+ * After a restart, an app update, a clock change or a change to the phone's own alarm clock Android forgets alarms: set
+ * them (and the jobs) again.
+ *
+ * 1.21.0: it now also catches up, the same as a widget refresh does. Every one of these moments means the app is running,
+ * and a debt that came due while the phone had the app frozen would otherwise wait for the next alarm.
+ */
 class RescheduleReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        NotifyScheduler.sync(context.applicationContext)
+        val app = context.applicationContext
+        NotifyScheduler.sync(app)
+        Widgets.run(app)
     }
 }
 
@@ -356,6 +364,8 @@ class WakeReceiver : android.content.BroadcastReceiver() {
             try {
                 AlarmScheduler.sync(app)
                 NotifyRun.catchUp(app)
+                // 1.21.0: the widget shows when the app last looked, so it is redrawn after a catch-up.
+                Widgets.render(app)
             } catch (e: Exception) {
                 // A catch-up that fails must never break the unlock.
             } finally {

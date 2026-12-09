@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="paper">#FBF8F2</color>
+
+    <!-- 1.21.0: the home-screen widget. A widget cannot read the app's own light/dark switch, so these follow the
+         phone's night mode through values-night/colors.xml. Light values are Palette's. -->
+    <color name="widget_card">#FAF3EC</color>
+    <color name="widget_edge">#1A1713</color>
+    <color name="widget_ink">#1A1713</color>
+    <color name="widget_muted">#6F665A</color>
+    <color name="widget_green">#4D6540</color>
+    <color name="widget_red">#A23C2B</color>
 </resources>

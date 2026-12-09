@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.21.0 (2026-12-09)
+
+- New: a home-screen widget. It shows the nearest debt that has a date, in the app's own words ("أحمد · اليوم · 18:30", or "متأخر 2 يوم" in red), the amount and which way it goes ("لي عنده $50" in green, "له عندي" in red), how many debts are due today, and a small line with the time Daftar last checked. Tapping it opens the app. Nothing is stored for it: every draw reads the ledger on the phone, so it can never show an old balance, and it sends nothing anywhere.
+- The widget is also a way back into the alarm, which is why it exists. Every time Android refreshes it (about every half hour while it sits on the home screen) Daftar sets its alarms again and says what came due while the phone had it frozen. HiOS takes the alarms away from a frozen app, and a widget refresh is one of the few moments the system still hands it a turn.
+- New: Daftar also wakes when the phone's own alarm clock changes (an alarm set or cleared), and after a restart, an update, a time change or a time zone change it now catches up on what came due instead of only setting the alarms again.
+- The widget follows the phone's light or dark look, and uses the app's paper colours and Cairo font. It has no switch of its own: the app's in-app look setting cannot reach a widget, so the phone's night mode decides.
+- Where the limit still is, in plain words: a refresh is a chance, not a promise. If HiOS freezes Daftar completely, the widget keeps showing the last thing the app knew until the phone lets it run again. The line at the bottom ("آخر فحص 15:42") is there so a phone that is holding the app back is visible instead of silent.
+- Nothing saved changes shape, and the web review build has no widget: it is an Android surface.
+
 ## 1.20.2 (2026-12-09)
 
 - New: the first unlock after the phone froze the app sets the alarms again and says what came due while Daftar was frozen. HiOS (TECNO, Infinix, itel) freezes a background app and takes its alarms away without telling it, which is why a reminder set for a minute could stay silent until Daftar itself was opened. It now arrives at the next unlock: late, but not lost. No permission is involved, and an unlock never runs the update check, so it costs nothing on the network.

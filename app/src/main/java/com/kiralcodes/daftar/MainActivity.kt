@@ -355,6 +355,8 @@ class MainActivity : FragmentActivity() {
         // 1.20.1: set the alarms again every time the app comes back. A phone that froze the app (HiOS) or a permission
         // granted in the meantime then still has its next check set.
         AlarmScheduler.sync(applicationContext)
+        // 1.21.0: the widget follows the ledger, so it is redrawn whenever the app comes back.
+        Widgets.render(applicationContext)
         val snapshot = current
         thread { Notifier.evaluate(applicationContext, snapshot, LocalDate.now()) }
         // The daily worker may have saved a copy while the app was closed.
@@ -425,6 +427,8 @@ class MainActivity : FragmentActivity() {
                 Store.save(appContext, next)
                 // A debt saved with a due time must set its alarm now, not at the next app start.
                 AlarmScheduler.sync(appContext)
+                // 1.21.0: the widget shows the nearest due debt, so a save or a delete changes it now.
+                Widgets.render(appContext)
                 thread { Notifier.evaluate(appContext, next, LocalDate.now()) }
             }
             if (locked) {

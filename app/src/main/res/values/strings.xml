@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">دفتر</string>
+    <!-- 1.21.0: the line the widget picker shows under the preview. -->
+    <string name="widget_description">أقرب دين مستحق، وعدد استحقاقات اليوم، من دفتر.</string>
 </resources>

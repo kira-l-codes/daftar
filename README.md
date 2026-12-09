@@ -14,6 +14,7 @@ A simple Arabic ledger for tracking who owes you and who you owe. Android app, w
 - Backup to Google Drive (hidden app folder, one-time link, daily automatic copy (only the latest 7 are kept), "back up now", restore on a new phone, safety copy before every restore). Privacy policy: https://kira-l-codes.github.io/privacy.html
 - Backup to a JSON file, restore from one (with a preview), export all entries as CSV. The home screen shows a red line when a backup is overdue.
 - Optional app lock: a PIN (4-8 digits, stored as a salted hash) or the fingerprint. Off by default.
+- Home-screen widget (1.21.0): the nearest debt with its date and time, the amount and which way it goes, how many debts are due today, and the time Daftar last checked. Its refresh also sets the alarms again and catches up on what came due while the phone had the app frozen (HiOS does that to a background app).
 - Local crash reports: if the app crashes, a screen in its own process offers to share a small technical report by hand (error type and its place in the code, app and Android versions, phone model; never amounts or names). The saved report also sits in the settings under "تقرير الأعطال". Nothing is sent by itself; no new permissions.
 - Single user, all data stays on the phone. No accounts, ads or analytics.
 - Checks GitHub Releases for a newer version every time the app opens and installs it in place.
@@ -24,7 +25,7 @@ A simple Arabic ledger for tracking who owes you and who you owe. Android app, w
 
 ## Layout
 
-- `app/` Android app. `LedgerLogic.kt` holds the rules, `Ui.kt` the screens, `Updater.kt` the update check, `FinanceLogic.kt` and `Finance.kt` the accounts, movements, categories and keypad.
+- `app/` Android app. `LedgerLogic.kt` holds the rules, `Ui.kt` the screens, `Updater.kt` the update check, `FinanceLogic.kt` and `Finance.kt` the accounts, movements, categories and keypad, `Notifier.kt` the alarms and the background checks, `Widget.kt` the home-screen widget.
 - `web/` review build. `logic.js` is the same rules in JavaScript.
 - `docs/vectors.json` shared test cases, run by both the Kotlin and the JavaScript tests. Regenerate with `docs/gen_vectors.py`.
 - `docs/CONTRACT.md` the rules in words. `docs/DECISIONS.md` why things are the way they are.

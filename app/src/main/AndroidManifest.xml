@@ -45,7 +45,24 @@
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+                <!-- 1.21.0: the phone's own alarm clock changed (an alarm was set or cleared). One more moment the
+                     system hands a frozen app a turn: set our alarms again and catch up. No permission needed. -->
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
             </intent-filter>
+        </receiver>
+
+        <!-- 1.21.0: the home-screen widget. Its refresh is also a wake-up: it sets the alarms again and says what
+             came due while the phone had the app frozen (HiOS takes a frozen app's alarms away). -->
+        <receiver
+            android:name=".DaftarWidget"
+            android:exported="false"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_daftar_info" />
         </receiver>
 
         <!-- 1.20.2: the first unlock after the system froze the app: set the alarms again and say what came due meanwhile. -->
