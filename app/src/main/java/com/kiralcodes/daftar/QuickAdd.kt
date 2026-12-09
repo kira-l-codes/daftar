@@ -139,7 +139,7 @@ internal fun QuickAddScreen(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text("إضافة سريعة", color = D.OnSurface, fontFamily = Display, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                 }
-                Box(Modifier.width(58.dp), contentAlignment = Alignment.CenterEnd) {
+                Box(Modifier.width(70.dp), contentAlignment = Alignment.CenterEnd) {
                     // The full editor stays one tap away: it is the only place for a transfer, a chosen time or a linked income.
                     Box(Modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).clickable { onDetails() }.testTag("quick-details").padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                         Label("تفاصيل", D.OnVariant, 13.sp, FontWeight.Bold)
@@ -164,7 +164,12 @@ internal fun QuickAddScreen(
                 ) {
                     val shown = Calc.display(expr)
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        LtrText(shown, accent, if (shown.length > 16) 30.sp else if (shown.length > 10) 40.sp else 48.sp, FontWeight.Bold)
+                        val big = if (shown.length > 16) 30 else if (shown.length > 10) 40 else 48
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LtrText(shown, accent, big.sp, FontWeight.Bold)
+                            // The currency sits beside the amount, as the approved screen draws it.
+                            Label(if (cur == Cur.USD) "$" else "ل.ل", accent, (big * 0.45f).sp, FontWeight.Bold)
+                        }
                         if (Calc.hasOperator(expr)) {
                             Calc.minor(expr, cur)?.let { LtrText("= " + UiText.amount(it, cur), D.OnVariant, 14.sp, modifier = Modifier.padding(top = 2.dp)) }
                         }
