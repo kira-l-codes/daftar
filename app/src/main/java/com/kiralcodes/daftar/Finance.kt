@@ -1407,7 +1407,7 @@ internal fun TxEditor(
         }
         // 1.19.1: the expense screen's income-link row leaves this panel short; when it is, the amount shrinks so the currency switch never clips out of view.
         BoxWithConstraints(Modifier.height(panelH).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).hard(accent.copy(alpha = 0.16f).compositeOver(D.Surface)).padding(vertical = 8.dp).testTag("amount-panel"), contentAlignment = Alignment.Center) {
-            val tight = maxHeight < 150.dp
+            val tight = maxHeight < (150f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
             val shown = Calc.display(expr)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 LtrText(shown, accent, if (shown.length > 16) 30.sp else if (shown.length > 10) 40.sp else if (tight) 34.sp else 56.sp, FontWeight.Bold)
