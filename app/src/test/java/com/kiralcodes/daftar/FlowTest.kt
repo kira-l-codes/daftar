@@ -175,6 +175,16 @@ class FlowTest {
 
     private val twoAccounts = LedgerData(accounts = listOf(Account("a1", "كاش", 10000, 0), Account("a2", "Whish", 5000, 0)))
 
+    @Test fun saveButtonWorksOutAnOpenSumAndSaves() {
+        launch(twoAccounts, Route.Home)
+        compose.onNodeWithTag("add-record").performClick()
+        compose.onAllNodesWithText("مصروف").onLast().performClick()
+        listOf("1", "2", "0", "+", "3", "0").forEach { compose.onNodeWithText(it).performClick() }
+        compose.onNodeWithTag("save-record").performClick()
+        compose.waitForIdle()
+        assertEquals(15000L, saved!!.txs.single().a)
+    }
+
     @Test fun addingAnExpenseFromTheNewHomeMovesTheAccountBalance() {
         launch(twoAccounts, Route.Home)
         compose.onNodeWithTag("add-record").performClick()

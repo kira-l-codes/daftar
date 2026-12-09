@@ -1289,7 +1289,7 @@ internal fun SmallChip(text: String, on: Boolean, icon: String? = null, onClick:
 
 @Composable
 private fun Key(k: String, modifier: Modifier, tint: Color = Color.Unspecified, onPress: () -> Unit) {
-    val op = k == "÷" || k == "×" || k == "-" || k == "+" || k == "="
+    val op = k == "÷" || k == "×" || k == "-" || k == "+"
     Box(
         modifier.height(50.dp).hard(if (op) tint.copy(alpha = 0.22f).compositeOver(D.Container) else Theme.Raised).clickable(onClick = onPress),
         contentAlignment = Alignment.Center,
@@ -1356,12 +1356,8 @@ internal fun TxEditor(
         onSave(next)
     }
 
-    fun ok() {
-        if (Calc.hasOperator(expr)) {
-            val m = Calc.minor(expr, cur)
-            if (m == null) error = "اكتب مبلغاً صحيحاً." else { expr = Calc.fromMinor(m, cur); error = "" }
-        } else commit()
-    }
+    // 1.19.2: the save button evaluates an open sum (the panel shows its running result) and saves that amount.
+    fun ok() = commit()
 
     fun accLabel(id: String): String = accounts.firstOrNull { it.id == id }?.let { a ->
         val b = Finance.balance(data, a.id, cur)
@@ -1469,17 +1465,10 @@ internal fun TxEditor(
         Rule()
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(Modifier.fillMaxWidth().background(D.Low).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // 1.19.2: no wide bottom row; "=" is a normal key next to "+", and only works while a sum is open (the top button saves).
-                listOf(listOf("7", "8", "9", "÷"), listOf("4", "5", "6", "×"), listOf("1", "2", "3", "-")).forEach { row ->
+                // 1.19.2: no wide bottom row and no "=" key: the top save button works out an open sum (120+30) and saves it.
+                listOf(listOf("7", "8", "9", "÷"), listOf("4", "5", "6", "×"), listOf("1", "2", "3", "-"), listOf(".", "0", "⌫", "+")).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { k -> Key(k, Modifier.weight(1f), accent) { expr = Calc.press(expr, k); error = "" } }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(".", "0", "⌫").forEach { k -> Key(k, Modifier.weight(1f), accent) { expr = Calc.press(expr, k); error = "" } }
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Key("+", Modifier.weight(1f), accent) { expr = Calc.press(expr, "+"); error = "" }
-                        Key("=", Modifier.weight(1f).testTag("key-equals"), accent) { if (Calc.hasOperator(expr)) ok() }
                     }
                 }
             }

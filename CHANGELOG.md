@@ -3,7 +3,7 @@
 ## 1.19.2 (2026-12-09)
 
 - Fix: on phones with a bigger system font or display size the $ / ل.ل switch was cut off at the bottom of the amount panel. The amount panel now keeps a minimum height that grows with the font size, and the screen above the keypad scrolls when there is not enough room, so the switch is always whole. New tests draw the screen at 1.3x and 2x font size and check the switch stays inside the panel.
-- The save button was shown twice (top corner and a wide key at the bottom). Only the one at the top stays. The wide bottom row is gone and its space goes to the screen above the keypad; "=" is now a normal key next to "+" and only works while a sum is open.
+- The save button was shown twice (top corner and a wide key at the bottom). Only the one at the top stays, and the wide bottom row is gone, so the freed space goes to the screen above the keypad. There is no "=" key: with a sum open (for example 120+30) the panel shows the running result and the top "حفظ" button works it out and saves it.
 
 ## 1.19.1 (2026-12-09)
 
