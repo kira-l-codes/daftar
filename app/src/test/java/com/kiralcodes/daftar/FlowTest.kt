@@ -179,10 +179,10 @@ class FlowTest {
         launch(twoAccounts, Route.Home)
         compose.onNodeWithTag("add-record").performClick()
         compose.onAllNodesWithText("مصروف").onLast().performClick()
-        listOf("1", "2", "0", "+", "3", "0").forEach { compose.onNodeWithText(it).performClick() }
+        listOf("1", "0", "+", "5").forEach { compose.onNodeWithText(it).performClick() }
         compose.onNodeWithTag("save-record").performClick()
         compose.waitForIdle()
-        assertEquals(15000L, saved!!.txs.single().a)
+        assertEquals(1500L, saved!!.txs.single().a)
     }
 
     @Test fun addingAnExpenseFromTheNewHomeMovesTheAccountBalance() {
