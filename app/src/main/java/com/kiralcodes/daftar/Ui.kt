@@ -395,7 +395,6 @@ fun DaftarScreen(
                             onChange = onChange,
                             onOpen = { id ->
                                 txListBack = Route.Menu
-                                initialFilter = txListFilter
                                 txListFilter = TxFilter(label = id)
                                 route = Route.TxList
                             },

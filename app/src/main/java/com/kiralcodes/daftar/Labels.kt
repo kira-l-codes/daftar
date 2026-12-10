@@ -242,7 +242,7 @@ internal fun TagRow(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) { Label(label, D.OnVariant, 12.sp) }
             applied.forEach { t -> TagTab(t, on = true, onRemove = { onToggle(t.id) }) }
-            AddTagTab(open) { open = !open }
+            AddTagTab(open, onClick = { open = !open })
         }
         if (open) {
             Column(Modifier.fillMaxWidth().hard(D.Low).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
