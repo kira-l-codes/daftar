@@ -659,20 +659,24 @@ internal fun FinanceHome(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                DrawerItem("الرئيسية", "home", on = true) { drawer = false }
-                DrawerItem("الحركات", "bills") { drawer = false; onAllTx() }
-                DrawerItem("الميزانيات", "wallet") { drawer = false; onBudgets() }
-                DrawerItem("الأهداف", "flag") { drawer = false; onGoals() }
-                DrawerItem("المتكررة", "transfer") { drawer = false; onRecurring() }
-                DrawerItem("مسار الدخل", "wallet") { drawer = false; onTrail() }
-                DrawerItem("الديون", "money") { drawer = false; onDebts() }
-                DrawerItem("التقارير", "chart") { drawer = false; onReports() }
-                DrawerItem("الإحصائيات", "chart") { drawer = false; onStats() }
-                DrawerItem("الفئات", "star") { drawer = false; onCategories() }
-                DrawerItem("الوسوم", "tag") { drawer = false; onLabels() }
-                DrawerItem("الإيصالات", "bills") { drawer = false; onReceipts() }
-                DrawerItem("سعر الصرف", "transfer") { drawer = false; onRate() }
-                DrawerItem("الإعدادات", "fees") { drawer = false; onMenu() }
+                // The entries scroll under the fixed header: on a 720x1600 phone (360x800 dp) fourteen rows
+                // run past the bottom, and a drawer that ends at «الوسوم» leaves the rest unreachable.
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp).testTag("drawer-items")) {
+                    DrawerItem("الرئيسية", "home", on = true) { drawer = false }
+                    DrawerItem("الحركات", "bills") { drawer = false; onAllTx() }
+                    DrawerItem("الإيصالات", "bills") { drawer = false; onReceipts() }
+                    DrawerItem("الميزانيات", "wallet") { drawer = false; onBudgets() }
+                    DrawerItem("الأهداف", "flag") { drawer = false; onGoals() }
+                    DrawerItem("المتكررة", "transfer") { drawer = false; onRecurring() }
+                    DrawerItem("مسار الدخل", "wallet") { drawer = false; onTrail() }
+                    DrawerItem("الديون", "money") { drawer = false; onDebts() }
+                    DrawerItem("التقارير", "chart") { drawer = false; onReports() }
+                    DrawerItem("الإحصائيات", "chart") { drawer = false; onStats() }
+                    DrawerItem("الفئات", "star") { drawer = false; onCategories() }
+                    DrawerItem("الوسوم", "tag") { drawer = false; onLabels() }
+                    DrawerItem("سعر الصرف", "transfer") { drawer = false; onRate() }
+                    DrawerItem("الإعدادات", "fees") { drawer = false; onMenu() }
+                }
             }
         }
     }

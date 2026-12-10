@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.1 (2026-12-10)
+
+- Fix: the side drawer could not be scrolled, so on a 720x1600 phone the list stopped at «الوسوم» and everything under it, «الإيصالات» included, could not be reached at all. The entries now scroll under the drawer's fixed header, and every one of them opens.
+- «الإيصالات» moved up beside «الحركات», where it belongs with the movements and where it is on screen without scrolling. The rest of the order is unchanged: الرئيسية، الحركات، الإيصالات، الميزانيات، الأهداف، المتكررة، مسار الدخل، الديون، التقارير، الإحصائيات، الفئات، الوسوم، سعر الصرف، الإعدادات.
+- Nothing else changes: no saved data, no ledger shape, no backup.
+
 ## 1.25.0 (2026-12-10)
 
 - New: receipts ("الإيصالات"). A movement can carry a photo of its receipt or a screenshot of a transfer, up to three, so the proof of what was paid sits with the record and is one tap away when someone disputes an amount.
