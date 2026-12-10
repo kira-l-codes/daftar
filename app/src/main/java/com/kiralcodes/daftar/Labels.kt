@@ -354,7 +354,8 @@ internal fun LabelsScreen(
                                     )
                                 }
                                 .clickable { onOpen(t.id) }.testTag("tag-card-" + t.id)
-                                .padding(start = 14.dp, end = 22.dp, top = 12.dp, bottom = 12.dp),
+                                // The colour strip sits on the leading edge, so the text starts clear of it.
+                                .padding(start = 24.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
