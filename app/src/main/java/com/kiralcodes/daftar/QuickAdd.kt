@@ -80,6 +80,7 @@ internal fun QuickAddScreen(
     var cur by remember { mutableStateOf(lastCur ?: Cur.USD) }
     var cat by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var labels by remember { mutableStateOf(emptyList<String>()) }
     var date by remember { mutableStateOf(today()) }
     var acc by remember {
         mutableStateOf(
@@ -119,6 +120,7 @@ internal fun QuickAddScreen(
         val now = LocalTime.now()
         val tx = Tx(
             newId(), kind, acc, "", cur, minor!!, cat, date.toString(), note.trim(), "%02d:%02d".format(now.hour, now.minute),
+            labels = labels,
         )
         onLastCur(cur)
         val next = data.copy(txs = data.txs + tx)
@@ -207,6 +209,15 @@ internal fun QuickAddScreen(
                         Label("الفئة: " + Cats.name(cat, data.cats), D.OnVariant, 12.sp, modifier = Modifier.testTag("quick-cat"))
                     }
                 }
+                // 1.24.0: quick add keeps one row of tags, and only once the user actually has some.
+                if (data.labels.isNotEmpty()) TagRow(
+                    data, labels,
+                    onToggle = { id -> labels = if (id in labels) labels - id else labels + id },
+                    onCreate = { name, col ->
+                        val (next, tag) = Tags.add(data, name, col, newId)
+                        if (tag != null) { onChangeData(next); labels = labels + tag.id }
+                    },
+                )
                 Row(Modifier.fillMaxWidth().height(48.dp).hard(D.Low).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NoteGlyph()
                     TextBox(note, { note = it.take(200) }, "ملاحظة (اختياري)", Modifier.weight(1f).testTag("quick-note"), size = 15)

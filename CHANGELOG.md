@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.24.0 (2026-12-10)
+
+- New: tags ("الوسوم"). A movement can carry a short label like عيد, سفر or بيت. A tag is not a category: the movement keeps its category and its account, and the tag cuts across them, so "كم صرفت في العيد" is one tap even when the money went through four categories.
+- New: the movements list carries the tags as paper tabs above the list. Tapping a tag filters to it, tapping it again clears it, and a small control beside the tabs groups the list by tag instead of by week. The active tag also shows as one of the applied filters, so a filtered list always says why it is short.
+- New: "الوسوم" in the side drawer. Every tag with how many movements carry it and what it cost this month, a tag made in place (name and one of six paper colours), a tag renamed or recoloured in place, and a tap on a card opens that tag's movements. Deleting a tag takes it off its movements and deletes none of them, and the confirmation says so.
+- New: the movement form and the quick entry have a tag row under the categories. Tags already on the movement show with an x, "+ وسم" opens the rest, and a new tag can be made there without leaving the form; a tag made that way is saved at once, so the next movement can use it too.
+- New: the filter sheet has a "الوسوم" section, so a tag can be combined with a date range, an account, a category or an amount.
+- Every screen follows the app's own look: light paper and near-black, six tag colours picked for both.
+- Nothing saved changes shape for an older version: tags live in a new `labels` list and each movement's `lbl`, and a file without them reads as a file with no tags. The web review build has no tags.
+
 ## 1.23.0 (2026-12-09)
 
 - New: an opening screen for the app, "الغلاف بينفتح". The notebook rises into place, its cover swings open around the spine, «دفتر» and its red rule appear, and the thin rule at the bottom fills as the app gets ready. About a second and a quarter, then the home screen fades in.

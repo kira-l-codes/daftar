@@ -164,6 +164,8 @@ sealed interface Route {
     data object Notifications : Route
     data object Crash : Route
     data class Categories(val income: Boolean = false, val open: String = "") : Route
+    /** 1.24.0: the labels (وسوم) screen. */
+    data object Labels : Route
     data class CategoryEdit(val id: String?, val income: Boolean, val parent: String = "") : Route
 }
 
@@ -263,6 +265,9 @@ fun DaftarScreen(
     var reportsBack by remember { mutableStateOf<Route>(Route.Menu) }
     var menuBack by remember { mutableStateOf<Route>(Route.Home) }
     var txBack by remember { mutableStateOf<Route>(Route.Home) }
+    var txListBack by remember { mutableStateOf<Route>(Route.Home) }
+    // 1.24.0: the all-movements screen can open already filtered by a tag; that filter lives here, not in the argument.
+    var txListFilter by remember { mutableStateOf(initialFilter) }
     /** A goal movement opens its goal; any other movement opens the editor. */
     fun openTx(id: String): Route {
         if (id.startsWith(Finance.DEBT_PREFIX)) {
@@ -289,6 +294,7 @@ fun DaftarScreen(
             is Route.TrailDetail -> Route.Trail
             Route.Updates, Route.Notifications, Route.Crash -> Route.Menu
             is Route.Categories -> Route.Menu
+            is Route.Labels -> Route.Menu
             is Route.CategoryEdit -> back2(r)
             Route.Menu -> menuBack
             is Route.TxEdit, is Route.QuickAdd -> txBack
@@ -312,7 +318,7 @@ fun DaftarScreen(
                             data = data, today = today,
                             onAccount = { id -> if (id == null) { accBack = Route.Home; route = Route.AccountEdit(null) } else route = Route.AccountView(id) },
                             onTx = { txBack = Route.Home; route = openTx(it) },
-                            onAllTx = { route = Route.TxList },
+                            onAllTx = { txListBack = Route.Home; txListFilter = initialFilter; route = Route.TxList },
                             onDebts = { route = Route.Debts },
                             // 1.22.0: income and expense open the quick entry; a transfer still needs the full form.
                             onAdd = { k -> txBack = Route.Home; route = if (k == TxKind.TRANSFER) Route.TxEdit(null, k) else Route.QuickAdd(k) },
@@ -322,6 +328,7 @@ fun DaftarScreen(
                             onRate = { rateBack = Route.Home; route = Route.Rate },
                             onBudgets = { route = Route.Budgets }, onGoals = { route = Route.Goals }, onRecurring = { route = Route.Recurring }, onTrail = { route = Route.Trail },
                             onCategories = { route = Route.Categories() },
+                            onLabels = { route = Route.Labels },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
                             onUpdate = { route = Route.Updates },
                             onLater = { dismissedOpen = opens },
@@ -376,10 +383,22 @@ fun DaftarScreen(
                         )
                         Route.Rate -> RateScreen(data = data, onBack = { route = rateBack }, onSave = { next -> onChange(next); route = rateBack })
                         Route.TxList -> TxListScreen(
-                            data = data, today = today, onBack = { route = Route.Home },
+                            data = data, today = today, onBack = { route = txListBack },
                             onTx = { txBack = Route.TxList; route = openTx(it) },
-                            initialFilter = initialFilter, initialSheet = initialFilterSheet,
+                            initialFilter = txListFilter, initialSheet = initialFilterSheet,
                             onChange = onChange, newId = newId,
+                            onLabels = { route = Route.Labels },
+                        )
+                        Route.Labels -> LabelsScreen(
+                            data = data, today = today, newId = newId,
+                            onBack = { route = Route.Menu },
+                            onChange = onChange,
+                            onOpen = { id ->
+                                txListBack = Route.Menu
+                                initialFilter = txListFilter
+                                txListFilter = TxFilter(label = id)
+                                route = Route.TxList
+                            },
                         )
                         is Route.PersonPage -> PersonScreen(
                             data = data, personId = r.id,

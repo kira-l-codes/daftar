@@ -179,6 +179,12 @@ internal fun CatIcon(key: String, color: Color = D.OnVariant, size: Dp = 22.dp) 
                 }
                 p.close(); drawPath(p, c, style = st)
             }
+            // 1.24.0: a paper label with a punched hole, the drawer's mark for the tags screen.
+            "tag" -> {
+                val p = Path().apply { moveTo(4f * u, 12f * u); lineTo(12f * u, 4f * u); lineTo(20f * u, 4f * u); lineTo(20f * u, 12f * u); lineTo(12f * u, 20f * u); close() }
+                drawPath(p, c, style = st)
+                drawCircle(c, 1.3f * u, Offset(16.5f * u, 7.5f * u), style = st)
+            }
             "laptop" -> {
                 drawRoundRect(c, Offset(5f * u, 5f * u), Size(14f * u, 10f * u), CornerRadius(1.5f * u), style = st)
                 line(c, w, u, 2.5f, 19f, 21.5f, 19f)
@@ -431,7 +437,7 @@ private fun amountColor(t: Tx): Color = when (t.kind) {
 }
 
 @Composable
-internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String = "", onClassify: (() -> Unit)? = null, onClick: () -> Unit) {
+internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String = "", labels: List<Tag> = emptyList(), onClassify: (() -> Unit)? = null, onClick: () -> Unit) {
     val accName = data.accounts.firstOrNull { it.id == t.acc }?.name ?: "؟"
     val goal = if (t.kind == TxKind.GOAL) data.goals.firstOrNull { it.id == t.to } else null
     val isDebt = Finance.isDebt(t)
@@ -455,6 +461,8 @@ internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String 
             ) { Label("صنّف", D.OnSurface, 12.sp, FontWeight.Bold) }
         }
         LtrText(amountText(t), amountColor(t), 17.sp, FontWeight.Bold)
+        // 1.24.0: the movement's tags, as small tabs at the far end of the row.
+        labels.take(2).forEach { tg -> TagTab(tg, small = true) }
     }
 }
 
@@ -490,6 +498,7 @@ internal fun FinanceHome(
     onAccount: (String?) -> Unit, onTx: (String) -> Unit, onAllTx: () -> Unit, onDebts: () -> Unit,
     onAdd: (TxKind) -> Unit, onMenu: () -> Unit, onReports: () -> Unit, onStats: () -> Unit, onRate: () -> Unit,
     onBudgets: () -> Unit = {}, onGoals: () -> Unit = {}, onRecurring: () -> Unit = {}, onCategories: () -> Unit = {}, onTrail: () -> Unit = {},
+    onLabels: () -> Unit = {},
     banner: ReleaseInfo?, onUpdate: () -> Unit, onLater: () -> Unit,
     lastBackupMs: Long, backupRemind: Boolean, initialSheet: Boolean = false, initialDrawer: Boolean = false,
 ) {
@@ -657,6 +666,7 @@ internal fun FinanceHome(
                 DrawerItem("التقارير", "chart") { drawer = false; onReports() }
                 DrawerItem("الإحصائيات", "chart") { drawer = false; onStats() }
                 DrawerItem("الفئات", "star") { drawer = false; onCategories() }
+                DrawerItem("الوسوم", "tag") { drawer = false; onLabels() }
                 DrawerItem("سعر الصرف", "transfer") { drawer = false; onRate() }
                 DrawerItem("الإعدادات", "fees") { drawer = false; onMenu() }
             }
@@ -859,9 +869,11 @@ internal fun TxListScreen(
     data: LedgerData, today: () -> LocalDate, onBack: () -> Unit, onTx: (String) -> Unit,
     initialFilter: TxFilter = TxFilter(), initialSheet: Boolean = false,
     onChange: (LedgerData) -> Unit = {}, newId: () -> String = { "x" + System.currentTimeMillis().toString(36) },
+    onLabels: () -> Unit = {},
 ) {
     var f by remember { mutableStateOf(initialFilter) }
     var sheet by remember { mutableStateOf(initialSheet) }
+    var groupByTag by remember { mutableStateOf(false) }
     var classify by remember { mutableStateOf<Tx?>(null) }
     val now = today()
     val all = Finance.newestFirst(data.txs + Finance.debtTxs(data))
@@ -870,6 +882,30 @@ internal fun TxListScreen(
     Box(Modifier.fillMaxSize().background(D.Surface)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             ScreenHeader("الحركات", onBack)
+            // 1.24.0: the tags sit on the edge of the list as paper tabs, one tap to filter, and the strip stays put while the movements scroll.
+            if (data.labels.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 19.dp, top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.height(30.dp).clip(RoundedCornerShape(8.dp)).background(if (f.label.isEmpty()) D.Ink else Theme.Raised)
+                                .border(1.5.dp, if (f.label.isEmpty()) D.Edge else D.Outline, RoundedCornerShape(8.dp))
+                                .clickable { f = f.copy(label = "") }.testTag("tag-tab-all").padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Label("الكل", if (f.label.isEmpty()) Theme.OnAccent else D.OnSurface, 12.sp, FontWeight.Bold) }
+                        Tags.byUse(data).forEach { t ->
+                            TagTab(t, on = f.label == t.id, onClick = { f = f.copy(label = if (f.label == t.id) "" else t.id) })
+                        }
+                        AddTagTab(false, onClick = onLabels)
+                    }
+                    Box(Modifier.clickable { groupByTag = !groupByTag }.testTag("tx-group").padding(vertical = 6.dp)) {
+                        Label(if (groupByTag) "تجميع: وسم" else "تجميع: أسبوع", D.OnVariant, 11.sp, FontWeight.Bold)
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(2.dp).background(D.Edge))
+            }
             if (all.isEmpty()) {
                 Label("لا توجد حركات بعد.", D.OnVariant, 15.sp, modifier = Modifier.padding(16.dp))
             } else {
@@ -897,6 +933,7 @@ internal fun TxListScreen(
                             catGroups(data).filter { it.id in f.cats }.forEach { g -> ActiveChip(catLabel(g), "chip-cat") { f = f.copy(cats = f.cats - g.id) } }
                             if (f.from.isNotEmpty() || f.to.isNotEmpty()) ActiveChip(rangeText(f.from, f.to), "chip-date") { f = f.copy(from = "", to = "") }
                             if (f.cur != null && (f.min > 0 || f.max > 0)) ActiveChip(amountRangeText(f), "chip-amount") { f = f.copy(min = 0L, max = 0L) }
+                            if (f.label.isNotEmpty()) Tags.byId(data, f.label)?.let { t -> ActiveChip(t.name, "chip-label") { f = f.copy(label = "") } }
                             Label("مسح الكل", D.Red, 13.sp, FontWeight.Bold, Modifier.testTag("clear-all").clickable { f = TxFilter(q = f.q) }.padding(8.dp))
                         }
                     }
@@ -924,6 +961,31 @@ internal fun TxListScreen(
                             Label("لا توجد حركات مطابقة", D.OnSurface, 18.sp, FontWeight.ExtraBold)
                             Text("جرّب كلمة أخرى أو امسح الفلاتر.", color = D.OnVariant, fontFamily = Display, fontSize = 13.sp)
                             Box(Modifier.testTag("clear-filters").hard(D.GreenFill, shadow = 2.dp).clickable { f = TxFilter() }.padding(horizontal = 22.dp, vertical = 11.dp)) { Label("مسح الفلاتر", Color.White, 15.sp, FontWeight.ExtraBold) }
+                        }
+                    } else if (groupByTag) {
+                        // Grouped by tag: one section per tag that has movements, then the movements that carry none.
+                        val byTag = list.groupBy { t -> t.labels.firstOrNull { Tags.byId(data, it) != null } ?: "" }
+                        val order = Tags.byUse(data).map { it.id }.filter { byTag.containsKey(it) } + listOf("")
+                        order.forEach { id ->
+                            val rows = byTag[id] ?: return@forEach
+                            if (rows.isEmpty()) return@forEach
+                            item(key = "th" + id) {
+                                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val tg = Tags.byId(data, id)
+                                    if (tg == null) Label("بدون وسم", D.OnSurface, 14.sp, FontWeight.ExtraBold, Modifier.weight(1f)) else { TagTab(tg, small = true); Spacer(Modifier.weight(1f)) }
+                                    Label(UiText.count(rows.size, "حركة واحدة", "حركات"), D.OnVariant, 12.sp, FontWeight.SemiBold)
+                                }
+                            }
+                            item(key = "tg" + id) {
+                                Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 2.dp)) {
+                                    Column {
+                                        rows.forEachIndexed { i, t ->
+                                            if (i > 0) Rule()
+                                            TxRow(t, data, now, highlight = f.q, labels = Tags.of(data, t.labels), onClassify = if (Finance.isUnclassified(t)) ({ classify = t }) else null) { onTx(t.id) }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     } else {
                         var lastDay = ""
@@ -955,7 +1017,7 @@ internal fun TxListScreen(
                                     Column {
                                         rows.forEachIndexed { i, t ->
                                             if (i > 0) Rule()
-                                            TxRow(t, data, now, highlight = f.q, onClassify = if (Finance.isUnclassified(t)) ({ classify = t }) else null) { onTx(t.id) }
+                                            TxRow(t, data, now, highlight = f.q, labels = Tags.of(data, t.labels), onClassify = if (Finance.isUnclassified(t)) ({ classify = t }) else null) { onTx(t.id) }
                                         }
                                     }
                                 }
@@ -1037,6 +1099,9 @@ private fun FilterSheet(data: LedgerData, applied: TxFilter, now: LocalDate, onC
                             Label(catLabel(g), if (on) Theme.OnAccent else D.OnSurface, 13.sp, FontWeight.Bold)
                         }
                     }
+                }
+                if (data.labels.isNotEmpty()) Section("الوسوم") {
+                    Tags.byUse(data).forEach { t -> SmallChip(t.name, d.label == t.id) { d = d.copy(label = if (d.label == t.id) "" else t.id) } }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Label("الفترة", D.OnVariant, 13.sp, FontWeight.Bold)
@@ -1353,6 +1418,7 @@ internal fun TxEditor(
     var pickDate by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf(existing?.let { data.pins[it.id] } ?: "") }
+    var labels by remember { mutableStateOf(existing?.labels ?: emptyList()) }
     var pickLink by remember { mutableStateOf(false) }
     var warnSave by remember { mutableStateOf<Pair<Tx, LedgerData>?>(null) }
 
@@ -1376,6 +1442,7 @@ internal fun TxEditor(
         val tx = Tx(
             existing?.id ?: newId(), kind, acc, if (kind == TxKind.TRANSFER) to else "", cur, minor!!,
             if (kind == TxKind.TRANSFER) "" else cat, date.toString(), note.trim(), Finance.timeFromDigits(timeText) ?: "",
+            labels = labels,
         )
         onLastCur(cur)
         val keepPin = pin.takeIf { kind == TxKind.EXPENSE || kind == TxKind.TRANSFER }.orEmpty()
@@ -1464,6 +1531,15 @@ internal fun TxEditor(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Finance.mostUsed(data.txs, inKind, data.cats, 4).forEach { id -> SmallChip(Cats.chipName(id, data.cats), cat == id, icon = Cats.icon(id, data.cats)) { cat = id } }
                 }
+                // 1.24.0: tags sit under the categories; a new tag made here is saved with the file right away so it is ready for the next movement too.
+                TagRow(
+                    data, labels,
+                    onToggle = { id -> labels = if (id in labels) labels - id else labels + id },
+                    onCreate = { name, col ->
+                        val (next, tag) = Tags.add(data, name, col, newId)
+                        if (tag != null) { onChangeData(next); labels = labels + tag.id }
+                    },
+                )
             }
             val linkChoices = if (kind == TxKind.EXPENSE || kind == TxKind.TRANSFER) Trail.choices(data, existing?.id ?: "", cur, date.toString()) else emptyList()
             val pinned = linkChoices.firstOrNull { it.income.id == pin }

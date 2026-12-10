@@ -74,6 +74,8 @@ data class LedgerData(
     val recurring: List<Recurring> = emptyList(),
     /** Money trail (1.18): movement id to the income id the user tied it to by hand. Everything else is linked automatically. */
     val pins: Map<String, String> = emptyMap(),
+    /** Tags (1.24): the movements point at their ids. A file without them reads as no tags. */
+    val labels: List<Tag> = emptyList(),
 )
 
 data class Totals(val owed: Long, val owe: Long, val net: Long)
@@ -403,8 +405,13 @@ object Ledger {
         data.accounts.forEach { a -> accounts.put(JSONObject().put("id", a.id).put("name", a.name).put("ou", a.openUsd).put("ol", a.openLbp).apply { if (a.ic.isNotEmpty()) put("ic", a.ic); if (a.col in 0 until AccountColors.size) put("co", a.col) }) }
         val txs = JSONArray()
         data.txs.forEach { t ->
-            txs.put(JSONObject().put("id", t.id).put("k", t.kind.id).put("acc", t.acc).put("to", t.to).put("c", t.c.id).put("a", t.a).put("cat", t.cat).put("d", t.d).put("n", t.n).apply { if (t.tm.isNotEmpty()) put("tm", t.tm) })
+            txs.put(JSONObject().put("id", t.id).put("k", t.kind.id).put("acc", t.acc).put("to", t.to).put("c", t.c.id).put("a", t.a).put("cat", t.cat).put("d", t.d).put("n", t.n).apply {
+                if (t.tm.isNotEmpty()) put("tm", t.tm)
+                if (t.labels.isNotEmpty()) { val la = JSONArray(); t.labels.forEach { id -> la.put(id) }; put("lbl", la) }
+            })
         }
+        val labels = JSONArray()
+        data.labels.forEach { l -> labels.put(JSONObject().put("id", l.id).put("name", l.name).put("col", l.col)) }
         val cats = JSONArray()
         data.cats.forEach { c -> cats.put(JSONObject().put("id", c.id).put("name", c.name).put("parent", c.parent).put("inc", c.income).apply { if (c.ic.isNotEmpty()) put("ic", c.ic); if (c.col >= 0) put("col", c.col); if (c.nat.isNotEmpty()) put("nat", c.nat); if (c.hide) put("hide", true) }) }
         val budgets = JSONArray()
@@ -418,7 +425,7 @@ object Ledger {
         val recurring = JSONArray()
         data.recurring.forEach { r -> recurring.put(JSONObject().put("id", r.id).put("k", r.kind.id).put("acc", r.acc).put("c", r.c.id).put("a", r.a).put("cat", r.cat).put("n", r.n).put("w", r.weekly).put("day", r.day).put("next", r.next).put("on", r.on)) }
         // "v" stays 1: the debts part is read the same way by every version, and older apps ignore the extra lists.
-        return JSONObject().put("v", 1).put("people", people).put("entries", entries).put("accounts", accounts).put("txs", txs).put("cats", cats).put("rate", data.rate).put("showTotal", data.showTotal).put("budgets", budgets).put("goals", goals).put("recurring", recurring).apply {
+        return JSONObject().put("v", 1).put("people", people).put("entries", entries).put("accounts", accounts).put("txs", txs).put("cats", cats).put("labels", labels).put("rate", data.rate).put("showTotal", data.showTotal).put("budgets", budgets).put("goals", goals).put("recurring", recurring).apply {
             val pc = Trail.cleanPins(data)
             if (pc.isNotEmpty()) { val po = JSONObject(); pc.forEach { (k, v) -> po.put(k, v) }; put("pins", po) }
         }.toString()
@@ -470,6 +477,17 @@ object Ledger {
             }
             // A debt tied to an account that is not in the file is read as not tied to any (older apps never wrote the link).
             val entriesChecked = entries.map { if (it.acc.isNotEmpty() && it.acc !in accIds) it.copy(acc = "") else it }
+            // 1.24: tags are read before the movements, so a movement can only keep ids that still exist.
+            val labels = ArrayList<Tag>()
+            val labelIds = HashSet<String>()
+            val la = root.optJSONArray("labels") ?: JSONArray()
+            for (i in 0 until la.length()) {
+                val o = la.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                val name = Tags.clean(o.optString("name", ""))
+                if (id.isEmpty() || name.isEmpty() || !labelIds.add(id)) continue
+                labels.add(Tag(id, name, o.optInt("col", 0).let { if (it in 0 until TagColors.COUNT) it else 0 }))
+            }
             val txs = ArrayList<Tx>()
             val txIds = HashSet<String>()
             val ta = root.optJSONArray("txs") ?: JSONArray()
@@ -485,7 +503,9 @@ object Ledger {
                 if (id.isEmpty() || id in txIds || acc !in accIds || a <= 0 || !validDate(d)) continue
                 if (kind == TxKind.TRANSFER && (to !in accIds || to == acc)) continue
                 txIds.add(id)
-                txs.add(Tx(id, kind, acc, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) to.take(60) else "", cur, a, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) "" else o.optString("cat", "").take(60), d, o.optString("n", "").take(200), o.optString("tm", "").takeIf { Finance.validTime(it) } ?: ""))
+                val lbls = ArrayList<String>()
+                o.optJSONArray("lbl")?.let { arr -> for (j in 0 until arr.length()) { val v = arr.optString(j, ""); if (v in labelIds && v !in lbls) lbls.add(v) } }
+                txs.add(Tx(id, kind, acc, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) to.take(60) else "", cur, a, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) "" else o.optString("cat", "").take(60), d, o.optString("n", "").take(200), o.optString("tm", "").takeIf { Finance.validTime(it) } ?: "", lbls))
             }
             val cats = ArrayList<Category>()
             val catIds = HashSet<String>()
@@ -556,7 +576,7 @@ object Ledger {
             }
             val pinsRaw = LinkedHashMap<String, String>()
             root.optJSONObject("pins")?.let { po -> po.keys().forEach { k -> val v = po.optString(k, ""); if (v.isNotEmpty()) pinsRaw[k] = v } }
-            val base = LedgerData(people, entriesChecked, accounts, txs, cats, root.optLong("rate", 0L).coerceIn(0L, 100_000_000L), root.optBoolean("showTotal", true), budgets, goals, recurring, pinsRaw)
+            val base = LedgerData(people, entriesChecked, accounts, txs, cats, root.optLong("rate", 0L).coerceIn(0L, 100_000_000L), root.optBoolean("showTotal", true), budgets, goals, recurring, pinsRaw, labels)
             base.copy(pins = Trail.cleanPins(base))
         } catch (e: Exception) {
             null

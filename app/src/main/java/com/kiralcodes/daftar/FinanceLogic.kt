@@ -26,6 +26,8 @@ enum class TxKind(val id: String) {
 data class Tx(
     val id: String, val kind: TxKind, val acc: String, val to: String, val c: Cur, val a: Long,
     val cat: String, val d: String, val n: String = "", val tm: String = "",
+    /** 1.24.0: the tags (وسوم) this movement carries, by id. Empty for every movement saved before it. */
+    val labels: List<String> = emptyList(),
 )
 
 /**
@@ -38,9 +40,11 @@ data class TxFilter(
     val q: String = "", val type: String = "", val cur: Cur? = null,
     val accs: Set<String> = emptySet(), val cats: Set<String> = emptySet(),
     val from: String = "", val to: String = "", val min: Long = 0L, val max: Long = 0L,
+    /** 1.24.0: one tag's id, empty for every tag. Set from the tag tabs, not from the sheet. */
+    val label: String = "",
 ) {
     /** How many of the sheet's filters are on (the text search is not counted). */
-    val count: Int get() = listOf(type.isNotEmpty(), cur != null, accs.isNotEmpty(), cats.isNotEmpty(), from.isNotEmpty() || to.isNotEmpty(), (min > 0 || max > 0) && cur != null).count { it }
+    val count: Int get() = listOf(type.isNotEmpty(), cur != null, accs.isNotEmpty(), cats.isNotEmpty(), from.isNotEmpty() || to.isNotEmpty(), (min > 0 || max > 0) && cur != null, label.isNotEmpty()).count { it }
     val active: Boolean get() = count > 0 || q.isNotBlank()
 }
 
@@ -378,6 +382,7 @@ object Finance {
             "d" -> if (!debt) return false
         }
         if (f.cur != null && t.c != f.cur) return false
+        if (f.label.isNotEmpty() && f.label !in t.labels) return false
         if (f.accs.isNotEmpty() && t.acc !in f.accs && !(t.kind == TxKind.TRANSFER && t.to in f.accs)) return false
         if (f.cats.isNotEmpty() && (debt || t.cat.isEmpty() || Cats.top(t.cat, data.cats) !in f.cats)) return false
         if (f.from.isNotEmpty() && t.d < f.from) return false
