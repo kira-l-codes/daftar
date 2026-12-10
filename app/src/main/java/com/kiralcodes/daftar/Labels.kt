@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -358,7 +359,11 @@ internal fun LabelsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Label(t.name, D.OnSurface, 17.sp, FontWeight.Bold)
-                                    Label(Tags.subtitle(data, t.id, monthKey), D.OnVariant, 12.sp)
+                                    // Two currencies make this line long, so it wraps instead of running into the card's edge.
+                                    Text(
+                                        Tags.subtitle(data, t.id, monthKey), color = D.OnVariant, fontFamily = Display,
+                                        fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                                 IconBox({ startEdit(t) }, tag = "tag-edit-" + t.id) { PencilIcon() }
                             }

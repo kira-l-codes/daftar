@@ -90,6 +90,6 @@ class LabelsScreensTest {
 
     @Test fun movementsWithTabsDark() {
         show(Route.TxList, mode = ThemeMode.DARK)
-        shoot("180-movements-tabs-dark")
+        shoot("181-movements-tabs-dark")
     }
 }
