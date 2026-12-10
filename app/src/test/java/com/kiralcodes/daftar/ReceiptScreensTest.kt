@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -139,18 +140,29 @@ class ReceiptScreensTest {
         shoot("188-receipt-viewer-dark")
     }
 
+    /** The receipt block sits below the fold of the form, so the picture is taken with the form scrolled to it. */
+    private fun scrollToReceipt() {
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithTag("receipt-field").performScrollTo()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+    }
+
     @Test fun formReceiptBlock() {
         show(Route.TxEdit("r3", TxKind.EXPENSE))
+        scrollToReceipt()
         shoot("189-movement-receipt")
     }
 
     @Test fun formReceiptBlockDark() {
         show(Route.TxEdit("r3", TxKind.EXPENSE), mode = ThemeMode.DARK)
+        scrollToReceipt()
         shoot("190-movement-receipt-dark")
     }
 
     @Test fun receiptSheet() {
         show(Route.TxEdit("r1", TxKind.EXPENSE))
+        scrollToReceipt()
         compose.mainClock.autoAdvance = true
         compose.onNodeWithTag("receipt-add-tile").performClick()
         compose.waitForIdle()

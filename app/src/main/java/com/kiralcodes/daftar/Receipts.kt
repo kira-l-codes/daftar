@@ -406,7 +406,7 @@ internal fun ReceiptViewerScreen(
 internal fun ReceiptField(
     pics: List<String>, onPick: () -> Unit, onRemove: (String) -> Unit, onOpen: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().testTag("receipt-field"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Label("الإيصال", D.OnVariant, 12.sp, FontWeight.Bold)
             Box(Modifier.weight(1f))
