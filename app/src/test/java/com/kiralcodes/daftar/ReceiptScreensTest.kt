@@ -167,7 +167,7 @@ class ReceiptScreensTest {
         compose.onNodeWithTag("receipt-add-tile").performClick()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
-        compose.onNodeWithTag("receipt-sheet").assertExists()
+        compose.onNodeWithTag("receipt-sheet", useUnmergedTree = true).assertExists()
         shoot("191-receipt-sheet")
     }
 
