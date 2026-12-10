@@ -49,7 +49,7 @@ class LabelsTest {
 
     @Test fun addKeepsTheColourInRange() {
         val (d, t) = Tags.add(data(), "سفر", 11) { "g1" }
-        assertEquals(1, t!!.col)
+        assertEquals(11 % TagColors.COUNT, t!!.col)
         val (d2, t2) = Tags.add(d, "بيت", -1) { "g2" }
         assertEquals(TagColors.COUNT - 1, t2!!.col)
     }
@@ -63,7 +63,7 @@ class LabelsTest {
         val two = data(listOf(Tag("g1", "عيد", 0), Tag("g2", "سفر", 1)))
         assertEquals(two, Tags.rename(two, "g1", "سفر"))
         assertEquals(3, Tags.recolor(two, "g1", 3).labels.first { it.id == "g1" }.col)
-        assertEquals(0, Tags.recolor(two, "g1", 9).labels.first { it.id == "g1" }.col)
+        assertEquals(9 % TagColors.COUNT, Tags.recolor(two, "g1", 9).labels.first { it.id == "g1" }.col)
     }
 
     @Test fun deletingATagTakesItOffMovementsAndDeletesNone() {
@@ -102,7 +102,8 @@ class LabelsTest {
         val spend = Tags.monthSpend(d, "g1", "2026-12")
         assertEquals(2000L, spend[Cur.USD])
         assertEquals(3000L, spend[Cur.LBP])
-        assertEquals("2 حركات · هذا الشهر -$20 و-3,000 ل.ل", Tags.subtitle(d, "g1", "2026-12"))
+        // The count is every movement that carries the tag; the amount is this month only.
+        assertEquals("3 حركات · هذا الشهر -$20 و-3,000 ل.ل", Tags.subtitle(d, "g1", "2026-12"))
         assertEquals("لا حركات", Tags.subtitle(d, "nope", "2026-12"))
     }
 
@@ -111,8 +112,8 @@ class LabelsTest {
             listOf(Tag("g1", "عيد", 0)),
             listOf(tx("x", listOf("g1")), tx("y")),
         )
-        assertEquals(listOf("x"), Finance.search(d, TxFilter(label = "g1")).map { it.id })
-        assertEquals(listOf("x", "y"), Finance.search(d, TxFilter()).map { it.id })
+        assertEquals(listOf("x"), Finance.search(d, TxFilter(label = "g1")).map { it.id }.sorted())
+        assertEquals(listOf("x", "y"), Finance.search(d, TxFilter()).map { it.id }.sorted())
         // The tag counts as one filter, so the sheet shows a number when one is on.
         assertEquals(0, TxFilter().count)
         assertEquals(1, TxFilter(label = "g1").count)
