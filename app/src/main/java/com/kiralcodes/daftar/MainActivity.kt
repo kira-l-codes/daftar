@@ -179,7 +179,7 @@ class MainActivity : FragmentActivity() {
             val app = applicationContext
             val email = DriveApi.email(token)
             val now = System.currentTimeMillis()
-            val pack = packForDrive(appContext, current)
+            val pack = packForDrive(applicationContext, current)
             DriveApi.uploadAndPrune(token, CopyKind.AUTO, pack.first, pack.second, now)
             Store.setDrive(app, true, email)
             Store.setDriveLastMs(app, now)
@@ -202,7 +202,7 @@ class MainActivity : FragmentActivity() {
     private fun driveBackupNow() = withDriveToken { token ->
         driveGuard {
             val now = System.currentTimeMillis()
-            val pack = packForDrive(appContext, current)
+            val pack = packForDrive(applicationContext, current)
             DriveApi.uploadAndPrune(token, CopyKind.MANUAL, pack.first, pack.second, now)
             Store.setDriveLastMs(applicationContext, now)
             Store.setDriveReconnect(applicationContext, false)

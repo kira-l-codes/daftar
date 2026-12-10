@@ -89,7 +89,7 @@ class ReceiptTest {
     }
 
     @Test fun theCardLineSaysWhatWasPaid() {
-        val d = ledger(tx("t1", "2026-12-09", listOf("p1.jpg")))
+        val d = ledger(tx("t1", "2026-12-01", listOf("p1.jpg")))
         val line = ReceiptLogic.card(d, d.txs.first(), today)
         assertTrue(line.contains("45"))
         assertTrue(line.contains("09/12/2026"))
