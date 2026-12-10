@@ -58,7 +58,8 @@ class BackupWorker(context: Context, params: WorkerParameters) : Worker(context,
         }
         return try {
             val now = System.currentTimeMillis()
-            DriveApi.uploadAndPrune(token, CopyKind.AUTO, Ledger.encode(data), now)
+            val pack = packForDrive(app, data)
+            DriveApi.uploadAndPrune(token, CopyKind.AUTO, pack.first, pack.second, now)
             Store.setDriveLastMs(app, now)
             Store.setDriveReconnect(app, false)
             val today = java.time.LocalDate.now()

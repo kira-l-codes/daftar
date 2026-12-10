@@ -408,6 +408,7 @@ object Ledger {
             txs.put(JSONObject().put("id", t.id).put("k", t.kind.id).put("acc", t.acc).put("to", t.to).put("c", t.c.id).put("a", t.a).put("cat", t.cat).put("d", t.d).put("n", t.n).apply {
                 if (t.tm.isNotEmpty()) put("tm", t.tm)
                 if (t.labels.isNotEmpty()) { val la = JSONArray(); t.labels.forEach { id -> la.put(id) }; put("lbl", la) }
+                if (t.pics.isNotEmpty()) { val pa = JSONArray(); t.pics.forEach { n -> pa.put(n) }; put("pic", pa) }
             })
         }
         val labels = JSONArray()
@@ -505,7 +506,16 @@ object Ledger {
                 txIds.add(id)
                 val lbls = ArrayList<String>()
                 o.optJSONArray("lbl")?.let { arr -> for (j in 0 until arr.length()) { val v = arr.optString(j, ""); if (v in labelIds && v !in lbls) lbls.add(v) } }
-                txs.add(Tx(id, kind, acc, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) to.take(60) else "", cur, a, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) "" else o.optString("cat", "").take(60), d, o.optString("n", "").take(200), o.optString("tm", "").takeIf { Finance.validTime(it) } ?: "", lbls))
+                // 1.25.0: the receipt photos. A name that is not the app's own kind of name is dropped, so a file
+                // from somewhere else can never be opened through the ledger.
+                val pics = ArrayList<String>()
+                o.optJSONArray("pic")?.let { arr ->
+                    for (j in 0 until arr.length()) {
+                        val v = arr.optString(j, "")
+                        if (ReceiptLogic.validName(v) && v !in pics && pics.size < ReceiptLogic.MAX_PICS) pics.add(v)
+                    }
+                }
+                txs.add(Tx(id, kind, acc, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) to.take(60) else "", cur, a, if (kind == TxKind.TRANSFER || kind == TxKind.GOAL) "" else o.optString("cat", "").take(60), d, o.optString("n", "").take(200), o.optString("tm", "").takeIf { Finance.validTime(it) } ?: "", lbls, pics))
             }
             val cats = ArrayList<Category>()
             val catIds = HashSet<String>()

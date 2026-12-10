@@ -2,6 +2,9 @@ package com.kiralcodes.daftar
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.core.content.FileProvider
+import java.io.File
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -31,6 +34,11 @@ import java.time.LocalDate
 
 class MainActivity : FragmentActivity() {
     private var restoreCandidate by mutableStateOf<LedgerData?>(null)
+    /** 1.25.0: who gets the photo once the camera or the gallery comes back. */
+    private var photoDone: ((String) -> Unit)? = null
+    private var photoUri: Uri? = null
+    /** 1.25.0: the photos inside the copy being restored, written only when the user confirms. */
+    private var pendingPhotos: Map<String, ByteArray> = emptyMap()
     private var current: LedgerData = LedgerData()
     private var locked by mutableStateOf(false)
     private var lockOn by mutableStateOf(false)
@@ -171,7 +179,8 @@ class MainActivity : FragmentActivity() {
             val app = applicationContext
             val email = DriveApi.email(token)
             val now = System.currentTimeMillis()
-            DriveApi.uploadAndPrune(token, CopyKind.AUTO, Ledger.encode(current), now)
+            val pack = packForDrive(appContext, current)
+            DriveApi.uploadAndPrune(token, CopyKind.AUTO, pack.first, pack.second, now)
             Store.setDrive(app, true, email)
             Store.setDriveLastMs(app, now)
             BackupScheduler.enable(app)
@@ -193,7 +202,8 @@ class MainActivity : FragmentActivity() {
     private fun driveBackupNow() = withDriveToken { token ->
         driveGuard {
             val now = System.currentTimeMillis()
-            DriveApi.uploadAndPrune(token, CopyKind.MANUAL, Ledger.encode(current), now)
+            val pack = packForDrive(appContext, current)
+            DriveApi.uploadAndPrune(token, CopyKind.MANUAL, pack.first, pack.second, now)
             Store.setDriveLastMs(applicationContext, now)
             Store.setDriveReconnect(applicationContext, false)
             runOnUiThread {
@@ -217,10 +227,14 @@ class MainActivity : FragmentActivity() {
         driveCopies = null
         withDriveToken { token ->
             driveGuard {
-                val data = Ledger.decode(DriveApi.download(token, copy.id))
+                val packed = unpackFromDrive(DriveApi.downloadBytes(token, copy.id))
+                val data = packed?.let { Ledger.decode(it.first) }
                 runOnUiThread {
                     driveBusy = false
-                    if (data == null) Toast.makeText(this, "هذه النسخة غير قابلة للقراءة", Toast.LENGTH_LONG).show() else restoreCandidate = data
+                    if (data == null) Toast.makeText(this, "هذه النسخة غير قابلة للقراءة", Toast.LENGTH_LONG).show() else {
+                        pendingPhotos = packed.second
+                        restoreCandidate = data
+                    }
                 }
             }
         }
@@ -228,16 +242,68 @@ class MainActivity : FragmentActivity() {
 
     /** Before any restore, the data on the phone goes to Drive as a safety copy. If that fails, nothing is replaced. */
     private fun restoreWithSafety(candidate: LedgerData, apply: (LedgerData) -> Unit) {
-        val snapshot = Ledger.encode(current)
+        val pack = packForDrive(applicationContext, current)
         withDriveToken { token ->
             driveGuard {
-                DriveApi.uploadAndPrune(token, CopyKind.SAFETY, snapshot, System.currentTimeMillis())
+                DriveApi.uploadAndPrune(token, CopyKind.SAFETY, pack.first, pack.second, System.currentTimeMillis())
                 runOnUiThread {
                     driveBusy = false
                     apply(candidate)
                     Toast.makeText(this, "تم الاسترجاع. نسخة الأمان محفوظة على Drive", Toast.LENGTH_LONG).show()
                 }
             }
+        }
+    }
+
+    /** The camera writes straight into the cache the app already shares for updates, then the picture is copied and shrunk. */
+    private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val done = photoDone
+        val uri = photoUri
+        photoDone = null
+        photoUri = null
+        if (!ok || uri == null || done == null) return@registerForActivityResult
+        val name = Receipts.import(this, uri, System.currentTimeMillis(), (1000..9999).random())
+        try { File(uri.path ?: "").delete() } catch (e: Exception) { }
+        if (name.isEmpty()) Toast.makeText(this, "تعذّر حفظ الصورة", Toast.LENGTH_LONG).show() else done(name)
+    }
+
+    private val pickPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val done = photoDone
+        photoDone = null
+        if (uri == null || done == null) return@registerForActivityResult
+        val name = Receipts.import(this, uri, System.currentTimeMillis(), (1000..9999).random())
+        if (name.isEmpty()) Toast.makeText(this, "تعذّر حفظ الصورة", Toast.LENGTH_LONG).show() else done(name)
+    }
+
+    /** Asks for a photo and hands its file name back. The sheet in the form has already asked which way. */
+    private fun askPhoto(source: PhotoSource, done: (String) -> Unit) {
+        photoDone = done
+        try {
+            if (source == PhotoSource.CAMERA) {
+                val dir = File(cacheDir, "updates").apply { mkdirs() }
+                val f = File(dir, "shot-" + System.currentTimeMillis() + ".jpg")
+                val uri = FileProvider.getUriForFile(this, packageName + ".updates", f)
+                photoUri = uri
+                takePhoto.launch(uri)
+            } else {
+                pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+        } catch (e: Exception) {
+            photoDone = null
+            Toast.makeText(this, "لا يوجد تطبيق لالتقاط الصور", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Hands one receipt photo to another app: WhatsApp, the mail, anywhere. */
+    private fun sharePhoto(name: String) {
+        try {
+            val f = Receipts.file(this, name)
+            if (!f.exists()) return
+            val uri = FileProvider.getUriForFile(this, packageName + ".updates", f)
+            val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(send, null))
+        } catch (e: Exception) {
+            Toast.makeText(this, "تعذّر إرسال الصورة", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -438,6 +504,8 @@ class MainActivity : FragmentActivity() {
                 // 1.21.0: the widget shows the nearest due debt, so a save or a delete changes it now.
                 Widgets.render(appContext)
                 thread { Notifier.evaluate(appContext, next, LocalDate.now()) }
+                // 1.25.0: a movement deleted or replaced leaves its photo behind; this clears it after a day, so an undo still works.
+                thread { Receipts.sweep(appContext, next) }
             }
             Box(Modifier.fillMaxSize()) {
             if (locked) {
@@ -472,6 +540,8 @@ class MainActivity : FragmentActivity() {
                     onInstallUpdate = { UpdateController.install(this@MainActivity) },
                     onCancelUpdate = { UpdateController.cancelDownload() },
                     opens = UpdateController.opens,
+                    onPhoto = { source, done -> askPhoto(source, done) },
+                    onSharePhoto = { name -> sharePhoto(name) },
                     onBackup = { saveBackup.launch("daftar-backup-" + LocalDate.now() + ".json") },
                     onExport = { saveCsv.launch("daftar-entries-" + LocalDate.now() + ".csv") },
                     onRestore = { openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) },
@@ -480,11 +550,14 @@ class MainActivity : FragmentActivity() {
                     onRestoreConfirm = {
                         val candidate = restoreCandidate
                         restoreCandidate = null
+                        val photos = pendingPhotos
+                        pendingPhotos = emptyMap()
+                        if (photos.isNotEmpty()) Receipts.writePhotos(appContext, photos)
                         if (candidate != null) {
                             if (driveConnected) restoreWithSafety(candidate) { apply(it) } else apply(candidate)
                         }
                     },
-                    onRestoreCancel = { restoreCandidate = null },
+                    onRestoreCancel = { restoreCandidate = null; pendingPhotos = emptyMap() },
                     lastBackupMs = maxOf(lastBackupMs, driveLastMs),
                     restoreSafety = driveConnected,
                     driveConnected = driveConnected,

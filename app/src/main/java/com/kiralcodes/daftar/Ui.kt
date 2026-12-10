@@ -166,6 +166,10 @@ sealed interface Route {
     data class Categories(val income: Boolean = false, val open: String = "") : Route
     /** 1.24.0: the labels (وسوم) screen. */
     data object Labels : Route
+    /** 1.25.0: the receipts (إيصالات) shelf. */
+    data object Receipts : Route
+    /** 1.25.0: one receipt, full screen. */
+    data class ReceiptView(val txId: String) : Route
     data class CategoryEdit(val id: String?, val income: Boolean, val parent: String = "") : Route
 }
 
@@ -238,6 +242,9 @@ fun DaftarScreen(
     onBioOn: (Boolean) -> Unit = {},
     onStatementPdf: (String) -> Unit = {},
     onWhatsApp: (String) -> Unit = {},
+    /** 1.25.0: asks for a photo from the camera or the gallery and hands back the name of the file it saved. */
+    onPhoto: (PhotoSource, (String) -> Unit) -> Unit = { _, _ -> },
+    onSharePhoto: (String) -> Unit = {},
     driveConnected: Boolean = false,
     driveEmail: String = "",
     driveLastMs: Long = 0L,
@@ -295,6 +302,8 @@ fun DaftarScreen(
             Route.Updates, Route.Notifications, Route.Crash -> Route.Menu
             is Route.Categories -> Route.Menu
             is Route.Labels -> Route.Menu
+            is Route.Receipts -> Route.Menu
+            is Route.ReceiptView -> Route.Receipts
             is Route.CategoryEdit -> back2(r)
             Route.Menu -> menuBack
             is Route.TxEdit, is Route.QuickAdd -> txBack
@@ -329,6 +338,7 @@ fun DaftarScreen(
                             onBudgets = { route = Route.Budgets }, onGoals = { route = Route.Goals }, onRecurring = { route = Route.Recurring }, onTrail = { route = Route.Trail },
                             onCategories = { route = Route.Categories() },
                             onLabels = { route = Route.Labels },
+                            onReceipts = { route = Route.Receipts },
                             banner = if (updates.phase == UpdatePhase.AVAILABLE && updates.info != null && dismissedOpen != opens) updates.info else null,
                             onUpdate = { route = Route.Updates },
                             onLater = { dismissedOpen = opens },
@@ -355,6 +365,7 @@ fun DaftarScreen(
                             onNewAccount = { accBack = Route.Home; route = Route.AccountEdit(null) },
                             onManageCats = { inc -> route = Route.Categories(inc) },
                             onTrail = { route = Route.TrailDetail(it) },
+                            onPhoto = onPhoto,
                         )
                         is Route.QuickAdd -> QuickAddScreen(
                             data = data, kind0 = r.kind, accPreset = r.acc, lastCur = lastCur, onLastCur = onLastCur,
@@ -397,6 +408,31 @@ fun DaftarScreen(
                                 txListBack = Route.Menu
                                 txListFilter = TxFilter(label = id)
                                 route = Route.TxList
+                            },
+                        )
+                        // 1.25.0: the receipts shelf, and one receipt full screen.
+                        Route.Receipts -> ReceiptsScreen(
+                            data = data, today = today,
+                            onBack = { route = Route.Menu },
+                            onOpen = { id -> route = Route.ReceiptView(id) },
+                            onOpenMovement = { id -> txBack = Route.Receipts; route = openTx(id) },
+                            onAdd = {
+                                txListBack = Route.Receipts
+                                route = Route.TxList
+                            },
+                        )
+                        is Route.ReceiptView -> ReceiptViewerScreen(
+                            data = data, txId = r.txId, today = today,
+                            onBack = { route = Route.Receipts },
+                            onOpenMovement = { txBack = Route.ReceiptView(r.txId); route = openTx(r.txId) },
+                            onShare = onSharePhoto,
+                            onReplace = {
+                                onPhoto(PhotoSource.CAMERA) { name ->
+                                    if (name.isNotEmpty()) onChange(data.copy(txs = data.txs.map { t -> if (t.id == r.txId) t.copy(pics = listOf(name)) else t }))
+                                }
+                            },
+                            onDelete = { name ->
+                                onChange(data.copy(txs = data.txs.map { t -> if (t.id == r.txId) t.copy(pics = t.pics - name) else t }))
                             },
                         )
                         is Route.PersonPage -> PersonScreen(

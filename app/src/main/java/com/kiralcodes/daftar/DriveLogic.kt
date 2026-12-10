@@ -22,9 +22,11 @@ object DriveLogic {
 
     private val nameTime = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneId.of("UTC"))
     private val shownTime = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-    private val nameRe = Regex("^daftar-(auto|manual|safety)-.*\\.json$")
+    // 1.25.0: a copy that carries receipt photos is a zip; a ledger with no photos stays the plain JSON every older app reads.
+    private val nameRe = Regex("^daftar-(auto|manual|safety)-.*\\.(json|zip)$")
 
-    fun fileName(kind: CopyKind, atMs: Long): String = "daftar-" + kind.id + "-" + nameTime.format(Instant.ofEpochMilli(atMs)) + ".json"
+    fun fileName(kind: CopyKind, atMs: Long, zip: Boolean = false): String =
+        "daftar-" + kind.id + "-" + nameTime.format(Instant.ofEpochMilli(atMs)) + if (zip) ".zip" else ".json"
 
     fun kindOf(name: String): CopyKind? {
         val m = nameRe.matchEntire(name) ?: return null
@@ -61,6 +63,16 @@ object DriveLogic {
     fun metadata(name: String): String = JSONObject().put("name", name).put("parents", JSONArray().put("appDataFolder")).toString()
 
     /** The two-part body for a Drive multipart upload: the file's details, then the file itself. */
+    /** The same two-part body with the file as bytes, so a zip of photos goes up the same way the JSON does. */
+    fun multipartBytes(metadata: String, body: ByteArray, mime: String, boundary: String): ByteArray {
+        val head = ("--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + metadata +
+            "\r\n--" + boundary + "\r\nContent-Type: " + mime + "\r\n\r\n").toByteArray(Charsets.UTF_8)
+        val tail = ("\r\n--" + boundary + "--").toByteArray(Charsets.UTF_8)
+        val out = java.io.ByteArrayOutputStream(head.size + body.size + tail.size)
+        out.write(head); out.write(body); out.write(tail)
+        return out.toByteArray()
+    }
+
     fun multipart(metadata: String, content: String, boundary: String): ByteArray {
         val text = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + metadata +
             "\r\n--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + content +

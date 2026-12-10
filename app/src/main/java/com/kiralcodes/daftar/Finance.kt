@@ -437,7 +437,7 @@ private fun amountColor(t: Tx): Color = when (t.kind) {
 }
 
 @Composable
-internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String = "", labels: List<Tag> = emptyList(), onClassify: (() -> Unit)? = null, onClick: () -> Unit) {
+internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String = "", labels: List<Tag> = emptyList(), onClassify: (() -> Unit)? = null, receipts: Boolean = false, onClick: () -> Unit) {
     val accName = data.accounts.firstOrNull { it.id == t.acc }?.name ?: "؟"
     val goal = if (t.kind == TxKind.GOAL) data.goals.firstOrNull { it.id == t.to } else null
     val isDebt = Finance.isDebt(t)
@@ -461,6 +461,8 @@ internal fun TxRow(t: Tx, data: LedgerData, today: LocalDate, highlight: String 
             ) { Label("صنّف", D.OnSurface, 12.sp, FontWeight.Bold) }
         }
         LtrText(amountText(t), amountColor(t), 17.sp, FontWeight.Bold)
+        // 1.25.0: on the movements screen, whether this movement has a receipt: the print itself, or the dashed gap.
+        if (receipts) ReceiptMark(t.pics.isNotEmpty())
         // 1.24.0: the movement's tags, as small tabs at the far end of the row.
         labels.take(2).forEach { tg -> TagTab(tg, small = true) }
     }
@@ -499,6 +501,7 @@ internal fun FinanceHome(
     onAdd: (TxKind) -> Unit, onMenu: () -> Unit, onReports: () -> Unit, onStats: () -> Unit, onRate: () -> Unit,
     onBudgets: () -> Unit = {}, onGoals: () -> Unit = {}, onRecurring: () -> Unit = {}, onCategories: () -> Unit = {}, onTrail: () -> Unit = {},
     onLabels: () -> Unit = {},
+    onReceipts: () -> Unit = {},
     banner: ReleaseInfo?, onUpdate: () -> Unit, onLater: () -> Unit,
     lastBackupMs: Long, backupRemind: Boolean, initialSheet: Boolean = false, initialDrawer: Boolean = false,
 ) {
@@ -667,6 +670,7 @@ internal fun FinanceHome(
                 DrawerItem("الإحصائيات", "chart") { drawer = false; onStats() }
                 DrawerItem("الفئات", "star") { drawer = false; onCategories() }
                 DrawerItem("الوسوم", "tag") { drawer = false; onLabels() }
+                DrawerItem("الإيصالات", "bills") { drawer = false; onReceipts() }
                 DrawerItem("سعر الصرف", "transfer") { drawer = false; onRate() }
                 DrawerItem("الإعدادات", "fees") { drawer = false; onMenu() }
             }
@@ -874,10 +878,12 @@ internal fun TxListScreen(
     var f by remember { mutableStateOf(initialFilter) }
     var sheet by remember { mutableStateOf(initialSheet) }
     var groupByTag by remember { mutableStateOf(false) }
+    var noReceipt by remember { mutableStateOf(false) }
     var classify by remember { mutableStateOf<Tx?>(null) }
     val now = today()
     val all = Finance.newestFirst(data.txs + Finance.debtTxs(data))
-    val list = all.filter { Finance.matches(it, data, f) }
+    val missingCount = all.count { it.pics.isEmpty() }
+    val list = all.filter { Finance.matches(it, data, f) }.filter { !noReceipt || it.pics.isEmpty() }
     BackHandler(enabled = sheet) { sheet = false }
     Box(Modifier.fillMaxSize().background(D.Surface)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -923,6 +929,13 @@ internal fun TxListScreen(
                                 FilterIcon()
                                 if (f.count > 0) Box(Modifier.align(Alignment.TopStart).padding(2.dp).size(18.dp).clip(CircleShape).background(D.RedFill), contentAlignment = Alignment.Center) { Label(f.count.toString(), Color.White, 11.sp, FontWeight.ExtraBold) }
                             }
+                        }
+                    }
+                    // 1.25.0: the two chips from the approved design: everything, or only the movements still missing a receipt.
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Chip("الكل", !noReceipt) { noReceipt = false }
+                            Chip("بلا إيصال · " + missingCount, noReceipt) { noReceipt = true }
                         }
                     }
                     if (f.count > 0) item {
@@ -981,7 +994,7 @@ internal fun TxListScreen(
                                     Column {
                                         rows.forEachIndexed { i, t ->
                                             if (i > 0) Rule()
-                                            TxRow(t, data, now, highlight = f.q, labels = Tags.of(data, t.labels), onClassify = if (Finance.isUnclassified(t)) ({ classify = t }) else null) { onTx(t.id) }
+                                            TxRow(t, data, now, highlight = f.q, labels = Tags.of(data, t.labels), onClassify = if (Finance.isUnclassified(t)) ({ classify = t }) else null, receipts = true) { onTx(t.id) }
                                         }
                                     }
                                 }
@@ -1017,7 +1030,7 @@ internal fun TxListScreen(
                                     Column {
                                         rows.forEachIndexed { i, t ->
                                             if (i > 0) Rule()
-                                            TxRow(t, data, now, highlight = f.q, labels = Tags.of(data, t.labels), onClassify = if (Finance.isUnclassified(t)) ({ classify = t }) else null) { onTx(t.id) }
+                                            TxRow(t, data, now, highlight = f.q, labels = Tags.of(data, t.labels), onClassify = if (Finance.isUnclassified(t)) ({ classify = t }) else null, receipts = true) { onTx(t.id) }
                                         }
                                     }
                                 }
@@ -1400,6 +1413,7 @@ internal fun TxEditor(
     today: () -> LocalDate, newId: () -> String,
     onClose: () -> Unit, onSave: (LedgerData) -> Unit, onChangeData: (LedgerData) -> Unit, onNewAccount: () -> Unit,
     onManageCats: (Boolean) -> Unit = {}, onTrail: (String) -> Unit = {},
+    onPhoto: (PhotoSource, (String) -> Unit) -> Unit = { _, _ -> },
 ) {
     val existing = data.txs.firstOrNull { it.id == txId }
     val accounts = data.accounts
@@ -1419,6 +1433,11 @@ internal fun TxEditor(
     var confirmDelete by remember { mutableStateOf(false) }
     var pin by remember { mutableStateOf(existing?.let { data.pins[it.id] } ?: "") }
     var labels by remember { mutableStateOf(existing?.labels ?: emptyList()) }
+    // 1.25.0: the receipt photos already on this movement. They are files of their own, so they are not saved with the form.
+    var pics by remember { mutableStateOf(existing?.pics ?: emptyList()) }
+    var pickPic by remember { mutableStateOf(false) }
+    var fromLibrary by remember { mutableStateOf(false) }
+    var previewPic by remember { mutableStateOf<String?>(null) }
     var pickLink by remember { mutableStateOf(false) }
     var warnSave by remember { mutableStateOf<Pair<Tx, LedgerData>?>(null) }
 
@@ -1443,6 +1462,7 @@ internal fun TxEditor(
             existing?.id ?: newId(), kind, acc, if (kind == TxKind.TRANSFER) to else "", cur, minor!!,
             if (kind == TxKind.TRANSFER) "" else cat, date.toString(), note.trim(), Finance.timeFromDigits(timeText) ?: "",
             labels = labels,
+            pics = pics,
         )
         onLastCur(cur)
         val keepPin = pin.takeIf { kind == TxKind.EXPENSE || kind == TxKind.TRANSFER }.orEmpty()
@@ -1548,6 +1568,15 @@ internal fun TxEditor(
             }
             if (kind == TxKind.INCOME && existing != null) {
                 PickBox("مسار هذا الدخل", Modifier.fillMaxWidth().testTag("tx-trail")) { onTrail(existing.id) }
+            }
+            // 1.25.0: the receipt (إيصال). A movement keeps up to three photos; they live on the phone, not in the ledger.
+            if (kind != TxKind.TRANSFER) {
+                ReceiptField(
+                    pics = pics,
+                    onPick = { pickPic = true },
+                    onRemove = { n -> pics = pics - n },
+                    onOpen = { n -> previewPic = n },
+                )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -1662,6 +1691,25 @@ internal fun TxEditor(
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } },
         )
     }
+    // 1.25.0: the three ways to put a photo on this movement, and the picture itself when a thumbnail is tapped.
+    if (pickPic) {
+        val add = { n: String -> if (n.isNotEmpty() && pics.size < ReceiptLogic.MAX_PICS && n !in pics) pics = pics + n }
+        ReceiptSheet(
+            libraryCount = ReceiptLogic.withPhoto(data),
+            onCamera = { pickPic = false; onPhoto(PhotoSource.CAMERA, add) },
+            onGallery = { pickPic = false; onPhoto(PhotoSource.GALLERY, add) },
+            onLibrary = { pickPic = false; fromLibrary = true },
+            onDismiss = { pickPic = false },
+        )
+    }
+    if (fromLibrary) {
+        ReceiptLibraryDialog(
+            data,
+            onPick = { n -> fromLibrary = false; if (pics.size < ReceiptLogic.MAX_PICS && n !in pics) pics = pics + n },
+            onDismiss = { fromLibrary = false },
+        )
+    }
+    previewPic?.let { n -> ReceiptPreview(n) { previewPic = null } }
 }
 
 // ---------- category picker ----------

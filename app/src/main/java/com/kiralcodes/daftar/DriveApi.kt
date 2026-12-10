@@ -38,9 +38,13 @@ object DriveApi {
         return DriveLogic.parseList(read(c))
     }
 
-    fun upload(token: String, name: String, json: String): String {
+    fun upload(token: String, name: String, json: String): String =
+        upload(token, name, json.toByteArray(Charsets.UTF_8), "application/json; charset=UTF-8")
+
+    /** 1.25.0: the same upload, for a zip that carries the receipt photos. */
+    fun upload(token: String, name: String, bytes: ByteArray, mime: String): String {
         val boundary = "daftar" + System.currentTimeMillis().toString(36)
-        val body = DriveLogic.multipart(DriveLogic.metadata(name), json, boundary)
+        val body = DriveLogic.multipartBytes(DriveLogic.metadata(name), bytes, mime, boundary)
         val c = open(UPLOAD, token, "POST")
         c.doOutput = true
         c.setRequestProperty("Content-Type", "multipart/related; boundary=$boundary")
@@ -52,13 +56,27 @@ object DriveApi {
     fun download(token: String, id: String): String =
         read(open("$FILES/" + URLEncoder.encode(id, "UTF-8") + "?alt=media", token, "GET"))
 
+    /** 1.25.0: a copy may be a zip now, so the bytes come back as they are. */
+    fun downloadBytes(token: String, id: String): ByteArray {
+        val c = open("$FILES/" + URLEncoder.encode(id, "UTF-8") + "?alt=media", token, "GET")
+        val code = c.responseCode
+        val stream = if (code in 200..299) c.inputStream else c.errorStream
+        val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+        if (code !in 200..299) throw DriveException(code, String(bytes, Charsets.UTF_8).take(200))
+        return bytes
+    }
+
     fun delete(token: String, id: String) {
         read(open("$FILES/" + URLEncoder.encode(id, "UTF-8"), token, "DELETE"))
     }
 
     /** Saves a copy, then deletes the older ones past the limit. A failed clean-up never fails the backup. */
-    fun uploadAndPrune(token: String, kind: CopyKind, json: String, nowMs: Long) {
-        upload(token, DriveLogic.fileName(kind, nowMs), json)
+    fun uploadAndPrune(token: String, kind: CopyKind, json: String, nowMs: Long) =
+        uploadAndPrune(token, kind, json.toByteArray(Charsets.UTF_8), false, nowMs)
+
+    /** 1.25.0: [zip] says the bytes are a zip of the ledger and its photos, so the file name says so too. */
+    fun uploadAndPrune(token: String, kind: CopyKind, bytes: ByteArray, zip: Boolean, nowMs: Long) {
+        upload(token, DriveLogic.fileName(kind, nowMs, zip), bytes, if (zip) "application/zip" else "application/json; charset=UTF-8")
         try {
             DriveLogic.toPrune(list(token)).forEach { delete(token, it) }
         } catch (e: Exception) {

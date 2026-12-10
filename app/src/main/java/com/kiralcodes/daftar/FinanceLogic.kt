@@ -28,6 +28,8 @@ data class Tx(
     val cat: String, val d: String, val n: String = "", val tm: String = "",
     /** 1.24.0: the tags (وسوم) this movement carries, by id. Empty for every movement saved before it. */
     val labels: List<String> = emptyList(),
+    /** 1.25.0: the receipt photos (إيصالات) this movement carries, by file name in the app's own receipts folder. */
+    val pics: List<String> = emptyList(),
 )
 
 /**

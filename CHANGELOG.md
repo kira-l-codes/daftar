@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.25.0 (2026-12-10)
+
+- New: receipts ("الإيصالات"). A movement can carry a photo of its receipt or a screenshot of a transfer, up to three, so the proof of what was paid sits with the record and is one tap away when someone disputes an amount.
+- New: "الإيصالات" in the side drawer. A shelf of the receipts as paper prints, two to a row, each with its movement and amount under it; chips for "الكل", "هذا الشهر" and "بلا إيصال · 8", and a dashed card at the end that opens the movements still missing a receipt.
+- New: the movement form has a receipt block under the categories. "+ صورة" opens three ways in: the camera, the phone's own gallery, or one of the receipts already on file. Each print carries an x to take it off the movement, and a tap shows it bigger.
+- New: the movements list marks receipts. A movement with a photo shows the print itself at the end of its row; one without shows the dashed gap, so the holes are visible at a glance. Two chips above the list switch between everything and the movements with no receipt yet.
+- New: opening a receipt full screen shows the photo, the movement it belongs to with "افتح الحركة", and share / replace / delete.
+- Where the photos live, and the one line every screen repeats: they are kept in the app's own folder on the phone, never in the gallery, and they are copied with the Google Drive backup, so restoring on a new phone brings them back. The JSON file export, the CSV and the PDF statement are text only and do not carry them.
+- The Drive copy is now a zip when the ledger has photos (`daftar-*.zip`: the ledger and a `receipts/` folder). A ledger with no photos still goes up as the plain JSON file every older version can read, and older copies still restore.
+- Photos are shrunk to 1600px and JPEG 85 on the way in, so a receipt stays legible and a hundred of them stay small enough to copy daily. Deleting a movement keeps its photo for a day, so the undo still finds it.
+- Nothing saved changes shape for an older version: each movement gains an optional `pic` list of file names, and a file without it reads as a movement with no receipt. The web review build has no receipts.
+
 ## 1.24.0 (2026-12-10)
 
 - New: tags ("الوسوم"). A movement can carry a short label like عيد, سفر or بيت. A tag is not a category: the movement keeps its category and its account, and the tag cuts across them, so "كم صرفت في العيد" is one tap even when the money went through four categories.
