@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -25,13 +26,13 @@ import java.io.FileOutputStream
 import java.time.LocalDate
 
 /**
- * 1.26.1: the voice entry drawn on the JVM, so the built screens can be put next to the approved Stitch screens: the
- * pill on the movements screen, the dictation sheet (the keyboard does the listening), and the confirm card.
+ * 1.28.0: the assistant drawn on the JVM, so the built screens can be put next to the approved Stitch screens: the pill
+ * on a list, the sheet ready to record, the sheet without a key, the recording state, and the result card.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
-class VoiceScreensTest {
+class AssistantScreensTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -51,71 +52,66 @@ class VoiceScreensTest {
         txs = listOf(
             Tx("h1", TxKind.EXPENSE, "a1", "", Cur.LBP, 45_000, "car.fuel", "2026-12-08", "بنزين", "08:10"),
             Tx("h2", TxKind.EXPENSE, "a1", "", Cur.USD, 2_500, "food.grocery", "2026-12-07", "سوبرماركت"),
-            Tx("h3", TxKind.EXPENSE, "a2", "", Cur.LBP, 300_000, "transport", "2026-12-06", ""),
-            Tx("h4", TxKind.INCOME, "a2", "", Cur.USD, 60_000, "salary", "2026-12-05", "راتب"),
+            Tx("h3", TxKind.INCOME, "a2", "", Cur.USD, 100_000, "salary", "2026-12-06", "راتب"),
         ),
     )
 
-    private fun showMovements(mode: ThemeMode = ThemeMode.LIGHT) {
-        compose.mainClock.autoAdvance = false
-        compose.setContent {
-            DaftarScreen(
-                data = data, onChange = {}, today = { day }, initialRoute = Route.TxList,
-                currentVersion = "1.0.0", themeMode = mode,
-            )
-        }
-    }
-
-    /** The sheet and the card on their own, over the movements screen's paper, as the design draws them. */
     private fun showOver(content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme {
-                    Box(Modifier.fillMaxSize().background(D.Surface)) { content() }
-                }
+                MaterialTheme { Box(Modifier.fillMaxSize().background(D.Surface)) { content() } }
             }
         }
     }
 
     @Test fun thePillSitsOnTheMovementsScreen() {
-        showMovements()
-        compose.onNodeWithTag("voice-pill").assertExists()
-        shoot("180-voice-pill")
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            DaftarScreen(data = data, onChange = {}, today = { day }, initialRoute = Route.TxList, currentVersion = "1.0.0")
+        }
+        compose.onNodeWithTag("assistant-pill").assertExists()
+        shoot("200-assistant-pill")
     }
 
-    @Test fun thePillInDarkMode() {
-        showMovements(mode = ThemeMode.DARK)
-        shoot("181-voice-pill-dark")
-    }
-
-    @Test fun theDictationSheetIsEmptyAtFirst() {
-        showOver { VoiceDictationSheet(said = "", onSaid = {}, onCancel = {}, onDone = {}) }
-        shoot("182-voice-dictate")
-    }
-
-    @Test fun theDictationSheetWithTheSentenceOnTheKeyboard() {
+    @Test fun theSheetReadyToRecord() {
         showOver {
-            VoiceDictationSheet(
-                said = "صرفت عشرين دولار عالبنزين", onSaid = {}, onCancel = {}, onDone = {},
+            AssistantSheet(
+                data = data, key = "AIza-test", recording = false, elapsed = 0, level = 0f, problem = "", denied = false,
+                onRecord = {}, onStop = {}, onCancelRecording = {}, onClose = {}, onSettings = {}, onChip = {},
             )
         }
-        shoot("183-voice-dictate-filled")
+        shoot("201-assistant-sheet")
     }
 
-    @Test fun theConfirmCard() {
-        val draft = Voice.parse("صرفت عشرين دولار عالبنزين", cats = data.cats, txs = data.txs, today = day)
+    @Test fun theSheetWithoutAKey() {
         showOver {
-            VoiceConfirmCard(data = data, draft = draft, newId = { "v1" }, onCancel = {}, onSave = {}, onChangeData = {})
+            AssistantSheet(
+                data = data, key = "", recording = false, elapsed = 0, level = 0f, problem = "", denied = false,
+                onRecord = {}, onStop = {}, onCancelRecording = {}, onClose = {}, onSettings = {}, onChip = {},
+            )
         }
-        shoot("184-voice-confirm")
+        shoot("202-assistant-no-key")
     }
 
-    @Test fun aSentenceWithNoCategoryStillShowsTheCard() {
-        val draft = Voice.parse("صرفت 30 دولار", cats = data.cats, txs = data.txs, today = day)
+    @Test fun theRecordingState() {
         showOver {
-            VoiceConfirmCard(data = data, draft = draft, newId = { "v2" }, onCancel = {}, onSave = {}, onChangeData = {})
+            AssistantSheet(
+                data = data, key = "AIza-test", recording = true, elapsed = 4_300, level = 0.6f, problem = "", denied = false,
+                onRecord = {}, onStop = {}, onCancelRecording = {}, onClose = {}, onSettings = {}, onChip = {},
+            )
         }
-        shoot("185-voice-confirm-no-category")
+        shoot("203-assistant-recording")
+    }
+
+    @Test fun theResultCard() {
+        val draft = AssistantAi.read(
+            """{"transcript":"صرفت عشرين دولار عالبنزين","amount":20,"currency":"USD","category":"بنزين","kind":"expense","date":"2026-12-11","confidence":0.9,"note":""}""",
+            data.cats, day, Cur.USD,
+        )!!
+        showOver {
+            VoiceConfirmCard(data = data, draft = draft, newId = { "v1" }, fromAi = true, onCancel = {}, onSave = {}, onChangeData = {})
+        }
+        shoot("204-assistant-result")
     }
 }

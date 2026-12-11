@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.28.0 (2026-12-11)
+
+- New: «مساعد». A small brick-red pill with the word «مساعد» and a chat mark follows you on every screen. Drag it anywhere: it snaps to the nearest edge with a 16dp margin and remembers the edge and the height you left it at. It never covers the last row of a list, and it keeps 88dp of clearance under the list.
+- New: press it and the assistant sheet opens: the title, one line saying the audio goes to Google, the last three things you said or saved as chips (a tap opens that movement), and one record button. No text field, no keyboard.
+- New: the assistant records inside the app. The first press asks for the microphone with a plain explanation; while recording you see the elapsed seconds, a level bar and the two ways out, and a clip stops by itself at 30 seconds. Cancel throws the clip away without sending anything.
+- New: the clip itself goes to Google (Gemini) with the names of your categories, and it answers one JSON object: the transcript, the amount, the currency, the category, the day and how sure it is. Under 0.5 confidence nothing is filled in. Nothing else leaves the phone: no balances, no movements, no notes.
+- The result is the same confirm card as before: the sentence, the amount with the $ / ل.ل toggle, الفئة والتاريخ والحساب each with a pencil, and «حفظ». It says «هذا ما فهمه الذكاء الاصطناعي من كلامك» because that is where the reading came from.
+- No key in the settings means no recording: the sheet says «المساعد يحتاج مفتاح Gemini من الإعدادات» and offers the settings, instead of recording and failing afterwards.
+- Every failure stays on the sheet in Arabic and saves nothing: no connection, a wrong key, a spent quota, a clip it could not understand, or a clip too short to be a sentence.
+- The old «إضافة بالصوت» pill and its keyboard field are gone: the assistant is the one way in.
 ## 1.27.0 (2026-12-11)
 
 - New: an optional second reading of the sentence, through Google's Gemini, for the sentences the device cannot read. It is off until a key is put in «الإعدادات → الفهم بالذكاء الاصطناعي», and with no key nothing leaves the phone at all.

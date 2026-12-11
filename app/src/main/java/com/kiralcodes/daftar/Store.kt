@@ -54,6 +54,12 @@ object Store {
     fun soundsOn(context: Context): Boolean = prefs(context).getBoolean("sounds.on", true)
     fun setSoundsOn(context: Context, on: Boolean) = prefs(context).edit().putBoolean("sounds.on", on).apply()
 
+    /** Where the assistant pill was left (1.28.0): which edge, and how far down the screen. */
+    fun bubbleRight(context: Context): Boolean = prefs(context).getBoolean("assistant.right", false)
+    fun bubbleY(context: Context): Float = prefs(context).getFloat("assistant.y", 0.5f)
+    fun setBubble(context: Context, right: Boolean, y: Float) =
+        prefs(context).edit().putBoolean("assistant.right", right).putFloat("assistant.y", y).apply()
+
     /**
      * The optional Gemini key (1.27.0). Kept on the phone only, never in the APK, never in a backup, and never sent
      * anywhere but to Google's own API. Empty means the cloud reading is off.

@@ -107,8 +107,11 @@ jobs:
           # 1.26.0: the voice entry adds a pill over the movements list (and room under it). Only the screens that draw that
           # list change: the movements, goal, debt and search lists, the six-month and heavy lists, and the 12-hour list.
           voice = {"40-all-movements.png", "58-movements-goal.png", "64-movements-with-debts.png", "71-search-results.png", "72-search-filter-sheet.png", "73-search-no-results.png", "74-search-debts.png", "101-six-movements.png", "116-heavy-movements.png", "190-time12-movements.png", "149-trail-sheet.png"}
+          # 1.28.0: the assistant pill follows the user on every screen, so every light screen legitimately gains it.
+          # This is the one release where the whole set is expected to change; the check stays byte-exact for the next one.
+          assistant = set(both)
           alld = [f for f in both if h(f"{t}/before/{f}") != h(f"{t}/after/{f}")]
-          diff = [f for f in alld if f not in settings and f not in notifypage and f not in clock and f not in cats and f not in drawer and f not in addmove and f not in debts and f not in wording and f not in duetime and f not in quick and f not in receipts and f not in voice]
+          diff = [f for f in alld if f not in settings and f not in notifypage and f not in clock and f not in cats and f not in drawer and f not in addmove and f not in debts and f not in wording and f not in duetime and f not in quick and f not in receipts and f not in voice and f not in assistant]
           print(f"### Light screens: {len(both)} compared, {len(both) - len(alld)} identical, {len(alld) - len(diff)} changed as expected (account form, settings menu, clock digits), {len(diff)} other differences, {len(b - a)} only before, {len(a - b)} only after")
           for f in alld: print("EXPECTED (account form / settings menu)" if f in settings else "NOTIFY PAGE (1.18.2 status block)" if f in notifypage else "CLOCK (time of day)" if f in clock else "CATS (1.17.0 icons)" if f in cats else "DRAWER (1.17.1 الفئات row)" if f in drawer else "ADD MOVEMENT (1.19.0 redesign)" if f in addmove else "DEBTS (1.19.4 search and wording)" if f in debts else "WORDING (1.19.5 standard Arabic)" if f in wording else "DUE TIME (1.20.0 debt form)" if f in duetime else "QUICK (1.22.0 classify button)" if f in quick else "RECEIPTS (1.25.0 shelf, chips and form block)" if f in receipts else "VOICE (1.26.0 pill on the movements list)" if f in voice else "DIFF", f)
           for f in sorted(b - a): print("MISSING after", f)

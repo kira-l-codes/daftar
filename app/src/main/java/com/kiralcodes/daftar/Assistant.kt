@@ -1,0 +1,447 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package com.kiralcodes.daftar
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaRecorder
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * 1.28.0: the assistant's microphone. One clip, 16 kHz mono AAC in the app's own cache folder, never longer than
+ * [AssistantAi.CAP_MS], thrown away on cancel.
+ */
+internal class ClipRecorder(private val context: Context) {
+    private var rec: MediaRecorder? = null
+    private var file: File? = null
+    private var startedAt = 0L
+
+    val running: Boolean get() = rec != null
+
+    fun start(): Boolean {
+        if (rec != null) return true
+        val out = File(context.cacheDir, "assistant-${System.currentTimeMillis()}.m4a")
+        return try {
+            @Suppress("DEPRECATION")
+            val r = MediaRecorder()
+            r.setAudioSource(MediaRecorder.AudioSource.MIC)
+            r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            r.setAudioSamplingRate(16000)
+            r.setAudioChannels(1)
+            r.setAudioEncodingBitRate(32000)
+            r.setOutputFile(out.absolutePath)
+            r.prepare()
+            r.start()
+            rec = r
+            file = out
+            startedAt = System.currentTimeMillis()
+            true
+        } catch (e: Exception) {
+            release()
+            out.delete()
+            false
+        }
+    }
+
+    fun elapsedMs(): Long = if (rec == null) 0L else System.currentTimeMillis() - startedAt
+
+    /** 0 to 1 from the recorder's own amplitude report. */
+    fun level(): Float {
+        val r = rec ?: return 0f
+        return runCatching { (r.maxAmplitude / 32767f).coerceIn(0f, 1f) }.getOrDefault(0f)
+    }
+
+    /** Stops and hands back the clip: its bytes and its type. Null when nothing usable was recorded. */
+    fun stop(): Pair<ByteArray, String>? {
+        val r = rec ?: return null
+        rec = null
+        val out = file
+        file = null
+        return try {
+            runCatching { r.stop() }
+            r.release()
+            val bytes = out?.takeIf { it.exists() }?.readBytes()
+            out?.delete()
+            if (bytes == null || bytes.isEmpty()) null else bytes to "audio/mp4"
+        } catch (e: Exception) {
+            release()
+            null
+        }
+    }
+
+    /** Throws the clip away without keeping anything. */
+    fun cancel() {
+        release()
+        file?.delete()
+        file = null
+    }
+
+    private fun release() {
+        rec?.let { r -> runCatching { r.reset() }; runCatching { r.release() } }
+        rec = null
+        startedAt = 0L
+    }
+}
+
+/** "0:04" for the recording sheet. */
+internal fun elapsedText(ms: Long): String {
+    val s = (ms / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(s / 60, s % 60)
+}
+
+/**
+ * 1.28.0: the assistant, from the approved Stitch screens «المساعد - الفقاعة», «المساعد - يسجّل» and «المساعد - نتيجة».
+ *
+ * A labelled pill that follows the user on every screen, remembers the edge and the height he left it at, and opens a
+ * sheet with one way in: record. The clip goes to Gemini, which answers with the transcript and the movement, and the
+ * result is the same confirm card as the voice entry.
+ */
+@Composable
+internal fun AssistantHost(
+    data: LedgerData, onChange: (LedgerData) -> Unit, newId: () -> String,
+    onSettings: () -> Unit, onOpenTx: (String) -> Unit = {},
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val key = Store.aiKey(context)
+    val recorder = remember { ClipRecorder(context) }
+    var open by remember { mutableStateOf(false) }
+    var recording by remember { mutableStateOf(false) }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    var level by remember { mutableFloatStateOf(0f) }
+    var thinking by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf<VoiceDraft?>(null) }
+    var denied by remember { mutableStateOf(false) }
+
+    fun beginRecording() {
+        problem = ""
+        denied = false
+        if (!AssistantAi.canRecord(key)) { problem = AssistantAi.NO_KEY; return }
+        if (!recorder.start()) { problem = AssistantAi.OFFLINE; return }
+        elapsed = 0L
+        level = 0f
+        recording = true
+    }
+
+    fun finishRecording() {
+        val clip = recorder.stop()
+        recording = false
+        elapsed = 0L
+        level = 0f
+        if (clip == null) { problem = AssistantAi.UNCLEAR; return }
+        if (clip.first.size < 2000) { problem = AssistantAi.UNCLEAR; return }
+        val last = data.txs.lastOrNull()?.c ?: Cur.USD
+        thinking = true
+        scope.launch {
+            val answer = withContext(Dispatchers.IO) {
+                AssistantAi.ask(clip.first, clip.second, data.cats, key, java.time.LocalDate.now(), last)
+            }
+            thinking = false
+            val got = answer.draft
+            if (got != null) { problem = ""; draft = got } else { problem = answer.problem }
+        }
+    }
+
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) beginRecording() else denied = true
+    }
+
+    // The clock and the level while a clip is being recorded, and the hard stop at the cap.
+    LaunchedEffect(recording) {
+        while (recording) {
+            elapsed = recorder.elapsedMs()
+            level = recorder.level()
+            if (AssistantAi.capped(elapsed)) { finishRecording(); break }
+            delay(80)
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = maxWidth
+        val h = maxHeight
+        var fx by remember { mutableFloatStateOf(if (Store.bubbleRight(context)) 1f else 0f) }
+        var fy by remember { mutableFloatStateOf(Store.bubbleY(context).coerceIn(0.15f, 0.85f)) }
+
+        if (!open && draft == null && !thinking) {
+            Box(
+                Modifier
+                    .align(if (fx < 0.5f) Alignment.BottomStart else Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 88.dp)
+                    .offsetFraction(fy, h)
+                    .pointerInput(w, h) {
+                        detectDragGestures(
+                            onDragEnd = {
+                                fx = if (fx < 0.5f) 0f else 1f
+                                Store.setBubble(context, fx > 0.5f, fy)
+                            },
+                        ) { change, drag ->
+                            change.consume()
+                            fx = (fx + drag.x / (size.width.coerceAtLeast(1) * 4f)).coerceIn(0f, 1f)
+                            fy = (fy + drag.y / (h.value * 2.2f)).coerceIn(0.15f, 0.85f)
+                        }
+                    },
+            ) {
+                AssistantPill(onClick = { open = true })
+            }
+        }
+
+        if (open && draft == null && !thinking) {
+            AssistantSheet(
+                data = data, key = key, recording = recording, elapsed = elapsed, level = level,
+                problem = problem, denied = denied,
+                onRecord = {
+                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                    if (granted) beginRecording() else askMic.launch(Manifest.permission.RECORD_AUDIO)
+                },
+                onStop = { finishRecording() },
+                onCancelRecording = { recorder.cancel(); recording = false; elapsed = 0L; level = 0f },
+                onClose = { open = false; problem = ""; denied = false },
+                onSettings = { open = false; onSettings() },
+                onChip = { id -> open = false; onOpenTx(id) },
+            )
+        }
+
+        if (thinking) {
+            Box(Modifier.fillMaxSize().testTag("assistant-thinking")) {
+                Box(Modifier.fillMaxSize().background(D.Surface.copy(alpha = 0.88f)))
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(D.Surface).navigationBarsPadding().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Label("جارٍ فهم التسجيل…", D.OnSurface, 16.sp, FontWeight.Bold)
+                    Label("التسجيل ينبعث إلى خدمة Google.", D.OnVariant, 11.sp)
+                }
+            }
+        }
+
+        val d = draft
+        if (d != null) {
+            VoiceConfirmCard(
+                data = data, draft = d, newId = newId, fromAi = true,
+                onCancel = { draft = null; open = false; problem = "" },
+                onSave = { next -> onChange(next); draft = null; open = false; problem = "" },
+                onChangeData = onChange,
+            )
+        }
+    }
+}
+
+/** Saves a few pixels of dragging into the remembered height. */
+private fun Modifier.offsetFraction(fraction: Float, height: androidx.compose.ui.unit.Dp): Modifier =
+    this.then(Modifier.offset(y = (height * (fraction - 0.5f) * 0.55f)))
+
+/** The labelled pill: a chat mark and the word «مساعد», in the app's own paper-cut style. */
+@Composable
+internal fun AssistantPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.height(48.dp).hard(D.RedFill, shadow = 3.dp, radius = 24.dp).clickable(onClick = onClick)
+            .testTag("assistant-pill").padding(start = 18.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Label("مساعد", Theme.OnAccent, 15.sp, FontWeight.ExtraBold)
+        ChatGlyph(20.dp, Theme.OnAccent)
+    }
+}
+
+/**
+ * The sheet: title, the one line that says where the audio goes, the last three things said or saved, and one record
+ * button. No text field and no keyboard, as approved.
+ */
+@Composable
+internal fun AssistantSheet(
+    data: LedgerData, key: String, recording: Boolean, elapsed: Long, level: Float, problem: String, denied: Boolean,
+    onRecord: () -> Unit, onStop: () -> Unit, onCancelRecording: () -> Unit, onClose: () -> Unit,
+    onSettings: () -> Unit, onChip: (String) -> Unit,
+) {
+    Box(Modifier.fillMaxSize().testTag("assistant-sheet")) {
+        Box(Modifier.fillMaxSize().background(D.Surface.copy(alpha = 0.88f)).clickable { onClose() })
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(D.Surface).navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.fillMaxWidth().height(2.dp).background(D.Edge))
+            Box(Modifier.padding(top = 10.dp).width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(D.Outline))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+                    Label("المساعد", D.OnSurface, 20.sp, FontWeight.ExtraBold)
+                    Label("الصوت ينبعث إلى خدمة Google ليفهم الجملة.", D.OnVariant, 12.sp, modifier = Modifier.testTag("assistant-google-line"))
+                }
+                val recent = data.txs.sortedByDescending { it.d }.take(3)
+                if (recent.isNotEmpty()) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Label("آخر ما قلته", D.OnVariant, 11.sp)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            recent.reversed().forEach { t ->
+                                Box(
+                                    Modifier.hard(D.Low, shadow = 0.dp, radius = 10.dp, thick = 1.5.dp).clickable { onChip(t.id) }
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                ) {
+                                    Label(
+                                        (if (t.n.isNotBlank()) t.n else Cats.chipName(t.cat, data.cats)) + " · " +
+                                            UiText.amount(t.a, t.c) + " · " + Plans.dmy(t.d),
+                                        D.OnSurface, 11.sp, FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                when {
+                    // No key: the assistant cannot work at all, so it says so and offers the way to the settings.
+                    !AssistantAi.canRecord(key) -> {
+                        Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp).padding(12.dp)) {
+                            Text(AssistantAi.NO_KEY, color = D.Red, fontFamily = Display, fontSize = 13.sp, modifier = Modifier.testTag("assistant-no-key"))
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable { onClose() }.testTag("assistant-close"), contentAlignment = Alignment.Center) {
+                                Label("إغلاق", D.OnSurface, 15.sp, FontWeight.Bold)
+                            }
+                            Box(Modifier.weight(1f).height(52.dp).hard(D.Ink).clickable { onSettings() }.testTag("assistant-settings"), contentAlignment = Alignment.Center) {
+                                Label("الإعدادات", Theme.OnAccent, 15.sp, FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                    recording -> {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Label(elapsedText(elapsed), D.OnSurface, 30.sp, FontWeight.ExtraBold, modifier = Modifier.testTag("assistant-timer"))
+                            LevelBars(level, Modifier.fillMaxWidth().height(44.dp).testTag("assistant-level"))
+                            Label(if (elapsed >= AssistantAi.CAP_MS - 3000) "آخر ثوانٍ…" else "سجّل جملتك", D.OnVariant, 11.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable { onCancelRecording() }.testTag("assistant-cancel"), contentAlignment = Alignment.Center) {
+                                Label("إلغاء", D.OnSurface, 15.sp, FontWeight.Bold)
+                            }
+                            Box(Modifier.size(52.dp).hard(D.Ink).clickable { onStop() }.testTag("assistant-stop"), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(16.dp).clip(RoundedCornerShape(2.dp)).background(Theme.OnAccent))
+                            }
+                        }
+                    }
+                    else -> {
+                        if (problem.isNotEmpty()) {
+                            Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp).padding(12.dp)) {
+                                Text(problem, color = D.Red, fontFamily = Display, fontSize = 13.sp, modifier = Modifier.testTag("assistant-problem"))
+                            }
+                        }
+                        if (denied) {
+                            Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp).padding(12.dp)) {
+                                Text(
+                                    "المساعد يحتاج إذن الميكروفون ليسجّل. فيك تعطيه الإذن من إعدادات الهاتف.",
+                                    color = D.Red, fontFamily = Display, fontSize = 13.sp, modifier = Modifier.testTag("assistant-denied"),
+                                )
+                            }
+                        }
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                Modifier.size(76.dp).clip(CircleShape).background(D.RedFill).border(2.dp, D.Edge, CircleShape)
+                                    .clickable { onRecord() }.testTag("assistant-record"),
+                                contentAlignment = Alignment.Center,
+                            ) { MicGlyph(30.dp, Color.White) }
+                            Label("اضغط وسجّل حركتك", D.OnVariant, 12.sp)
+                        }
+                        Box(Modifier.fillMaxWidth().height(52.dp).hard(D.Low).clickable { onClose() }.testTag("assistant-close"), contentAlignment = Alignment.Center) {
+                            Label("إغلاق", D.OnSurface, 15.sp, FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The flat red bars that follow the microphone, the same shape as the approved screen. */
+@Composable
+private fun LevelBars(level: Float, modifier: Modifier = Modifier) {
+    val l = level.coerceIn(0f, 1f)
+    Canvas(modifier) {
+        val bars = 24
+        val gap = size.width / (bars * 2.4f)
+        val w = (size.width - gap * (bars - 1)) / bars
+        for (i in 0 until bars) {
+            val shape = 0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin((i + 1) * 0.6f))
+            val h = (size.height * (0.15f + 0.85f * l * shape)).coerceAtLeast(3f)
+            drawRoundRect(
+                color = if (l > 0.02f) D.Red.copy(alpha = 0.4f + 0.6f * l) else D.Outline,
+                topLeft = Offset(i * (w + gap), (size.height - h) / 2f), size = Size(w, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2f, w / 2f),
+            )
+        }
+    }
+}
+
+/** The assistant's mark: a speech bubble with two lines in it, not a microphone. */
+@Composable
+internal fun ChatGlyph(size: androidx.compose.ui.unit.Dp = 20.dp, color: Color = Color.White) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        val c = color
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(4f * u, 5f * u)
+            lineTo(20f * u, 5f * u)
+            lineTo(20f * u, 16f * u)
+            lineTo(12f * u, 16f * u)
+            lineTo(7f * u, 20f * u)
+            lineTo(7f * u, 16f * u)
+            lineTo(4f * u, 16f * u)
+            close()
+        }
+        drawPath(path, c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8f * u, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawLine(c, Offset(8f * u, 9.5f * u), Offset(16f * u, 9.5f * u), strokeWidth = 1.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(c, Offset(8f * u, 12.5f * u), Offset(13f * u, 12.5f * u), strokeWidth = 1.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}

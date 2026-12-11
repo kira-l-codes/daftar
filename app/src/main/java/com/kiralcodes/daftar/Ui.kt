@@ -511,6 +511,12 @@ fun DaftarScreen(
                         )
                     }
                 }
+                // 1.28.0: the assistant follows the user on every screen and replaces the voice pill.
+                AssistantHost(
+                    data = data, onChange = onChange, newId = newId,
+                    onSettings = { route = Route.Menu },
+                    onOpenTx = { id -> txBack = route; route = openTx(id) },
+                )
                 if (driveCopies != null) {
                     var pick by remember(driveCopies) { mutableStateOf(driveCopies.firstOrNull()?.id ?: "") }
                     AlertDialog(

@@ -1,0 +1,108 @@
+package com.kiralcodes.daftar
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+/** 1.28.0: the assistant's contract with Gemini, and the rules that keep a bad clip or a bad answer out of the ledger. */
+class AssistantTest {
+    private val day = LocalDate.of(2026, 12, 11)
+    private val cats = listOf(Category("c1", "مسبح", "", false, "water"))
+
+    private fun answer(
+        transcript: String = "صرفت عشرين دولار عالبنزين", amount: Double = 20.0, currency: String = "USD",
+        category: String = "بنزين", kind: String = "expense", date: String = "2026-12-11", confidence: Double = 0.9,
+        note: String = "",
+    ) = """{"transcript":"$transcript","amount":$amount,"currency":"$currency","category":"$category","kind":"$kind","date":"$date","confidence":$confidence,"note":"$note"}"""
+
+    @Test fun theAnswerBecomesTheSameDraftTheVoiceEntryUses() {
+        val d = AssistantAi.read(answer(), cats, day, Cur.USD)!!
+        assertEquals("صرفت عشرين دولار عالبنزين", d.text)
+        assertEquals(2000L, d.amount)
+        assertEquals(Cur.USD, d.cur)
+        assertEquals("car.fuel", d.cat)
+        assertEquals(day, d.date)
+        assertTrue(d.ready)
+    }
+
+    @Test fun liraComeBackWhole() {
+        val d = AssistantAi.read(answer(amount = 50000.0, currency = "LBP", category = "مواصلات"), cats, day, Cur.USD)!!
+        assertEquals(50000L, d.amount)
+        assertEquals(Cur.LBP, d.cur)
+    }
+
+    @Test fun incomeIsRead() {
+        val d = AssistantAi.read(answer(amount = 500.0, category = "راتب", kind = "income"), cats, day, Cur.USD)!!
+        assertEquals(TxKind.INCOME, d.kind)
+    }
+
+    @Test fun aCategoryOfTheUsersOwnIsFoundByName() {
+        assertEquals("c1", AssistantAi.read(answer(category = "مسبح"), cats, day, Cur.USD)!!.cat)
+    }
+
+    @Test fun theDayComesBackAsSaid() {
+        assertEquals(day.minusDays(1), AssistantAi.read(answer(date = "2026-12-10"), cats, day, Cur.USD)!!.date)
+    }
+
+    @Test fun noAmountIsNoDraft() {
+        assertNull(AssistantAi.read(answer(amount = 0.0, confidence = 0.2), cats, day, Cur.USD))
+    }
+
+    @Test fun aLowConfidenceAnswerIsIgnored() {
+        assertNull(AssistantAi.read(answer(confidence = 0.4), cats, day, Cur.USD))
+    }
+
+    @Test fun anAnswerThatIsNotJsonIsIgnored() {
+        assertNull(AssistantAi.read("ما سمعت شي", cats, day, Cur.USD))
+    }
+
+    @Test fun codeFencesAreTolerated() {
+        val fenced = "```json\n" + answer() + "\n```"
+        assertEquals(2000L, AssistantAi.read(fenced, cats, day, Cur.USD)!!.amount)
+    }
+
+    @Test fun theRequestCarriesTheAudioAndTheCategoryNamesAndNothingElse() {
+        val body = AssistantAi.body("QUJD", "audio/mp4", listOf("بنزين", "طعام وشراب"))
+        assertTrue(body.contains("inline_data"))
+        assertTrue(body.contains("audio/mp4"))
+        assertTrue(body.contains("بنزين"))
+        assertTrue(body.contains("responseSchema"))
+        assertTrue(!body.contains("balance") && !body.contains("txs") && !body.contains("accounts"))
+    }
+
+    @Test fun theSchemaAsksForEveryField() {
+        val schema = AssistantAi.schema()
+        val required = schema.getJSONArray("required")
+        val names = (0 until required.length()).map { required.getString(it) }
+        assertEquals(listOf("transcript", "amount", "currency", "category", "kind", "date", "confidence"), names)
+    }
+
+    // ---- the states the sheet can be in ----
+
+    @Test fun withoutAKeyTheAssistantDoesNotRecord() {
+        assertFalse(AssistantAi.canRecord(""))
+        assertFalse(AssistantAi.canRecord("   "))
+        assertTrue(AssistantAi.canRecord("AIza-something"))
+    }
+
+    @Test fun aTapIsNotASentence() {
+        assertTrue(AssistantAi.tooShort(300))
+        assertFalse(AssistantAi.tooShort(1200))
+    }
+
+    @Test fun theClipStopsAtThirtySeconds() {
+        assertFalse(AssistantAi.capped(29_900))
+        assertTrue(AssistantAi.capped(30_000))
+        assertEquals(30_000L, AssistantAi.CAP_MS)
+    }
+
+    @Test fun theTimerReadsLikeAClock() {
+        assertEquals("0:00", elapsedText(0))
+        assertEquals("0:04", elapsedText(4_300))
+        assertEquals("0:30", elapsedText(30_000))
+        assertEquals("1:05", elapsedText(65_000))
+    }
+}
