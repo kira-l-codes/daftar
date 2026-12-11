@@ -121,7 +121,7 @@ class AssistantTest {
     // ---- the reasons a real answer can be refused, each with its own line ----
 
     @Test fun aRetiredModelIsNotAConfusingAnswer() {
-        assertEquals("gemini-3.8-flash", AssistantAi.MODEL)
+        // The model id itself is asserted by theModelIsTheFastLiteOne; this one is about the line a 404 earns.
         assertTrue(AssistantAi.MODEL_GONE.contains("الموديل"))
     }
 
