@@ -93,12 +93,22 @@ internal object VoiceAi {
         return runCatching { JSONObject(text.substring(start, end + 1)) }.getOrNull()
     }
 
+    /** What came back: the reading when there is one, and the sentence to show when there is not. */
+    data class Answer(val draft: VoiceDraft?, val problem: String = "")
+
+    /** The one line the card shows when the cloud reading could not be used. */
+    const val NO_KEY = "ما في مفتاح Gemini بالإعدادات، فالفهم بالذكاء الاصطناعي مقفول."
+    const val BAD_KEY = "مفتاح Gemini غير صحيح أو غير مسموح. تحقّق منه في الإعدادات."
+    const val QUOTA = "خدمة Gemini رفضت الطلب (انتهت الحصة أو تجاوزت الحد). جرّب لاحقاً."
+    const val OFFLINE = "ما قدرنا نوصل لخدمة Gemini. تحقّق من الاتصال."
+    const val BAD_ANSWER = "جواب Gemini ما كان واضح، فعبّينا الكارت محلياً."
+
     /**
-     * One call to the API. It blocks, so the caller runs it off the main thread; every failure is null rather than an
-     * exception, because the movement still has to be saveable by hand.
+     * One call to the API. It blocks, so the caller runs it off the main thread; every failure comes back as an
+     * [Answer] with a sentence to show and no draft, because the movement still has to be saveable by hand.
      */
-    fun ask(sentence: String, cats: List<Category>, key: String, today: LocalDate, fallbackCur: Cur, timeoutMs: Int = 20000): VoiceDraft? {
-        if (key.isBlank()) return null
+    fun ask(sentence: String, cats: List<Category>, key: String, today: LocalDate, fallbackCur: Cur, timeoutMs: Int = 20000): Answer {
+        if (key.isBlank()) return Answer(null, NO_KEY)
         val names = ArrayList<String>()
         Cats.tree(TxKind.EXPENSE, cats).forEach { t -> if (!t.top.hide) names.add(t.top.name); t.subs.forEach { s -> if (!s.hide) names.add(s.name) } }
         Cats.tree(TxKind.INCOME, cats).forEach { t -> if (!t.top.hide) names.add(t.top.name); t.subs.forEach { s -> if (!s.hide) names.add(s.name) } }
@@ -110,17 +120,28 @@ internal object VoiceAi {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
             }
-        }.getOrNull() ?: return null
+        }.getOrNull() ?: return Answer(null, OFFLINE)
         return try {
             conn.outputStream.use { out -> out.write(body(sentence, names).toByteArray(Charsets.UTF_8)) }
-            if (conn.responseCode !in 200..299) return null
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                return Answer(
+                    null,
+                    when (code) {
+                        400, 401, 403 -> BAD_KEY
+                        429 -> QUOTA
+                        else -> BAD_ANSWER
+                    },
+                )
+            }
             val text = BufferedReader(conn.inputStream.reader(Charsets.UTF_8)).use { it.readText() }
             val answer = JSONObject(text).optJSONArray("candidates")
                 ?.optJSONObject(0)?.optJSONObject("content")
                 ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()
-            read(answer, sentence, cats, today, fallbackCur)
+            val draft = read(answer, sentence, cats, today, fallbackCur)
+            if (draft == null) Answer(null, BAD_ANSWER) else Answer(draft)
         } catch (e: Exception) {
-            null
+            Answer(null, OFFLINE)
         } finally {
             runCatching { conn.disconnect() }
         }

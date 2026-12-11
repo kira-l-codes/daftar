@@ -148,7 +148,7 @@ internal fun VoiceDictationSheet(said: String, onSaid: (String) -> Unit, onCance
  */
 @Composable
 internal fun VoiceConfirmCard(
-    data: LedgerData, draft: VoiceDraft, newId: () -> String, fromAi: Boolean = false,
+    data: LedgerData, draft: VoiceDraft, newId: () -> String, fromAi: Boolean = false, aiProblem: String = "",
     onCancel: () -> Unit, onSave: (LedgerData) -> Unit, onChangeData: (LedgerData) -> Unit,
 ) {
     var cur by remember { mutableStateOf(draft.cur) }
@@ -208,6 +208,11 @@ internal fun VoiceConfirmCard(
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
                     Label("تأكيد الحركة", D.OnSurface, 22.sp, FontWeight.ExtraBold)
                     Label(if (fromAi) "هذا ما فهمه الذكاء الاصطناعي من كلامك" else "هذا ما فهمته من كلامك", D.OnVariant, 12.sp)
+                }
+                if (aiProblem.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text(aiProblem, color = D.Red, fontFamily = Display, fontSize = 12.sp, modifier = Modifier.testTag("voice-ai-problem"))
+                    }
                 }
                 if (draft.text.isNotBlank()) {
                     Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -399,6 +404,7 @@ internal fun VoiceEntryOverlay(
     var draft by remember { mutableStateOf<VoiceDraft?>(null) }
     var thinking by remember { mutableStateOf(false) }
     var fromAi by remember { mutableStateOf(false) }
+    var aiProblem by remember { mutableStateOf("") }
     val key = Store.aiKey(context)
 
     val down = rememberScrollingDown(listState)
@@ -417,9 +423,10 @@ internal fun VoiceEntryOverlay(
             thinking = true
             draft = null
             scope.launch {
-                val ai = withContext(Dispatchers.IO) { VoiceAi.ask(text, data.cats, key, LocalDate.now(), last) }
+                val answer = withContext(Dispatchers.IO) { VoiceAi.ask(text, data.cats, key, LocalDate.now(), last) }
                 thinking = false
-                if (ai != null) { fromAi = true; draft = ai } else draft = local
+                val got = answer.draft
+                if (got != null) { fromAi = true; aiProblem = ""; draft = got } else { aiProblem = answer.problem; draft = local }
             }
         } else {
             draft = local
@@ -457,8 +464,8 @@ internal fun VoiceEntryOverlay(
         val d = draft
         if (d != null) {
             VoiceConfirmCard(
-                data = data, draft = d, newId = newId, fromAi = fromAi,
-                onCancel = { draft = null; said = ""; fromAi = false },
+                data = data, draft = d, newId = newId, fromAi = fromAi, aiProblem = aiProblem,
+                onCancel = { draft = null; said = ""; fromAi = false; aiProblem = "" },
                 onSave = { next -> onChange(next); draft = null; said = ""; fromAi = false },
                 onChangeData = onChange,
             )

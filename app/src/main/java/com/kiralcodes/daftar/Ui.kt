@@ -1178,7 +1178,7 @@ private fun MenuScreen(
         SectionHeader("الفهم بالذكاء الاصطناعي")
         Paper {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                val aiContext = LocalContext.current
+                val aiContext = androidx.compose.ui.platform.LocalContext.current
                 var aiKey by remember { mutableStateOf(Store.aiKey(aiContext)) }
                 Text(
                     "اختياري. إذا حطيت مفتاح Google AI Studio (Gemini)، الجمل الصوتية التي لا يفهمها المحلل داخل التطبيق تُرسل إلى خدمة Google مع أسماء فئاتك فقط — بلا أرصدة ولا حركات ولا أي بيانات ثانية. المفتاح يبقى على هذا الهاتف ولا يدخل في النسخة الاحتياطية.",
