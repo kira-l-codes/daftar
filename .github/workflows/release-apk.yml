@@ -120,6 +120,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           body_path: ${{ runner.temp }}/notes.md
+          # A tag with a hyphen in it (v1.26.0-voice-entry) is a build for testing: it must never become the release the
+          # in-app updater offers everyone, so it goes up as a pre-release.
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/screens/*.png
