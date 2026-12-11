@@ -1174,6 +1174,29 @@ private fun MenuScreen(
                 }
             }
         }
+        // 1.27.0: the optional cloud reading of a sentence the local parser cannot read. Off until a key is here.
+        SectionHeader("الفهم بالذكاء الاصطناعي")
+        Paper {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                val aiContext = LocalContext.current
+                var aiKey by remember { mutableStateOf(Store.aiKey(aiContext)) }
+                Text(
+                    "اختياري. إذا حطيت مفتاح Google AI Studio (Gemini)، الجمل الصوتية التي لا يفهمها المحلل داخل التطبيق تُرسل إلى خدمة Google مع أسماء فئاتك فقط — بلا أرصدة ولا حركات ولا أي بيانات ثانية. المفتاح يبقى على هذا الهاتف ولا يدخل في النسخة الاحتياطية.",
+                    color = Palette.Muted, fontSize = 13.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier.fillMaxWidth().height(52.dp).hard(Theme.Raised, shadow = 0.dp, radius = 10.dp).padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    TextBox(aiKey, { aiKey = it.trim(); Store.setAiKey(aiContext, it.trim()) }, "مفتاح Gemini (فارغ = مقفول)", Modifier.fillMaxWidth().testTag("ai-key"), size = 15)
+                }
+                Text(
+                    if (aiKey.isBlank()) "الفهم بالذكاء الاصطناعي مقفول." else "الفهم بالذكاء الاصطناعي مفعّل.",
+                    color = if (aiKey.isBlank()) Palette.Muted else Palette.Green, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
         SectionHeader("التقارير")
         Paper {
             Column {

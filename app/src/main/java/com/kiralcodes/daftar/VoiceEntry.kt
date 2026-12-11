@@ -45,8 +45,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -55,6 +57,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -87,7 +92,7 @@ internal fun MicPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
  * listening. Whatever lands in the field is read on the device by [Voice.parse] when he presses «متابعة».
  */
 @Composable
-internal fun VoiceDictationSheet(said: String, onSaid: (String) -> Unit, onCancel: () -> Unit, onDone: () -> Unit) {
+internal fun VoiceDictationSheet(said: String, onSaid: (String) -> Unit, onCancel: () -> Unit, onDone: () -> Unit, aiOn: Boolean = false) {
     val focus = remember { FocusRequester() }
     // The field takes the focus as the sheet opens, so the keyboard is already up and its mic is one tap away.
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -128,6 +133,10 @@ internal fun VoiceDictationSheet(said: String, onSaid: (String) -> Unit, onCance
                     ) { Label("متابعة", if (said.isBlank()) D.OnVariant else Theme.OnAccent, 15.sp, FontWeight.ExtraBold) }
                 }
                 Label("يمكنك الكتابة بيدك أيضاً، أو تعديل ما كتبه الكيبورد.", D.OnVariant, 11.sp, modifier = Modifier.fillMaxWidth())
+                if (aiOn) Label(
+                    "الفهم بالذكاء الاصطناعي مفعّل: إذا لم يفهم دفتر الجملة على الجهاز، تُرسل الجملة وأسماء فئاتك إلى Google فقط.",
+                    D.OnVariant, 11.sp, modifier = Modifier.fillMaxWidth().testTag("voice-ai-note"),
+                )
             }
         }
     }
@@ -139,7 +148,7 @@ internal fun VoiceDictationSheet(said: String, onSaid: (String) -> Unit, onCance
  */
 @Composable
 internal fun VoiceConfirmCard(
-    data: LedgerData, draft: VoiceDraft, newId: () -> String,
+    data: LedgerData, draft: VoiceDraft, newId: () -> String, fromAi: Boolean = false,
     onCancel: () -> Unit, onSave: (LedgerData) -> Unit, onChangeData: (LedgerData) -> Unit,
 ) {
     var cur by remember { mutableStateOf(draft.cur) }
@@ -198,7 +207,7 @@ internal fun VoiceConfirmCard(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
                     Label("تأكيد الحركة", D.OnSurface, 22.sp, FontWeight.ExtraBold)
-                    Label("هذا ما فهمته من كلامك", D.OnVariant, 12.sp)
+                    Label(if (fromAi) "هذا ما فهمه الذكاء الاصطناعي من كلامك" else "هذا ما فهمته من كلامك", D.OnVariant, 12.sp)
                 }
                 if (draft.text.isNotBlank()) {
                     Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -383,9 +392,14 @@ private fun PencilGlyph(size: androidx.compose.ui.unit.Dp, color: Color) {
 internal fun VoiceEntryOverlay(
     data: LedgerData, listState: LazyListState, newId: () -> String, onChange: (LedgerData) -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var dictating by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf<VoiceDraft?>(null) }
+    var thinking by remember { mutableStateOf(false) }
+    var fromAi by remember { mutableStateOf(false) }
+    val key = Store.aiKey(context)
 
     val down = rememberScrollingDown(listState)
     val visible = MicRule.visible(
@@ -393,34 +407,59 @@ internal fun VoiceEntryOverlay(
         scrolled = listState.firstVisibleItemIndex * 200 + listState.firstVisibleItemScrollOffset,
     )
 
+    fun readIt(text: String) {
+        // The currency to fall back on is the last one the user saved with, as the quick entry does.
+        val last = data.txs.lastOrNull()?.c ?: Cur.USD
+        val local = Voice.parse(text, data.cats, data.txs, LocalDate.now(), last)
+        fromAi = false
+        // The cloud only ever sees a sentence the device could not read, and only when a key is set.
+        if (key.isNotBlank() && (!local.ready || local.cat.isEmpty())) {
+            thinking = true
+            draft = null
+            scope.launch {
+                val ai = withContext(Dispatchers.IO) { VoiceAi.ask(text, data.cats, key, LocalDate.now(), last) }
+                thinking = false
+                if (ai != null) { fromAi = true; draft = ai } else draft = local
+            }
+        } else {
+            draft = local
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
-        if (!dictating && draft == null && visible) {
+        if (!dictating && draft == null && !thinking && visible) {
             Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
                 MicPill(onClick = { said = ""; dictating = true })
             }
         }
         if (dictating) {
             VoiceDictationSheet(
-                said = said,
-                onSaid = { said = it },
+                said = said, onSaid = { said = it }, aiOn = key.isNotBlank(),
                 onCancel = { dictating = false; said = "" },
                 onDone = {
                     val text = said.trim()
-                    if (text.isNotEmpty()) {
-                        // The currency to fall back on is the last one the user saved with, as the quick entry does.
-                        val last = data.txs.lastOrNull()?.c ?: Cur.USD
-                        draft = Voice.parse(text, data.cats, data.txs, LocalDate.now(), last)
-                        dictating = false
-                    }
+                    if (text.isNotEmpty()) { dictating = false; readIt(text) }
                 },
             )
+        }
+        if (thinking) {
+            Box(Modifier.fillMaxSize().testTag("voice-thinking")) {
+                Box(Modifier.fillMaxSize().background(D.Surface.copy(alpha = 0.88f)))
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(D.Surface).navigationBarsPadding().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Label("جارٍ فهم الجملة…", D.OnSurface, 16.sp, FontWeight.Bold)
+                    Label("تُرسل الجملة إلى Google لأن الفهم بالذكاء الاصطناعي مفعّل.", D.OnVariant, 11.sp)
+                }
+            }
         }
         val d = draft
         if (d != null) {
             VoiceConfirmCard(
-                data = data, draft = d, newId = newId,
-                onCancel = { draft = null; said = "" },
-                onSave = { next -> onChange(next); draft = null; said = "" },
+                data = data, draft = d, newId = newId, fromAi = fromAi,
+                onCancel = { draft = null; said = ""; fromAi = false },
+                onSave = { next -> onChange(next); draft = null; said = ""; fromAi = false },
                 onChangeData = onChange,
             )
         }

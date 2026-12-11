@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.27.0 (2026-12-11)
+
+- New: an optional second reading of the sentence, through Google's Gemini, for the sentences the device cannot read. It is off until a key is put in «الإعدادات → الفهم بالذكاء الاصطناعي», and with no key nothing leaves the phone at all.
+- How it works: the sentence still goes to the local parser first. Only when that finds no amount, or cannot name a category, and only when a key is set, is that one sentence sent to Gemini Flash, which answers with an amount, a currency, a category, a day and a confidence. The confirm card is the same card, and it says «هذا ما فهمه الذكاء الاصطناعي من كلامك» so it is clear where the reading came from.
+- What leaves the phone: the sentence and the names of your categories. No balances, no movements, no notes from other movements, nothing about the phone. The sheet and the settings both say so in one line before anything is sent, and the key itself stays on the phone and is not in the backup.
+- Every way it can fail — no network, a wrong key, a quota, an answer that is not the shape we asked for, a low confidence — leaves the card to be filled by hand exactly as before. The movement is never blocked and nothing is saved without «حفظ».
+- Nothing else changes: the pill, the sheet, the local parser and the card are as they were in 1.26.1.
 ## 1.26.1 (2026-12-11)
 
 - The voice entry now listens through the keyboard's own microphone instead of the phone's speech service. On Kira's phone that service has no Arabic installed, and he does not want a speech model inside the app or downloaded into it, so the app stops trying to listen itself: pressing «إضافة بالصوت» opens a small field with the keyboard already up and the hint «اضغط المايك عالكيبورد واحكي». He taps the keyboard's mic, says the sentence, and the words land in the field.

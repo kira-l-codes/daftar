@@ -54,6 +54,13 @@ object Store {
     fun soundsOn(context: Context): Boolean = prefs(context).getBoolean("sounds.on", true)
     fun setSoundsOn(context: Context, on: Boolean) = prefs(context).edit().putBoolean("sounds.on", on).apply()
 
+    /**
+     * The optional Gemini key (1.27.0). Kept on the phone only, never in the APK, never in a backup, and never sent
+     * anywhere but to Google's own API. Empty means the cloud reading is off.
+     */
+    fun aiKey(context: Context): String = prefs(context).getString("ai.key", "") ?: ""
+    fun setAiKey(context: Context, key: String) = prefs(context).edit().putString("ai.key", key).apply()
+
     /** Look (1.14.0): follow the phone, or always light, or always dark. Not part of the backup. */
     fun themeMode(context: Context): ThemeMode = ThemeMode.of(prefs(context).getString("theme.mode", null))
     fun setThemeMode(context: Context, m: ThemeMode) = prefs(context).edit().putString("theme.mode", m.id).apply()
