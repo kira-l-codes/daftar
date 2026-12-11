@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.26.1 (2026-12-11)
+
+- The voice entry now listens through the keyboard's own microphone instead of the phone's speech service. On Kira's phone that service has no Arabic installed, and he does not want a speech model inside the app or downloaded into it, so the app stops trying to listen itself: pressing «إضافة بالصوت» opens a small field with the keyboard already up and the hint «اضغط المايك عالكيبورد واحكي». He taps the keyboard's mic, says the sentence, and the words land in the field.
+- Everything after that is unchanged and still on the device: «متابعة» reads the sentence with the same local parser (amount, currency, category, day) and shows the same confirm card, where every field stays editable before «حفظ».
+- The field is a normal text field, so the sentence can be typed by hand or corrected where the keyboard misheard it. Closing an empty field does nothing at all.
+- No microphone permission is asked for any more, and the app no longer declares the recognition service: Daftar itself does not record and makes no network call for this feature.
+- Nothing saved changes shape, and the movements list, the pill and the card are exactly as they were.
 ## 1.26.0 (2026-12-11)
 
 - New: إضافة الحركة بالصوت. A brick-red pill «إضافة بالصوت» floats over the movements screen; press it, say the sentence the way you talk («صرفت عشرين دولار عالبنزين»), and the app shows what it understood before it saves anything.

@@ -25,8 +25,8 @@ import java.io.FileOutputStream
 import java.time.LocalDate
 
 /**
- * 1.26.0: the voice entry drawn on the JVM, so the built screens can be put next to the approved Stitch screens: the
- * pill on the movements screen, the listening sheet, and the confirm card.
+ * 1.26.1: the voice entry drawn on the JVM, so the built screens can be put next to the approved Stitch screens: the
+ * pill on the movements screen, the dictation sheet (the keyboard does the listening), and the confirm card.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -89,21 +89,18 @@ class VoiceScreensTest {
         shoot("181-voice-pill-dark")
     }
 
-    @Test fun theListeningSheet() {
-        showOver {
-            VoiceListeningSheet(
-                said = "صرفت عشرين دولار عالبنزين", level = 0.62f, problem = null,
-                onCancel = {}, onStop = {},
-            )
-        }
-        shoot("182-voice-listening")
+    @Test fun theDictationSheetIsEmptyAtFirst() {
+        showOver { VoiceDictationSheet(said = "", onSaid = {}, onCancel = {}, onDone = {}) }
+        shoot("182-voice-dictate")
     }
 
-    @Test fun theListeningSheetWhenNothingWasHeard() {
+    @Test fun theDictationSheetWithTheSentenceOnTheKeyboard() {
         showOver {
-            VoiceListeningSheet(said = "", level = 0.1f, problem = SpeechProblem.NETWORK, onCancel = {}, onStop = {})
+            VoiceDictationSheet(
+                said = "صرفت عشرين دولار عالبنزين", onSaid = {}, onCancel = {}, onDone = {},
+            )
         }
-        shoot("183-voice-listening-problem")
+        shoot("183-voice-dictate-filled")
     }
 
     @Test fun theConfirmCard() {

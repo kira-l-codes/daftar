@@ -5,10 +5,6 @@
 
 package com.kiralcodes.daftar
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,10 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,16 +44,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -85,75 +80,54 @@ internal fun MicPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * The listening sheet: the same movements screen held still under a cream veil, with the mic, the sentence so far, the
- * level meter and the two ways out. A problem the recogniser reported is shown in place of the sentence, in the app's red.
+ * The dictation sheet: the movements screen held still under a cream veil, with one field for the sentence and a hint
+ * that points at the keyboard's own microphone. The phone's recogniser is not used any more (1.26.1): on Kira's phone
+ * its Arabic is not installed, and he does not want a model in the app, so the keyboard he already types with does the
+ * listening. Whatever lands in the field is read on the device by [Voice.parse] when he presses «متابعة».
  */
 @Composable
-internal fun VoiceListeningSheet(
-    said: String, level: Float, problem: SpeechProblem?, onCancel: () -> Unit, onStop: () -> Unit,
-) {
-    Box(Modifier.fillMaxSize().testTag("voice-sheet")) {
+internal fun VoiceDictationSheet(said: String, onSaid: (String) -> Unit, onCancel: () -> Unit, onDone: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    // The field takes the focus as the sheet opens, so the keyboard is already up and its mic is one tap away.
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Box(Modifier.fillMaxSize().testTag("voice-dictate")) {
         // A flat cream veil, not a dark scrim and not a blur: the list stays readable behind the sheet.
         Box(Modifier.fillMaxSize().background(D.Surface.copy(alpha = 0.88f)).clickable { onCancel() })
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(D.Surface).navigationBarsPadding(),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(D.Surface).navigationBarsPadding().imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.fillMaxWidth().height(2.dp).background(D.Edge))
             Box(Modifier.padding(top = 10.dp).width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(D.Outline))
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(44.dp).clip(CircleShape).background(D.RedFill), contentAlignment = Alignment.Center) {
                         MicGlyph(22.dp, Color.White)
                     }
                     Column(Modifier.weight(1f)) {
-                        Label(if (problem == null) "جارٍ الاستماع…" else "لم أسمعك", D.OnSurface, 16.sp, FontWeight.Bold)
-                        Label(if (problem == null) "اضغط للإيقاف" else "جرّب مرة أخرى", D.OnVariant, 11.sp)
+                        Label("إضافة بالصوت", D.OnSurface, 16.sp, FontWeight.Bold)
+                        Label("اضغط المايك عالكيبورد واحكي", D.OnVariant, 12.sp, modifier = Modifier.testTag("voice-hint"))
                     }
                 }
-                Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp).padding(horizontal = 12.dp, vertical = 12.dp)) {
-                    Text(
-                        if (problem != null) problem.text else said.ifBlank { "تكلّم الآن…" },
-                        color = if (problem != null) D.Red else if (said.isBlank()) D.OnVariant else D.OnSurface,
-                        fontFamily = Display, fontSize = 16.sp, fontWeight = if (said.isBlank() && problem == null) FontWeight.Normal else FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth().testTag("voice-said"),
+                Box(Modifier.fillMaxWidth().heightIn(min = 96.dp).hard(D.Low, shadow = 0.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    TextBox(
+                        said, { onSaid(it.take(200)) }, "مثال: صرفت عشرين دولار عالبنزين",
+                        Modifier.fillMaxWidth().focusRequester(focus).testTag("voice-dictate-field"), singleLine = false, size = 17,
                     )
                 }
-                LevelMeter(level, Modifier.fillMaxWidth().height(44.dp).testTag("voice-level"))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
-                        Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onCancel).testTag("voice-cancel"),
+                        Modifier.weight(1f).height(52.dp).hard(D.Low).clickable(onClick = onCancel).testTag("voice-dictate-cancel"),
                         contentAlignment = Alignment.Center,
                     ) { Label("إلغاء", D.OnSurface, 15.sp, FontWeight.Bold) }
                     Box(
-                        Modifier.size(52.dp).hard(D.Ink).clickable(onClick = onStop).testTag("voice-stop"),
+                        Modifier.weight(1f).height(52.dp).hard(if (said.isBlank()) D.Low else D.Ink)
+                            .clickable { if (said.isNotBlank()) onDone() }.testTag("voice-dictate-go"),
                         contentAlignment = Alignment.Center,
-                    ) { Box(Modifier.size(16.dp).clip(RoundedCornerShape(2.dp)).background(Theme.OnAccent)) }
+                    ) { Label("متابعة", if (said.isBlank()) D.OnVariant else Theme.OnAccent, 15.sp, FontWeight.ExtraBold) }
                 }
+                Label("يمكنك الكتابة بيدك أيضاً، أو تعديل ما كتبه الكيبورد.", D.OnVariant, 11.sp, modifier = Modifier.fillMaxWidth())
             }
-        }
-    }
-}
-
-/** The live level: bars that grow with the recogniser's own report, drawn flat so it looks like the rest of the app. */
-@Composable
-private fun LevelMeter(level: Float, modifier: Modifier = Modifier) {
-    val l = level.coerceIn(0f, 1f)
-    Canvas(modifier) {
-        val bars = 21
-        val gap = size.width / (bars * 2.2f)
-        val w = (size.width - gap * (bars - 1)) / bars
-        for (i in 0 until bars) {
-            // A fixed shape, so the meter looks the same every time; only its height follows the voice.
-            val shape = 0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((i + 1) * 0.7f))
-            val h = (size.height * (0.18f + 0.82f * l * shape)).coerceAtLeast(3f)
-            val x = i * (w + gap)
-            val y = (size.height - h) / 2f
-            drawRoundRect(
-                color = if (l > 0.02f) D.Red.copy(alpha = 0.35f + 0.65f * l) else D.Outline,
-                topLeft = Offset(x, y), size = Size(w, h),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2f, w / 2f),
-            )
         }
     }
 }
@@ -397,48 +371,20 @@ private fun PencilGlyph(size: androidx.compose.ui.unit.Dp, color: Color) {
 }
 
 /**
- * 1.26.0: everything the voice entry adds to the movements screen, in one place: the pill (with its permission check),
- * the listening sheet and the confirm card. It sits over the list in a Box of its own, so the movements screen keeps
- * its own layout and only lends it the list's scroll state.
+ * 1.26.1: everything the voice entry adds to the movements screen, in one place: the pill, the dictation sheet and the
+ * confirm card. It sits over the list in a Box of its own, so the movements screen keeps its layout and only lends it the
+ * list's scroll state.
+ *
+ * The app does not record anything: the sheet is a field, the keyboard's microphone writes into it, and the sentence is
+ * read on the device. That is why nothing here asks for the microphone permission any more.
  */
 @Composable
 internal fun VoiceEntryOverlay(
     data: LedgerData, listState: LazyListState, newId: () -> String, onChange: (LedgerData) -> Unit,
 ) {
-    val context = LocalContext.current
-    var listening by remember { mutableStateOf(false) }
+    var dictating by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf("") }
-    var level by remember { mutableFloatStateOf(0f) }
-    var problem by remember { mutableStateOf<SpeechProblem?>(null) }
     var draft by remember { mutableStateOf<VoiceDraft?>(null) }
-    val speech = remember { Speech(context) }
-
-    fun begin() {
-        said = ""
-        level = 0f
-        problem = null
-        listening = true
-        speech.start()
-    }
-
-    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) begin() else { listening = true; problem = SpeechProblem.PERMISSION }
-    }
-
-    DisposableEffect(Unit) { onDispose { speech.release() } }
-
-    speech.onText = { said = it }
-    speech.onLevel = { level = it }
-    speech.onProblem = { problem = it }
-    speech.onDone = {
-        val heard = said
-        if (problem == null && heard.isNotBlank()) {
-            // The currency to fall back on is the last one the user saved with, as the quick entry does.
-            val last = data.txs.lastOrNull()?.c ?: Cur.USD
-            draft = Voice.parse(heard, data.cats, data.txs, LocalDate.now(), last)
-            listening = false
-        }
-    }
 
     val down = rememberScrollingDown(listState)
     val visible = MicRule.visible(
@@ -447,22 +393,24 @@ internal fun VoiceEntryOverlay(
     )
 
     Box(Modifier.fillMaxSize()) {
-        if (!listening && draft == null && visible) {
+        if (!dictating && draft == null && visible) {
             Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
-                MicPill(
-                    onClick = {
-                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        if (granted) begin() else askMic.launch(Manifest.permission.RECORD_AUDIO)
-                    },
-                )
+                MicPill(onClick = { said = ""; dictating = true })
             }
         }
-        if (listening) {
-            VoiceListeningSheet(
-                said = said, level = level, problem = problem,
-                onCancel = { speech.cancel(); listening = false; said = ""; problem = null; level = 0f },
-                onStop = {
-                    if (problem != null) { said = ""; problem = null; level = 0f; speech.start() } else speech.stop()
+        if (dictating) {
+            VoiceDictationSheet(
+                said = said,
+                onSaid = { said = it },
+                onCancel = { dictating = false; said = "" },
+                onDone = {
+                    val text = said.trim()
+                    if (text.isNotEmpty()) {
+                        // The currency to fall back on is the last one the user saved with, as the quick entry does.
+                        val last = data.txs.lastOrNull()?.c ?: Cur.USD
+                        draft = Voice.parse(text, data.cats, data.txs, LocalDate.now(), last)
+                        dictating = false
+                    }
                 },
             )
         }
@@ -470,8 +418,8 @@ internal fun VoiceEntryOverlay(
         if (d != null) {
             VoiceConfirmCard(
                 data = data, draft = d, newId = newId,
-                onCancel = { draft = null },
-                onSave = { next -> onChange(next); draft = null },
+                onCancel = { draft = null; said = "" },
+                onSave = { next -> onChange(next); draft = null; said = "" },
                 onChangeData = onChange,
             )
         }
