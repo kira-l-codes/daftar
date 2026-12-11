@@ -99,6 +99,19 @@ class AssistantTest {
         assertEquals(30_000L, AssistantAi.CAP_MS)
     }
 
+    // ---- where the pill belongs ----
+
+    @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {
+        assertTrue(assistantHere(Route.Home))
+        assertTrue(assistantHere(Route.TxList))
+        assertTrue(assistantHere(Route.Budgets))
+        assertTrue(assistantHere(Route.Menu))
+        assertFalse(assistantHere(Route.GoalEdit(null)))
+        assertFalse(assistantHere(Route.QuickAdd(TxKind.EXPENSE)))
+        assertFalse(assistantHere(Route.TxEdit(null, TxKind.EXPENSE)))
+        assertFalse(assistantHere(Route.AccountEdit(null)))
+    }
+
     @Test fun theTimerReadsLikeAClock() {
         assertEquals("0:00", elapsedText(0))
         assertEquals("0:04", elapsedText(4_300))

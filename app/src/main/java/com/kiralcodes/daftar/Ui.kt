@@ -511,12 +511,15 @@ fun DaftarScreen(
                         )
                     }
                 }
-                // 1.28.0: the assistant follows the user on every screen and replaces the voice pill.
-                AssistantHost(
-                    data = data, onChange = onChange, newId = newId,
-                    onSettings = { route = Route.Menu },
-                    onOpenTx = { id -> txBack = route; route = openTx(id) },
-                )
+                // 1.28.0: the assistant follows the user on the main screens and replaces the voice pill. It stays off the
+                // full-screen forms, where its pill would sit on the save button.
+                if (assistantHere(route)) {
+                    AssistantHost(
+                        data = data, onChange = onChange, newId = newId,
+                        onSettings = { route = Route.Menu },
+                        onOpenTx = { id -> txBack = route; route = openTx(id) },
+                    )
+                }
                 if (driveCopies != null) {
                     var pick by remember(driveCopies) { mutableStateOf(driveCopies.firstOrNull()?.id ?: "") }
                     AlertDialog(
@@ -561,6 +564,16 @@ fun DaftarScreen(
 }
 
 // ---------- shared pieces ----------
+
+/** 1.28.0: the screens the assistant pill belongs on. Forms and full-screen editors are not among them. */
+internal fun assistantHere(route: Route): Boolean = when (route) {
+    Route.Home, Route.Debts, Route.TxList, Route.Budgets, Route.Goals, Route.FinReports, Route.Stats,
+    Route.Menu, Route.Reports, Route.Recurring, Route.Trail, Route.Receipts, Route.Labels, Route.Rate,
+    Route.Notifications,
+    -> true
+    is Route.AccountView, is Route.Categories -> true
+    else -> false
+}
 
 @Composable
 internal fun Hairline() {
