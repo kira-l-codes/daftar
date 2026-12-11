@@ -231,20 +231,30 @@ object Voice {
         return if (found && sum > 0) sum to hit else null to emptyList()
     }
 
-    /** The longest category name (or spoken word) that appears in the sentence. */
+    /**
+     * The category the sentence is about: the longest name that appears in it, and on a tie the more specific one, so
+     * «بنزين» (a sub-category) beats «سيارة» (the group it sits in) even though the user said «عالبنزين للسيارة».
+     */
     private fun categoryOf(words: List<String>, used: BooleanArray, kind: TxKind, cats: List<Category>): String {
         val sentence = words.joinToString(" ")
-        val names = ArrayList<Pair<String, String>>() // the spoken form of a name, and the category it belongs to
+        val names = ArrayList<Triple<String, String, Boolean>>() // spoken form, category, whether it is the specific one
         Cats.tree(kind, cats).forEach { t ->
-            if (!t.top.hide) names.add(norm(t.top.name) to t.top.id)
-            t.subs.forEach { s -> if (!s.hide) names.add(norm(s.name) to s.id) }
+            if (!t.top.hide) names.add(Triple(norm(t.top.name), t.top.id, false))
+            t.subs.forEach { s -> if (!s.hide) names.add(Triple(norm(s.name), s.id, true)) }
         }
-        spoken.forEach { (w, id) -> if (id.isNotEmpty()) names.add(norm(w) to id) }
+        spoken.forEach { (w, id) ->
+            if (id.isNotEmpty()) names.add(Triple(norm(w), id, id.contains(".") || !Cats.isBuiltin(id)))
+        }
         var best = ""
         var bestWord = ""
-        for ((word, id) in names) {
+        var bestSub = false
+        for ((word, id, sub) in names) {
             if (word.length < 3 || !sentence.contains(word)) continue
-            if (word.length > bestWord.length) { best = id; bestWord = word }
+            if (word.length > bestWord.length || (word.length == bestWord.length && sub && !bestSub)) {
+                best = id
+                bestWord = word
+                bestSub = sub
+            }
         }
         if (best.isEmpty()) return ""
         // The words the name came from are used up: they must not turn up again in the note.
