@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 
@@ -261,7 +262,7 @@ internal fun VoiceConfirmCard(
                         contentAlignment = Alignment.Center,
                     ) { Label("حفظ", Theme.OnAccent, 16.sp, FontWeight.ExtraBold) }
                 }
-                Label("يمكنك تعديل أي حقل قبل الحفظ.", D.OnVariant, 11.sp, Modifier.fillMaxWidth())
+                Label("يمكنك تعديل أي حقل قبل الحفظ.", D.OnVariant, 11.sp, modifier = Modifier.fillMaxWidth())
             }
         }
     }
