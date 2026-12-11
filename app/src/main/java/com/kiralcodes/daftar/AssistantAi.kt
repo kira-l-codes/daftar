@@ -19,9 +19,12 @@ import java.time.LocalDate
 internal object AssistantAi {
     /**
      * 1.28.1: `gemini-2.0-flash` was retired by Google and answers 404 now, which is what made every recording end in
-     * «جواب Google ما كان واضح». `gemini-3.8-flash` is the model the API itself points at, and it takes audio inline.
+     * «جواب Google ما كان واضح».
+     *
+     * 1.28.3: `gemini-3.8-flash` answered correctly but took 63s for a 3.4-second clip, which is far too slow for
+     * logging a movement. The flash-lite answers the same request with the same schema in 1.6 to 2.3 seconds.
      */
-    const val MODEL = "gemini-3.8-flash"
+    const val MODEL = "gemini-3.5-flash-lite"
     private const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/"
 
     /** Below this the answer is not trusted and the card is not filled. */
@@ -65,9 +68,22 @@ internal object AssistantAi {
     /** A clip shorter than this is a tap, not a sentence. */
     fun tooShort(ms: Long): Boolean = ms < 700L
 
-    /** The hard cap Kira asked for. */
-    const val CAP_MS = 30_000L
+    /** 1.28.3: the cap, cut from 30 seconds. The model reads a 3-second clip as well as a 30-second one. */
+    const val CAP_MS = 15_000L
     fun capped(ms: Long): Boolean = ms >= CAP_MS
+
+    /** 1.28.3: below this the microphone is hearing room, not a voice. */
+    const val SILENCE_LEVEL = 0.06f
+
+    /** A second and a half of quiet after the sentence ends the clip, instead of waiting for the cap. */
+    const val SILENCE_MS = 1_500L
+
+    /** Nothing stops on silence before this: the first moment of a clip is always quiet. */
+    const val SPEECH_GRACE_MS = 700L
+
+    /** Whether the clip has heard enough and gone quiet long enough to stop itself. */
+    fun shouldAutoStop(elapsedMs: Long, quietMs: Long): Boolean =
+        elapsedMs >= SPEECH_GRACE_MS && quietMs >= SILENCE_MS
 
     /** The prompt: the sentence is in the audio, the categories are here, the answer is one JSON object. */
     fun prompt(cats: List<String>, today: LocalDate = LocalDate.now()): String = buildString {
@@ -105,7 +121,8 @@ internal object AssistantAi {
             .put("responseMimeType", "application/json")
             .put("responseSchema", schema())
             // 1.28.2: the default thinking pass is what made one 15-second clip take 77 seconds.
-            .put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+            // 1.28.3: "minimal" is the floor the API allows ("none" is rejected), and it is what the lite model wants.
+            .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal"))
         return JSONObject().put("contents", org.json.JSONArray().put(content)).put("generationConfig", generation).toString()
     }
 
@@ -151,6 +168,44 @@ internal object AssistantAi {
         is java.io.IOException -> OFFLINE
         else -> BAD_ANSWER
     }
+
+    /**
+     * 1.28.3: a local sanity check on the amount, because the fast model dropped a zero on a measured clip. Two cases
+     * are caught: the transcript says thousands (ألف، آلاف، مليون) and the amount came back under a thousand, and a
+     * figure the transcript itself carries (digits or a spelled-out number) that disagrees with the amount by a factor
+     * of two or more. It only raises a line in the card; it never changes the number, and it never blocks «حفظ».
+     */
+    fun amountLooksWrong(transcript: String, amountMinor: Long, cur: Cur): Boolean {
+        val units = if (cur == Cur.USD) amountMinor / 100.0 else amountMinor.toDouble()
+        if (units <= 0.0 || transcript.isBlank()) return false
+        if (THOUSANDS.any { transcript.contains(it) } && units < 1000.0) return true
+        val said = saidNumber(transcript) ?: return false
+        if (said <= 0.0) return false
+        val small = kotlin.math.min(said, units)
+        val big = kotlin.math.max(said, units)
+        return big / small >= 2.0
+    }
+
+    private val THOUSANDS = listOf("ألف", "آلاف", "الف", "مليون", "ملايين")
+
+    /** The first number the transcript carries: a digit figure first, then one spelled-out number. */
+    fun saidNumber(transcript: String): Double? {
+        val m = Regex("[0-9٠-٩][0-9٠-٩,٫.]*").find(transcript)
+        if (m != null) {
+            val digits = m.value.map { c -> if (c in '٠'..'٩') ('0' + (c - '٠')) else c }
+                .filter { it.isDigit() || it == '.' }.joinToString("")
+            return digits.toDoubleOrNull()
+        }
+        for ((word, v) in SPELLED) if (transcript.contains(word)) return v
+        return null
+    }
+
+    private val SPELLED = listOf(
+        "عشرين" to 20.0, "ثلاثين" to 30.0, "تلاتين" to 30.0, "أربعين" to 40.0, "خمسين" to 50.0,
+        "ستين" to 60.0, "سبعين" to 70.0, "تمانين" to 80.0, "تسعين" to 90.0,
+        "مية" to 100.0, "مئة" to 100.0, "ميتين" to 200.0, "مليون" to 1_000_000.0, "ألف" to 1_000.0,
+        "عشرة" to 10.0, "خمسة" to 5.0,
+    )
 
     /** The day the model may name: a week either side of today. Anything else is its own guess. */
     const val MAX_DAY_DRIFT = 7L

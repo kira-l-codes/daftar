@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.28.3 (2026-12-11)
+
+- Fix: the wait. The assistant now asks `gemini-3.5-flash-lite` instead of `gemini-3.8-flash`, with the shortest thinking pass the API allows. Measured on the same request (same prompt, same schema, same category names, a real Arabic speech clip): 63.6 seconds before, 1.6 to 2.3 seconds now.
+- New: the clip ends itself. A second and a half of quiet after the sentence stops the recording, so a movement is one press and one sentence. The hard cap drops from 30 seconds to 15.
+- New: the card checks the amount against the transcript before you save. If the sentence says ألف/آلاف/مليون and the figure that came back is under a thousand, or the sentence carries a number that disagrees with it by a factor of two or more, the card shows «تأكّد من المبلغ». It never changes the number and never blocks «حفظ».
+- Nothing else changes: the pill, the sheet, the confirm card, the guards and the failure lines are as they were.
+
 ## 1.28.2 (2026-12-11)
 
 - Fix: a recording could end in «ما قدرنا نوصل لخدمة Google» while the connection was fine. The request allowed Google 60 seconds, and a measured call to the live model takes 41 to 77 seconds for one short clip, so a slow answer was cut off and reported as a network failure. The request now waits 120 seconds for the answer and only 20 seconds for the connection, so a phone with no network says so in seconds instead of a minute.

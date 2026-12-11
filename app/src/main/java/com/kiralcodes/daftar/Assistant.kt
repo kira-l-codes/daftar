@@ -207,12 +207,16 @@ internal fun AssistantHost(
         if (granted) beginRecording() else denied = true
     }
 
-    // The clock and the level while a clip is being recorded, and the hard stop at the cap.
+    // The clock and the level while a clip is being recorded, the hard stop at the cap, and 1.28.3's auto-stop:
+    // a second and a half of quiet after the sentence ends the clip, so a movement is not two extra taps.
     LaunchedEffect(recording) {
+        var quiet = 0L
         while (recording) {
             elapsed = recorder.elapsedMs()
             level = recorder.level()
+            quiet = if (level < AssistantAi.SILENCE_LEVEL) quiet + 80L else 0L
             if (AssistantAi.capped(elapsed)) { finishRecording(); break }
+            if (AssistantAi.shouldAutoStop(elapsed, quiet)) { finishRecording(); break }
             delay(80)
         }
     }
@@ -289,6 +293,7 @@ internal fun AssistantHost(
         if (d != null) {
             VoiceConfirmCard(
                 data = data, draft = d, newId = newId, fromAi = true,
+                amountWarning = AssistantAi.amountLooksWrong(d.text, d.amount, d.cur),
                 onCancel = { draft = null; open = false; problem = "" },
                 onSave = { next -> onChange(next); draft = null; open = false; problem = "" },
                 onChangeData = onChange,

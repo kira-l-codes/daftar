@@ -72,6 +72,7 @@ import java.time.ZoneOffset
 @Composable
 internal fun VoiceConfirmCard(
     data: LedgerData, draft: VoiceDraft, newId: () -> String, fromAi: Boolean = false, aiProblem: String = "",
+    amountWarning: Boolean = false,
     onCancel: () -> Unit, onSave: (LedgerData) -> Unit, onChangeData: (LedgerData) -> Unit,
 ) {
     var cur by remember { mutableStateOf(draft.cur) }
@@ -131,6 +132,11 @@ internal fun VoiceConfirmCard(
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
                     Label("تأكيد الحركة", D.OnSurface, 22.sp, FontWeight.ExtraBold)
                     Label(if (fromAi) "هذا ما فهمه الذكاء الاصطناعي من كلامك" else "هذا ما فهمته من كلامك", D.OnVariant, 12.sp)
+                }
+                if (amountWarning) {
+                    Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text("تأكّد من المبلغ", color = D.Red, fontFamily = Display, fontSize = 12.sp, modifier = Modifier.testTag("voice-amount-warning"))
+                    }
                 }
                 if (aiProblem.isNotEmpty()) {
                     Box(Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp).padding(horizontal = 12.dp, vertical = 10.dp)) {

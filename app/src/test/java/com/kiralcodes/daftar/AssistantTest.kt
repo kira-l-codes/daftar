@@ -93,10 +93,29 @@ class AssistantTest {
         assertFalse(AssistantAi.tooShort(1200))
     }
 
-    @Test fun theClipStopsAtThirtySeconds() {
-        assertFalse(AssistantAi.capped(29_900))
-        assertTrue(AssistantAi.capped(30_000))
-        assertEquals(30_000L, AssistantAi.CAP_MS)
+    @Test fun theClipStopsAtFifteenSeconds() {
+        assertFalse(AssistantAi.capped(14_900))
+        assertTrue(AssistantAi.capped(15_000))
+        assertEquals(15_000L, AssistantAi.CAP_MS)
+    }
+
+    // ---- 1.28.3: the fast model, and a clip that ends itself ----
+
+    @Test fun theModelIsTheFastLiteOne() {
+        assertEquals("gemini-3.5-flash-lite", AssistantAi.MODEL)
+    }
+
+    @Test fun aQuietMicrophoneEndsTheClipByItself() {
+        // Not in the first moment, not on a short pause mid-sentence, but after a second and a half of quiet.
+        assertFalse(AssistantAi.shouldAutoStop(300, 5_000))
+        assertFalse(AssistantAi.shouldAutoStop(2_000, 1_400))
+        assertTrue(AssistantAi.shouldAutoStop(2_000, 1_500))
+        assertTrue(AssistantAi.shouldAutoStop(6_000, 1_600))
+    }
+
+    @Test fun theSilenceFloorIsRoomAndNotAVoice() {
+        assertTrue(AssistantAi.SILENCE_LEVEL > 0f)
+        assertTrue(AssistantAi.SILENCE_LEVEL < 0.2f)
     }
 
     // ---- the reasons a real answer can be refused, each with its own line ----
@@ -159,7 +178,31 @@ class AssistantTest {
     @Test fun theRequestAsksForTheShortThinkingPass() {
         val cfg = org.json.JSONObject(AssistantAi.body("QUJD", "audio/mp4", listOf("بنزين")))
             .getJSONObject("generationConfig")
-        assertEquals("low", cfg.getJSONObject("thinkingConfig").getString("thinkingLevel"))
+        assertEquals("minimal", cfg.getJSONObject("thinkingConfig").getString("thinkingLevel"))
+    }
+
+    // ---- 1.28.3: the amount is checked against what the transcript says ----
+
+    @Test fun anAmountThatDisagreesWithTheTranscriptIsFlagged() {
+        // «صرفت ألف دولار» read back as 20 dollars: thousands in the sentence, a small figure from the model.
+        assertTrue(AssistantAi.amountLooksWrong("صرفت ألف دولار", 2000L, Cur.USD))
+        // digits in the sentence that do not match the figure
+        assertTrue(AssistantAi.amountLooksWrong("صرفت 20 دولار", 20000L, Cur.USD))
+        assertTrue(AssistantAi.amountLooksWrong("دفعت 3000 ليرة", 30000L, Cur.LBP))
+    }
+
+    @Test fun anAmountThatAgreesIsNotFlagged() {
+        assertFalse(AssistantAi.amountLooksWrong("صرفت 20 دولاراً على البنزين", 2000L, Cur.USD))
+        assertFalse(AssistantAi.amountLooksWrong("قبضت ألف دولار راتب", 100000L, Cur.USD))
+        assertFalse(AssistantAi.amountLooksWrong("دفعت 3000 ليرة", 3000L, Cur.LBP))
+        assertFalse(AssistantAi.amountLooksWrong("", 2000L, Cur.USD))
+    }
+
+    @Test fun theSpelledNumberIsReadWhenThereAreNoDigits() {
+        assertEquals(20.0, AssistantAi.saidNumber("صرفت عشرين دولار")!!, 0.001)
+        assertEquals(1000.0, AssistantAi.saidNumber("قبضت ألف دولار")!!, 0.001)
+        assertEquals(3000.0, AssistantAi.saidNumber("دفعت ٣٠٠٠ ليرة")!!, 0.001)
+        assertEquals(1_000_000.0, AssistantAi.saidNumber("ربحت مليون")!!, 0.001)
     }
 
     // ---- where the pill belongs ----
