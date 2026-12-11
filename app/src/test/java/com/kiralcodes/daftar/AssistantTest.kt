@@ -99,6 +99,33 @@ class AssistantTest {
         assertEquals(30_000L, AssistantAi.CAP_MS)
     }
 
+    // ---- the reasons a real answer can be refused, each with its own line ----
+
+    @Test fun aRetiredModelIsNotAConfusingAnswer() {
+        assertEquals("gemini-3.8-flash", AssistantAi.MODEL)
+        assertTrue(AssistantAi.MODEL_GONE.contains("الموديل"))
+    }
+
+    @Test fun aWrongDayFromTheModelIsIgnored() {
+        // The model has no clock: it answered 2024-05-15 and 2023-10-25 in the diagnosis, so a far day becomes today.
+        assertEquals(day, AssistantAi.read(answer(date = "2024-05-15"), cats, day, Cur.USD)!!.date)
+        assertEquals(day, AssistantAi.read(answer(date = "2023-10-25"), cats, day, Cur.USD)!!.date)
+        assertEquals(day.minusDays(3), AssistantAi.read(answer(date = "2026-12-08"), cats, day, Cur.USD)!!.date)
+    }
+
+    @Test fun theReasonSaysWhichFailureItWas() {
+        assertEquals(AssistantAi.NO_JSON, AssistantAi.readDetailed("ما سمعت شي", cats, day, Cur.USD).reason)
+        assertEquals(AssistantAi.NO_AMOUNT, AssistantAi.readDetailed(answer(amount = 0.0), cats, day, Cur.USD).reason)
+        assertEquals(AssistantAi.LOW_CONF, AssistantAi.readDetailed(answer(confidence = 0.4), cats, day, Cur.USD).reason)
+        assertEquals("", AssistantAi.readDetailed(answer(), cats, day, Cur.USD).reason)
+    }
+
+    @Test fun thePromptCarriesTodaySoTheModelDoesNotInventIt() {
+        val p = AssistantAi.prompt(listOf("بنزين"), day)
+        assertTrue(p.contains("2026-12-11"))
+        assertTrue(p.contains("بنزين"))
+    }
+
     // ---- where the pill belongs ----
 
     @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {

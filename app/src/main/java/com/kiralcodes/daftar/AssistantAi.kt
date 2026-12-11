@@ -17,7 +17,11 @@ import java.time.LocalDate
  * quota, audio it could not make sense of, or an answer of the wrong shape.
  */
 internal object AssistantAi {
-    const val MODEL = "gemini-2.0-flash"
+    /**
+     * 1.28.1: `gemini-2.0-flash` was retired by Google and answers 404 now, which is what made every recording end in
+     * «جواب Google ما كان واضح». `gemini-3.8-flash` is the model the API itself points at, and it takes audio inline.
+     */
+    const val MODEL = "gemini-3.8-flash"
     private const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/"
 
     /** Below this the answer is not trusted and the card is not filled. */
@@ -29,9 +33,17 @@ internal object AssistantAi {
     const val QUOTA = "خدمة Google رفضت الطلب (انتهت الحصة أو تجاوزت الحد). جرّب لاحقاً."
     const val UNCLEAR = "ما فهمت الجملة. جرّب تحكيها أوضح."
     const val BAD_ANSWER = "جواب Google ما كان واضح. جرّب مرة تانية."
+    const val MODEL_GONE = "خدمة Google رفضت الطلب: الموديل غير متوفر حالياً."
+    const val BLOCKED = "خدمة Google ما رجّعت جواب (يمكن بسبب فلترة المحتوى). جرّب جملة تانية."
+    const val NO_JSON = "جواب Google ما كان JSON، فما قدرنا نقرأه."
+    const val NO_AMOUNT = "Google سمع الجملة بس ما لقى فيها مبلغاً. جرّب تقول المبلغ."
+    const val LOW_CONF = "Google ما كان واثقاً من الجملة. جرّب تحكيها أوضح."
 
     /** What came back: the draft when there is one, and the sentence to show when there is not. */
     data class Answer(val draft: VoiceDraft? = null, val problem: String = "")
+
+    /** The reading of one answer, with the reason when it was refused. */
+    data class Read(val draft: VoiceDraft?, val reason: String = "")
 
     /** The one thing the assistant cannot do without. */
     fun canRecord(key: String): Boolean = key.isNotBlank()
@@ -44,13 +56,14 @@ internal object AssistantAi {
     fun capped(ms: Long): Boolean = ms >= CAP_MS
 
     /** The prompt: the sentence is in the audio, the categories are here, the answer is one JSON object. */
-    fun prompt(cats: List<String>): String = buildString {
+    fun prompt(cats: List<String>, today: LocalDate = LocalDate.now()): String = buildString {
+        append("اليوم هو ").append(today.toString()).append(".\n")
         append("استمع إلى المقطع الصوتي، وهو مستخدم لتطبيق مصاريف عربي يحكي حركة مالية.\n")
         append("أعد كائن JSON واحداً فقط بلا أي نص خارجه بهذه المفاتيح: ")
         append("transcript (ما سمعته حرفياً)، amount (رقم بلا فواصل، أو 0 إذا لم تسمع مبلغاً)، ")
         append("currency (\"USD\" أو \"LBP\")، category (اسم واحد من هذه الفئات حرفياً: ")
         append(cats.joinToString("، ")).append("، أو \"\" إذا لم تعرف)، ")
-        append("kind (\"expense\" أو \"income\")، date (\"YYYY-MM-DD\"، واليوم إذا لم يُذكر)، ")
+        append("kind (\"expense\" أو \"income\")، date (\"YYYY-MM-DD\"، ويوم اليوم إذا لم يُذكر)، ")
         append("confidence (رقم بين 0 و 1)، note (كلمات لم تفهمها أو \"\").\n")
         append("إذا لم تكن واثقاً من المبلغ اجعله 0 و confidence صفراً.")
     }
@@ -69,8 +82,8 @@ internal object AssistantAi {
     }
 
     /** The request body: the prompt, the audio inline, and the schema. */
-    fun body(audioBase64: String, mime: String, cats: List<String>): String {
-        val text = JSONObject().put("text", prompt(cats))
+    fun body(audioBase64: String, mime: String, cats: List<String>, today: LocalDate = LocalDate.now()): String {
+        val text = JSONObject().put("text", prompt(cats, today))
         val audio = JSONObject().put("inline_data", JSONObject().put("mime_type", mime).put("data", audioBase64))
         val content = JSONObject().put("parts", org.json.JSONArray().put(text).put(audio))
         val generation = JSONObject()
@@ -81,31 +94,43 @@ internal object AssistantAi {
     }
 
     /**
-     * The model's answer as a draft, or null when it is not the JSON we asked for, when it heard no amount, or when it
-     * is not sure enough to be worth showing.
+     * The model's answer as a draft, or the reason it was refused: not JSON, no amount, or a confidence below
+     * [MIN_CONFIDENCE]. A day the model invents is ignored: anything further than [MAX_DAY_DRIFT] days from today becomes
+     * today, because the model has no clock and used to answer with 2023.
      */
-    fun read(answer: String, cats: List<Category>, today: LocalDate, fallbackCur: Cur): VoiceDraft? {
-        val json = jsonOf(answer) ?: return null
+    fun readDetailed(answer: String, cats: List<Category>, today: LocalDate, fallbackCur: Cur): Read {
+        val json = jsonOf(answer) ?: return Read(null, NO_JSON)
         val amount = json.optDouble("amount", 0.0)
+        if (amount <= 0.0) return Read(null, NO_AMOUNT)
         val confidence = json.optDouble("confidence", 0.0)
-        if (amount <= 0.0 || confidence < MIN_CONFIDENCE) return null
+        if (confidence < MIN_CONFIDENCE) return Read(null, LOW_CONF)
         val cur = when (json.optString("currency").uppercase()) {
             "USD", "$" -> Cur.USD
             "LBP", "L.L", "LL" -> Cur.LBP
             else -> fallbackCur
         }
         val kind = if (json.optString("kind").equals("income", true)) TxKind.INCOME else TxKind.EXPENSE
-        val date = runCatching { LocalDate.parse(json.optString("date").trim()) }.getOrNull() ?: today
-        return VoiceDraft(
-            text = json.optString("transcript").trim(),
-            amount = Voice.toMinor(java.math.BigDecimal.valueOf(amount), cur),
-            cur = cur, kind = kind,
-            cat = VoiceAi.categoryId(json.optString("category"), cats, kind),
-            date = date,
-            note = json.optString("note").trim().take(60),
-            heardAmount = true, heardCurrency = true, heardKind = true, heardDate = true,
+        val said = runCatching { LocalDate.parse(json.optString("date").trim()) }.getOrNull()
+        val date = if (said != null && kotlin.math.abs(said.toEpochDay() - today.toEpochDay()) <= MAX_DAY_DRIFT) said else today
+        return Read(
+            VoiceDraft(
+                text = json.optString("transcript").trim(),
+                amount = Voice.toMinor(java.math.BigDecimal.valueOf(amount), cur),
+                cur = cur, kind = kind,
+                cat = VoiceAi.categoryId(json.optString("category"), cats, kind),
+                date = date,
+                note = json.optString("note").trim().take(60),
+                heardAmount = true, heardCurrency = true, heardKind = true, heardDate = true,
+            ),
         )
     }
+
+    /** The day the model may name: a week either side of today. Anything else is its own guess. */
+    const val MAX_DAY_DRIFT = 7L
+
+    /** The draft, or null when the answer was refused. */
+    fun read(answer: String, cats: List<Category>, today: LocalDate, fallbackCur: Cur): VoiceDraft? =
+        readDetailed(answer, cats, today, fallbackCur).draft
 
     /** The JSON object inside the model's text, with or without the code fences a model sometimes adds. */
     fun jsonOf(answer: String): JSONObject? {
@@ -140,17 +165,29 @@ internal object AssistantAi {
             }
         }.getOrNull() ?: return Answer(problem = OFFLINE)
         return try {
-            conn.outputStream.use { out -> out.write(body(base64, mime, names).toByteArray(Charsets.UTF_8)) }
+            conn.outputStream.use { out -> out.write(body(base64, mime, names, today).toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             if (code !in 200..299) {
-                return Answer(problem = when (code) { 400, 401, 403 -> BAD_KEY; 429 -> QUOTA; else -> BAD_ANSWER })
+                return Answer(problem = when (code) { 400, 401, 403 -> BAD_KEY; 404 -> MODEL_GONE; 429 -> QUOTA; else -> BAD_ANSWER })
             }
             val text = BufferedReader(conn.inputStream.reader(Charsets.UTF_8)).use { it.readText() }
-            val answer = JSONObject(text).optJSONArray("candidates")
-                ?.optJSONObject(0)?.optJSONObject("content")
-                ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()
-            val draft = read(answer, cats, today, fallbackCur)
-            if (draft == null) Answer(problem = UNCLEAR) else Answer(draft = draft)
+            val root = JSONObject(text)
+            val candidate = root.optJSONArray("candidates")?.optJSONObject(0)
+            // Every text part, joined: a thinking model can put more than one part in the answer.
+            val parts = candidate?.optJSONObject("content")?.optJSONArray("parts")
+            val answer = buildString {
+                if (parts != null) for (i in 0 until parts.length()) {
+                    val t = parts.optJSONObject(i)?.optString("text").orEmpty()
+                    if (t.isNotBlank()) append(t)
+                }
+            }
+            if (answer.isBlank()) {
+                val blocked = root.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
+                val finish = candidate?.optString("finishReason").orEmpty()
+                return Answer(problem = if (blocked.isNotEmpty() || finish.equals("SAFETY", true)) BLOCKED else UNCLEAR)
+            }
+            val r = readDetailed(answer, cats, today, fallbackCur)
+            if (r.draft == null) Answer(problem = r.reason) else Answer(draft = r.draft)
         } catch (e: Exception) {
             Answer(problem = OFFLINE)
         } finally {

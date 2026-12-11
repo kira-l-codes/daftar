@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.28.1 (2026-12-11)
+
+- Fix: every recording ended in «جواب Google ما كان واضح» and nothing was saved. The cause was the model itself: Google retired `gemini-2.0-flash`, and the API answers 404 for it now. The assistant asks `gemini-3.8-flash` instead, which the API itself points at.
+- Fix: the day. The model has no clock and was answering with a date from 2023 or 2024, and the app took it. Today's date now travels in the request, and a day more than a week away from today is ignored in favour of today.
+- New: the failure line says which failure it was instead of one vague sentence. A retired or missing model, a blocked answer, an answer that is not JSON, a sentence with no amount in it, and a sentence the model was not sure about each get their own Arabic line, so the next report names the cause.
+- Nothing else changes: the pill, the sheet, the recording, the card and the guards are as they were.
 ## 1.28.0 (2026-12-11)
 
 - New: «مساعد». A small brick-red pill with the word «مساعد» and a chat mark follows you on every screen. Drag it anywhere: it snaps to the nearest edge with a 16dp margin and remembers the edge and the height you left it at. It never covers the last row of a list, and it keeps 88dp of clearance under the list.
