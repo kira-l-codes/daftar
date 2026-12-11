@@ -884,6 +884,8 @@ internal fun TxListScreen(
     var groupByTag by remember { mutableStateOf(false) }
     var noReceipt by remember { mutableStateOf(false) }
     var classify by remember { mutableStateOf<Tx?>(null) }
+    // 1.26.0: the list's own state, so the voice pill knows which way it is being read.
+    val voiceList = androidx.compose.foundation.lazy.rememberLazyListState()
     val now = today()
     val all = Finance.newestFirst(data.txs + Finance.debtTxs(data))
     val missingCount = all.count { it.pics.isEmpty() }
@@ -919,7 +921,8 @@ internal fun TxListScreen(
             if (all.isEmpty()) {
                 Label("لا توجد حركات بعد.", D.OnVariant, 15.sp, modifier = Modifier.padding(16.dp))
             } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 19.dp, top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // 1.26.0: the bottom padding leaves the voice pill room, so it never covers the last movement.
+                LazyColumn(Modifier.fillMaxSize(), state = voiceList, contentPadding = PaddingValues(start = 16.dp, end = 19.dp, top = 14.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(Modifier.weight(1f).height(48.dp).hard(Theme.Raised, shadow = 2.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1054,6 +1057,8 @@ internal fun TxListScreen(
                 onClose = { classify = null },
             )
         }
+        // 1.26.0: the voice entry sits over the list and borrows its scroll state.
+        VoiceEntryOverlay(data = data, listState = voiceList, newId = newId, onChange = onChange)
     }
 }
 

@@ -122,24 +122,25 @@ object Voice {
         today: LocalDate = LocalDate.now(),
         fallbackCur: Cur = Cur.USD,
     ): VoiceDraft {
-        val words = tokens(text)
-        val used = BooleanArray(words.size)
+        // Each word twice: the spoken form for the readers below, the original spelling for the note the card shows.
+        val ws = words(text)
+        val said = ws.map { it.first }
+        val used = BooleanArray(ws.size)
 
         // ---- the amount ----
         var amount: BigDecimal? = digits(text)
         var heardAmount = amount != null
         if (amount == null) {
-            val (v, idx) = numberWords(words)
+            val (v, idx) = numberWords(said)
             if (v != null) { amount = BigDecimal(v); heardAmount = true; idx.forEach { used[it] = true } }
         } else {
-            // The digits are one word of the sentence: keep them out of the note.
-            words.forEachIndexed { i, w -> if (w.any { it.isDigit() }) used[i] = true }
+            ws.forEachIndexed { i, w -> if (w.second.any { it.isDigit() }) used[i] = true }
         }
 
         // ---- the currency ----
         var cur = fallbackCur
         var heardCur = false
-        words.forEachIndexed { i, w ->
+        said.forEachIndexed { i, w ->
             if (!heardCur && w in usdWords) { cur = Cur.USD; heardCur = true; used[i] = true }
             if (!heardCur && w in lbpWords) { cur = Cur.LBP; heardCur = true; used[i] = true }
         }
@@ -149,30 +150,30 @@ object Voice {
         // ---- income or expense ----
         var kind = TxKind.EXPENSE
         var heardKind = false
-        words.forEachIndexed { i, w ->
+        said.forEachIndexed { i, w ->
             if (w in incomeWords) { kind = TxKind.INCOME; heardKind = true; used[i] = true }
-            if (w in expenseWords) { kind = if (heardKind) kind else TxKind.EXPENSE; heardKind = true; used[i] = true }
+            if (w in expenseWords) { if (!heardKind) kind = TxKind.EXPENSE; heardKind = true; used[i] = true }
         }
 
         // ---- the day ----
         var date = today
         var heardDate = false
-        words.forEachIndexed { i, w ->
+        said.forEachIndexed { i, w ->
             if (w in yesterdayWords) { date = today.minusDays(1); heardDate = true; used[i] = true }
             else if (w in todayWords) { date = today; heardDate = true; used[i] = true }
         }
-        if (words.any { it == "قبل" } && words.any { it in yesterdayWords }) { date = today.minusDays(2); heardDate = true }
+        if (said.any { it == "قبل" } && said.any { it in yesterdayWords }) { date = today.minusDays(2); heardDate = true }
 
         // ---- the category ----
-        var cat = categoryOf(words, used, kind, cats)
+        var cat = categoryOf(said, used, kind, cats)
         if (cat.isEmpty()) {
-            val rest = words.filterIndexed { i, _ -> !used[i] }.joinToString(" ")
+            val rest = said.filterIndexed { i, _ -> !used[i] }.joinToString(" ")
             cat = Finance.suggestCat(txs, kind, rest, cats) ?: ""
         }
 
-        // ---- what is left is the note ----
-        val note = words.filterIndexed { i, w -> !used[i] && w !in filler && w.length > 1 }
-            .joinToString(" ").trim().take(60)
+        // ---- what is left is the note, in the spelling the user's own words had ----
+        val note = ws.filterIndexed { i, w -> !used[i] && w.first !in filler && w.second.length > 1 }
+            .joinToString(" ") { it.second }.trim().take(60)
 
         val minor = amount?.let { toMinor(it, cur) } ?: 0L
         return VoiceDraft(
@@ -256,34 +257,60 @@ object Voice {
     }
 
     /**
-     * The words of a sentence, normalised: no diacritics, alef/ya/ta-marbuta folded, the «و» of «وعشرين» split off so it
-     * counts on its own, and the Arabic-Indic digits left as they are (the amount reader handles them).
+     * The words of a sentence, each one twice: the spoken form (no diacritics, alef/ya/ta-marbuta folded, the «و» of
+     * «وعشرين» split off so it counts on its own) and the original spelling. The note keeps the second, the readers use
+     * the first.
      */
-    fun tokens(text: String): List<String> {
+    fun words(text: String): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        val raw = StringBuilder()
+        fun flush() {
+            val w = raw.toString()
+            raw.setLength(0)
+            if (w.isEmpty()) return
+            val n = fold(w)
+            if (n.isEmpty()) return
+            if (n.length > 3 && n.startsWith("و") && isNumber(n.drop(1))) {
+                out.add("و" to "و")
+                out.add(n.drop(1) to w.drop(1))
+            } else {
+                out.add(n to w)
+            }
+        }
+        for (ch in text) if (isBreak(ch)) flush() else raw.append(ch)
+        flush()
+        return out
+    }
+
+    /** Just the spoken forms, for comparing category names with what was said. */
+    fun tokens(text: String): List<String> = words(text).map { it.first }
+
+    private fun isNumber(w: String): Boolean =
+        units.containsKey(w) || teens.containsKey(w) || tens.containsKey(w) || hundreds.containsKey(w) || thousands.containsKey(w)
+
+    private fun isBreak(ch: Char): Boolean = when (ch) {
+        ' ', '\n', '\t', '\u00A0' -> true
+        '\u060C', '\u061F', '!', '?', '.', ',', ':', ';', '"', '\'', '(', ')', '[', ']', '-', '_', '/', '\\' -> true
+        else -> false
+    }
+
+    /** One word with its diacritics and its letter variants folded away. */
+    private fun fold(word: String): String {
         val sb = StringBuilder()
-        for (ch in text) {
+        for (ch in word) {
             when (ch) {
-                in '\u064B'..'\u0652', '\u0640', '\u0670' -> {}
+                in '\u064B'..'\u0652', '\u0640', '\u0670', '\u0653', '\u0654', '\u0655' -> {}
                 '\u0623', '\u0625', '\u0622', '\u0671' -> sb.append('ا')
                 '\u0649' -> sb.append('ي')
                 '\u0629' -> sb.append('ه')
                 '\u0624' -> sb.append('و')
                 '\u0626' -> sb.append('ي')
-                '\u060C', '\u061F', '!', '?', '.', ',', ':', ';', '"', '\'', '(', ')', '[', ']', '-', '_', '/', '\\' -> sb.append(' ')
                 else -> sb.append(ch)
             }
         }
-        return sb.toString().lowercase().split(' ', '\n', '\t')
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .flatMap { w ->
-                // «وعشرين» is «و» + «عشرين»: split the conjunction so the number reader sees the number.
-                if (w.length > 3 && w.startsWith("و") && (units.containsKey(w.drop(1)) || tens.containsKey(w.drop(1)) || hundreds.containsKey(w.drop(1)) || thousands.containsKey(w.drop(1)))) {
-                    listOf("و", w.drop(1))
-                } else listOf(w)
-            }
+        return sb.toString().lowercase()
     }
 
-    /** One word folded the way [tokens] folds it, for comparing category names with what was said. */
+    /** One name folded the way the sentence is folded, so the two can be compared. */
     fun norm(text: String): String = tokens(text).joinToString(" ")
 }

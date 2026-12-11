@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.26.0 (2026-12-11)
+
+- New: إضافة الحركة بالصوت. A brick-red pill «إضافة بالصوت» floats over the movements screen; press it, say the sentence the way you talk («صرفت عشرين دولار عالبنزين»), and the app shows what it understood before it saves anything.
+- The listening sheet shows the sentence while you are still talking, with a level meter, «إلغاء» and one stop button. It is the phone's own recogniser that listens: no model is added to the app, the APK does not grow, and Daftar sends nothing anywhere itself. Arabic is asked for first (Lebanese Arabic), and the on-device recogniser is preferred when the phone has one; if it says it needs the network, the sentence is retried once with the network allowed.
+- Every way it can fail is a sentence, not a crash or a dead button: no recogniser on the phone, Arabic not available, the microphone permission, the network, silence, or a busy recogniser. The app keeps working exactly as before.
+- New: the confirm card. The amount is the hero with the $ / ل.ل toggle already set to what was heard, then الفئة والتاريخ والحساب, each row with a pencil, then «حفظ» and «تعديل». The sentence itself is shown at the top so the reading can be checked against what was said.
+- New: the reading happens on the device. The amount comes from digits (Arabic-Indic too) or from the Arabic number words people actually say (عشرين، مية وخمسين، عشرين ألف، ألفين), dollars keep cents and lira stay whole as everywhere else in the app, the currency comes from دولار/ل.ل/ليرة, and a sentence with no currency keeps the last one used. The category is found from the words spoken (بنزين، سوبرماركت، كهربا، اواعي…), from the user's own categories, or from a word they already used on an earlier movement. The day defaults to today, and أمس / مبارح / قبل مبارح are understood. Anything not recognised becomes the movement's note instead of being thrown away.
+- New: the pill steps aside while the list is being read downwards and comes back when the list is scrolled up or stops, and the movements list now keeps enough room at the bottom that the pill never covers the last movement.
+- The card keeps every rule the app already had: the account starts as the last one used, a save that would take the account below zero asks first, and the movement is an ordinary movement afterwards.
+- Nothing saved changes shape: a voice movement is a normal movement, so older versions and old backups read it as before. The web review build has no voice entry.
 ## 1.25.1 (2026-12-10)
 
 - Fix: the side drawer could not be scrolled, so on a 720x1600 phone the list stopped at «الوسوم» and everything under it, «الإيصالات» included, could not be reached at all. The entries now scroll under the drawer's fixed header, and every one of them opens.
