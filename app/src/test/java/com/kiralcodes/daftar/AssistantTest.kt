@@ -126,6 +126,42 @@ class AssistantTest {
         assertTrue(p.contains("بنزين"))
     }
 
+    // ---- 1.28.2: the wait counts up, and a timeout is not a connection failure ----
+
+    @Test fun theWaitCountsUpSoASlowAnswerIsNotAFrozenSheet() {
+        assertEquals("جارٍ فهم التسجيل… 0 ث", waitText(0))
+        assertEquals("جارٍ فهم التسجيل… 12 ث", waitText(12_400))
+        assertEquals("جارٍ فهم التسجيل… 77 ث", waitText(77_900))
+    }
+
+    @Test fun aTimeoutSaysTheWaitRanOutNotThatTheNetworkIsDown() {
+        assertEquals(AssistantAi.TIMEOUT, AssistantAi.failureOf(java.net.SocketTimeoutException("Read timed out")))
+        assertFalse(AssistantAi.TIMEOUT == AssistantAi.OFFLINE)
+    }
+
+    @Test fun aPhoneWithNoNetworkStillSaysSo() {
+        assertEquals(AssistantAi.OFFLINE, AssistantAi.failureOf(java.net.UnknownHostException("generativelanguage.googleapis.com")))
+        assertEquals(AssistantAi.OFFLINE, AssistantAi.failureOf(java.net.ConnectException("Connection refused")))
+        assertEquals(AssistantAi.OFFLINE, AssistantAi.failureOf(java.io.IOException("unexpected end of stream")))
+    }
+
+    @Test fun anAnswerWeCannotReadIsNotTheNetworksFault() {
+        assertEquals(AssistantAi.BAD_ANSWER, AssistantAi.failureOf(org.json.JSONException("not json")))
+    }
+
+    @Test fun theWaitsFitTheModelAndTheDeadPhone() {
+        // Measured on the live model: 41s with the short thinking pass, 77s with the default one.
+        assertTrue(AssistantAi.READ_TIMEOUT_MS >= 90_000)
+        assertTrue(AssistantAi.CONNECT_TIMEOUT_MS <= 20_000)
+        assertTrue(AssistantAi.CONNECT_TIMEOUT_MS < AssistantAi.READ_TIMEOUT_MS)
+    }
+
+    @Test fun theRequestAsksForTheShortThinkingPass() {
+        val cfg = org.json.JSONObject(AssistantAi.body("QUJD", "audio/mp4", listOf("بنزين")))
+            .getJSONObject("generationConfig")
+        assertEquals("low", cfg.getJSONObject("thinkingConfig").getString("thinkingLevel"))
+    }
+
     // ---- where the pill belongs ----
 
     @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {

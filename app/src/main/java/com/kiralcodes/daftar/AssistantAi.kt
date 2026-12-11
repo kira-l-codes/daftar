@@ -28,7 +28,21 @@ internal object AssistantAi {
     const val MIN_CONFIDENCE = 0.5
 
     const val NO_KEY = "المساعد يحتاج مفتاح Gemini من الإعدادات."
+
+    /**
+     * 1.28.2: the request did leave the phone and Google was slow, so the connection line would be a lie here.
+     * A measured audio call to the live model takes 41 to 77 seconds on a good connection.
+     */
+    const val TIMEOUT = "انتهت مدة الانتظار قبل أن تجيب Google. جرّب مرة تانية."
+
+    /** Only for a request that never reached Google: no network, no DNS, a refused socket. */
     const val OFFLINE = "ما قدرنا نوصل لخدمة Google. تحقّق من الاتصال."
+
+    /** Long enough for the model's slowest measured audio answer (77s), with room to spare. */
+    const val READ_TIMEOUT_MS = 120_000
+
+    /** Short enough that a phone with no network says so in seconds instead of a minute. */
+    const val CONNECT_TIMEOUT_MS = 20_000
     const val BAD_KEY = "مفتاح Gemini غير صحيح أو غير مسموح. تحقّق منه في الإعدادات."
     const val QUOTA = "خدمة Google رفضت الطلب (انتهت الحصة أو تجاوزت الحد). جرّب لاحقاً."
     const val UNCLEAR = "ما فهمت الجملة. جرّب تحكيها أوضح."
@@ -90,6 +104,8 @@ internal object AssistantAi {
             .put("temperature", 0.0)
             .put("responseMimeType", "application/json")
             .put("responseSchema", schema())
+            // 1.28.2: the default thinking pass is what made one 15-second clip take 77 seconds.
+            .put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
         return JSONObject().put("contents", org.json.JSONArray().put(content)).put("generationConfig", generation).toString()
     }
 
@@ -125,6 +141,17 @@ internal object AssistantAi {
         )
     }
 
+    /**
+     * Which sentence a thrown request earns. A timeout means the request left the phone and Google was late; a refused
+     * or unresolvable socket means it never left. A parse failure is the answer's shape, not the connection's.
+     */
+    fun failureOf(e: Throwable): String = when (e) {
+        is java.net.SocketTimeoutException -> TIMEOUT
+        is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException -> OFFLINE
+        is java.io.IOException -> OFFLINE
+        else -> BAD_ANSWER
+    }
+
     /** The day the model may name: a week either side of today. Anything else is its own guess. */
     const val MAX_DAY_DRIFT = 7L
 
@@ -145,7 +172,10 @@ internal object AssistantAi {
      * One call with the clip. It blocks, so the caller runs it off the main thread; every failure comes back as an
      * [Answer] with a sentence, because nothing is saved on a failure.
      */
-    fun ask(audio: ByteArray, mime: String, cats: List<Category>, key: String, today: LocalDate, fallbackCur: Cur, timeoutMs: Int = 60000): Answer {
+    fun ask(
+        audio: ByteArray, mime: String, cats: List<Category>, key: String, today: LocalDate, fallbackCur: Cur,
+        connectMs: Int = CONNECT_TIMEOUT_MS, readMs: Int = READ_TIMEOUT_MS,
+    ): Answer {
         if (!canRecord(key)) return Answer(problem = NO_KEY)
         val names = ArrayList<String>()
         for (k in listOf(TxKind.EXPENSE, TxKind.INCOME)) {
@@ -158,8 +188,8 @@ internal object AssistantAi {
         val conn = runCatching {
             (URL(ENDPOINT + MODEL + ":generateContent?key=" + key).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = timeoutMs
-                readTimeout = timeoutMs
+                connectTimeout = connectMs
+                readTimeout = readMs
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
             }
@@ -189,7 +219,7 @@ internal object AssistantAi {
             val r = readDetailed(answer, cats, today, fallbackCur)
             if (r.draft == null) Answer(problem = r.reason) else Answer(draft = r.draft)
         } catch (e: Exception) {
-            Answer(problem = OFFLINE)
+            Answer(problem = failureOf(e))
         } finally {
             runCatching { conn.disconnect() }
         }

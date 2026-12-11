@@ -142,6 +142,12 @@ internal fun elapsedText(ms: Long): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
+/** 1.28.2: the wait, counting up, so a slow answer never looks frozen. "جارٍ فهم التسجيل… 12 ث" */
+internal fun waitText(ms: Long): String {
+    val s = (ms / 1000L).coerceAtLeast(0L)
+    return "جارٍ فهم التسجيل… " + s + " ث"
+}
+
 /**
  * 1.28.0: the assistant, from the approved Stitch screens «المساعد - الفقاعة», «المساعد - يسجّل» and «المساعد - نتيجة».
  *
@@ -163,6 +169,7 @@ internal fun AssistantHost(
     var elapsed by remember { mutableLongStateOf(0L) }
     var level by remember { mutableFloatStateOf(0f) }
     var thinking by remember { mutableStateOf(false) }
+    var thinkingMs by remember { mutableLongStateOf(0L) }
     var problem by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf<VoiceDraft?>(null) }
     var denied by remember { mutableStateOf(false) }
@@ -207,6 +214,15 @@ internal fun AssistantHost(
             level = recorder.level()
             if (AssistantAi.capped(elapsed)) { finishRecording(); break }
             delay(80)
+        }
+    }
+
+    // The clock while the clip is on its way to Google: the model can take a minute, and a still sheet looks frozen.
+    LaunchedEffect(thinking) {
+        thinkingMs = 0L
+        while (thinking) {
+            delay(1000)
+            thinkingMs += 1000L
         }
     }
 
@@ -263,8 +279,8 @@ internal fun AssistantHost(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(D.Surface).navigationBarsPadding().padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Label("جارٍ فهم التسجيل…", D.OnSurface, 16.sp, FontWeight.Bold)
-                    Label("التسجيل ينبعث إلى خدمة Google.", D.OnVariant, 11.sp)
+                    Label(waitText(thinkingMs), D.OnSurface, 16.sp, FontWeight.Bold)
+                    Label("التسجيل ينبعث إلى خدمة Google، وقد يستغرق حتى دقيقة.", D.OnVariant, 11.sp)
                 }
             }
         }

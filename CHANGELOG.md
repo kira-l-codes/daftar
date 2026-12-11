@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.28.2 (2026-12-11)
+
+- Fix: a recording could end in «ما قدرنا نوصل لخدمة Google» while the connection was fine. The request allowed Google 60 seconds, and a measured call to the live model takes 41 to 77 seconds for one short clip, so a slow answer was cut off and reported as a network failure. The request now waits 120 seconds for the answer and only 20 seconds for the connection, so a phone with no network says so in seconds instead of a minute.
+- Fix: the wait is no longer one vague sentence. A request that left the phone and ran out of time now says «انتهت مدة الانتظار قبل أن تجيب Google. جرّب مرة تانية.», and «ما قدرنا نوصل لخدمة Google. تحقّق من الاتصال.» is kept for a request that never reached Google: no network, no DNS, a refused socket. An answer we cannot read keeps its own line instead of blaming the connection.
+- New: the sheet counts the wait out loud: «جارٍ فهم التسجيل… 12 ث» and a line saying it can take up to a minute, so a slow answer never looks frozen.
+- New: the request asks Google for the short thinking pass (`thinkingLevel: low`). The default one is what made a 15-second clip take 77 seconds; with the short pass the same clip answered in 41.
+- Nothing else changes: the pill, the sheet, the recording and its 30-second cap, the confirm card, the guards and the failure lines of 1.28.1 are as they were.
+
 ## 1.28.1 (2026-12-11)
 
 - Fix: every recording ended in «جواب Google ما كان واضح» and nothing was saved. The cause was the model itself: Google retired `gemini-2.0-flash`, and the API answers 404 for it now. The assistant asks `gemini-3.8-flash` instead, which the API itself points at.
