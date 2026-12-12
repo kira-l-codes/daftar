@@ -42,12 +42,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -174,6 +176,29 @@ internal object AutoStop {
     }
 }
 
+/**
+ * 1.28.4: the pill's own geometry, and the two placement numbers. It goes anywhere in the window now instead of
+ * sliding along one edge: the remembered position is a fraction of the free space, so it survives a rotation or a
+ * different screen, and it is pulled back inside when the window shrinks. At rest it is see-through enough to read
+ * under it, and it comes back to full strength while it is being dragged.
+ */
+internal object Bubble {
+    val pillWidth = 96.dp
+    val pillHeight = 48.dp
+
+    /** How far from the window edge it may sit. */
+    val MARGIN = 12.dp
+
+    /** Room kept under it for the bottom bar, so it never lands on the navigation. */
+    val BOTTOM_KEEP = 88.dp
+
+    /** At rest. */
+    const val REST_ALPHA = 0.66f
+
+    /** A remembered position is a fraction of the free space; anything outside is pulled back in. */
+    fun place(f: Float): Float = f.coerceIn(0f, 1f)
+}
+
 /** "0:04" for the recording sheet. */
 internal fun elapsedText(ms: Long): String {
     val s = (ms / 1000L).coerceAtLeast(0L)
@@ -272,26 +297,35 @@ internal fun AssistantHost(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = maxWidth
         val h = maxHeight
-        var fx by remember { mutableFloatStateOf(if (Store.bubbleRight(context)) 1f else 0f) }
-        var fy by remember { mutableFloatStateOf(Store.bubbleY(context).coerceIn(0.15f, 0.85f)) }
+        val density = LocalDensity.current
+        // 1.28.4: the bubble is placed anywhere in the window, kept off the bottom bar and the screen edges.
+        val pillW = Bubble.pillWidth
+        val pillH = Bubble.pillHeight
+        val maxX = (w - pillW - Bubble.MARGIN).coerceAtLeast(0.dp)
+        val maxY = (h - pillH - Bubble.BOTTOM_KEEP).coerceAtLeast(0.dp)
+        var fx by remember { mutableFloatStateOf(Bubble.place(Store.bubbleX(context))) }
+        var fy by remember { mutableFloatStateOf(Bubble.place(Store.bubbleY(context))) }
+        var dragging by remember { mutableStateOf(false) }
 
         if (!open && draft == null && !thinking) {
             Box(
                 Modifier
-                    .align(if (fx < 0.5f) Alignment.BottomStart else Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 88.dp)
-                    .offsetFraction(fy, h)
-                    .pointerInput(w, h) {
+                    .offset(x = maxX * fx, y = maxY * fy)
+                    .alpha(if (dragging) 1f else Bubble.REST_ALPHA)
+                    .pointerInput(maxX, maxY) {
                         detectDragGestures(
+                            onDragStart = { dragging = true },
                             onDragEnd = {
-                                fx = if (fx < 0.5f) 0f else 1f
-                                Store.setBubble(context, fx > 0.5f, fy)
+                                dragging = false
+                                Store.setBubblePos(context, fx, fy)
                             },
+                            onDragCancel = { dragging = false },
                         ) { change, drag ->
                             change.consume()
-                            fx = (fx + drag.x / (size.width.coerceAtLeast(1) * 4f)).coerceIn(0f, 1f)
-                            fy = (fy + drag.y / (h.value * 2.2f)).coerceIn(0.15f, 0.85f)
+                            val dx = with(density) { drag.x.toDp() }
+                            val dy = with(density) { drag.y.toDp() }
+                            fx = (fx + if (maxX.value > 0f) dx.value / maxX.value else 0f).coerceIn(0f, 1f)
+                            fy = (fy + if (maxY.value > 0f) dy.value / maxY.value else 0f).coerceIn(0f, 1f)
                         }
                     },
             ) {
@@ -340,10 +374,6 @@ internal fun AssistantHost(
         }
     }
 }
-
-/** Saves a few pixels of dragging into the remembered height. */
-private fun Modifier.offsetFraction(fraction: Float, height: androidx.compose.ui.unit.Dp): Modifier =
-    this.then(Modifier.offset(y = (height * (fraction - 0.5f) * 0.55f)))
 
 /** The labelled pill: a chat mark and the word «مساعد», in the app's own paper-cut style. */
 @Composable

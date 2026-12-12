@@ -5,6 +5,7 @@
 - Fix: the clip was ending itself in the middle of a sentence. 1.28.3 stopped on a flat second and a half of quiet, and a breath or a pause to think is enough of those. Auto-stop is now a state machine with three guards: it must have heard at least 1.2 seconds of voice first, nothing can end in the first second, and the quiet has to last 2.5 seconds. A pause inside a sentence resets the quiet counter and the clip keeps recording.
 - New: «خلّصت». The square stop button now carries that word, so the clip can be ended by hand at any moment instead of waiting for silence. The elapsed counter stays where it was.
 - The hard cap rises from 15 seconds to 20, because 15 cut a slow sentence short.
+- New: the bubble goes anywhere. It used to slide along one edge; now it follows the finger and stays exactly where it is dropped, inside the window with a 12dp margin and clear of the bottom bar, and it remembers that exact spot. At rest it is 66% opaque so it does not block reading, and it comes back to full strength while it is dragged. A short drag still does not open the sheet.
 - Nothing else changes: the lite model, the two-second answers, the amount check, the card, the guards and the failure lines are as they were.
 
 ## 1.28.3 (2026-12-11)

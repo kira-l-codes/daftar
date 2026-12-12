@@ -184,6 +184,20 @@ class AssistantTest {
         assertEquals(1_000_000.0, AssistantAi.saidNumber("ربحت مليون")!!, 0.001)
     }
 
+    // ---- 1.28.4: the bubble goes anywhere, and stays readable ----
+
+    @Test fun aRememberedPositionIsKeptInsideTheWindow() {
+        assertEquals(0f, Bubble.place(-0.4f), 0.001f)
+        assertEquals(1f, Bubble.place(3f), 0.001f)
+        assertEquals(0.37f, Bubble.place(0.37f), 0.001f)
+    }
+
+    @Test fun theBubbleIsSeeThroughAtRest() {
+        assertTrue(Bubble.REST_ALPHA < 1f)
+        assertTrue(Bubble.REST_ALPHA >= 0.6f)
+        assertTrue(Bubble.BOTTOM_KEEP.value > 0f)
+    }
+
     // ---- where the pill belongs ----
 
     @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {

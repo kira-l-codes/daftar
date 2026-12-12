@@ -57,8 +57,17 @@ object Store {
     /** Where the assistant pill was left (1.28.0): which edge, and how far down the screen. */
     fun bubbleRight(context: Context): Boolean = prefs(context).getBoolean("assistant.right", false)
     fun bubbleY(context: Context): Float = prefs(context).getFloat("assistant.y", 0.5f)
-    fun setBubble(context: Context, right: Boolean, y: Float) =
-        prefs(context).edit().putBoolean("assistant.right", right).putFloat("assistant.y", y).apply()
+
+    /** 1.28.4: the bubble goes anywhere, so the side is remembered as a fraction of the width. */
+    fun bubbleX(context: Context): Float =
+        prefs(context).getFloat("assistant.x", if (bubbleRight(context)) 1f else 0f)
+
+    fun setBubblePos(context: Context, x: Float, y: Float) =
+        prefs(context).edit()
+            .putFloat("assistant.x", x.coerceIn(0f, 1f))
+            .putFloat("assistant.y", y.coerceIn(0f, 1f))
+            .putBoolean("assistant.right", x > 0.5f)
+            .apply()
 
     /**
      * The optional Gemini key (1.27.0). Kept on the phone only, never in the APK, never in a backup, and never sent
