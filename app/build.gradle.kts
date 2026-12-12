@@ -31,8 +31,8 @@ android {
         applicationId = "com.kiralcodes.daftar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 64
-        versionName = "1.30.6"
+        versionCode = 65
+        versionName = "1.30.7"
     }
 
     if (!keystoreProperties.isEmpty) {

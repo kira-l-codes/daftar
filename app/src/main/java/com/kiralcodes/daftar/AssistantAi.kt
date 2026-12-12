@@ -516,11 +516,20 @@ internal object AssistantAi {
         today: LocalDate, fallbackCur: Cur, live: MutableList<HttpURLConnection>?,
     ): Answer = postBody(payload, model, key, cats, accounts, today, fallbackCur, live, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
 
+    /**
+     * 1.30.7: how many requests this process has actually attempted. The corpus run asserts it stays zero, which is the
+     * only way to prove "the local path makes no network call" instead of asserting it in a comment.
+     */
+    @Volatile
+    var networkAttempts: Int = 0
+        private set
+
     private fun postBody(
         payload: String, model: String, key: String, cats: List<Category>, accounts: List<Account>,
         today: LocalDate, fallbackCur: Cur, live: MutableList<HttpURLConnection>?,
         connectMs: Int, readMs: Int,
     ): Answer {
+        networkAttempts += 1
         val conn = runCatching {
             (URL(ENDPOINT + model + ":generateContent?key=" + key).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
