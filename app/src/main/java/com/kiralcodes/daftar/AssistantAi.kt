@@ -68,22 +68,9 @@ internal object AssistantAi {
     /** A clip shorter than this is a tap, not a sentence. */
     fun tooShort(ms: Long): Boolean = ms < 700L
 
-    /** 1.28.3: the cap, cut from 30 seconds. The model reads a 3-second clip as well as a 30-second one. */
-    const val CAP_MS = 15_000L
+    /** 1.28.4: 20 seconds. The model reads a short clip as well as a long one, and 15 cut a slow sentence. */
+    const val CAP_MS = 20_000L
     fun capped(ms: Long): Boolean = ms >= CAP_MS
-
-    /** 1.28.3: below this the microphone is hearing room, not a voice. */
-    const val SILENCE_LEVEL = 0.06f
-
-    /** A second and a half of quiet after the sentence ends the clip, instead of waiting for the cap. */
-    const val SILENCE_MS = 1_500L
-
-    /** Nothing stops on silence before this: the first moment of a clip is always quiet. */
-    const val SPEECH_GRACE_MS = 700L
-
-    /** Whether the clip has heard enough and gone quiet long enough to stop itself. */
-    fun shouldAutoStop(elapsedMs: Long, quietMs: Long): Boolean =
-        elapsedMs >= SPEECH_GRACE_MS && quietMs >= SILENCE_MS
 
     /** The prompt: the sentence is in the audio, the categories are here, the answer is one JSON object. */
     fun prompt(cats: List<String>, today: LocalDate = LocalDate.now()): String = buildString {

@@ -136,6 +136,44 @@ internal class ClipRecorder(private val context: Context) {
     }
 }
 
+/**
+ * 1.28.4: when a clip ends itself. 1.28.3 stopped on a flat second and a half of quiet, which cut Kira off in the
+ * middle of a sentence: a breath, a pause to think, and the clip was gone. The rule is now a small state machine with
+ * three guards, and it is a separate object so each guard can be tested without a microphone:
+ *
+ *  - a pause inside a sentence never ends the clip, because quiet alone is not enough: the clip must have heard
+ *    [MIN_SPEECH_MS] of voice first, and a pause shorter than [SILENCE_MS] resets the quiet counter;
+ *  - nothing ends in the first [START_GRACE_MS], which is quiet on every clip;
+ *  - only [SILENCE_MS] of real quiet after real speech ends it.
+ */
+internal object AutoStop {
+    /** Below this the microphone is hearing room, not a voice. */
+    const val LEVEL = 0.06f
+
+    /** How long the quiet must last before the clip ends itself. */
+    const val SILENCE_MS = 2_500L
+
+    /** How much voice the clip must have heard before quiet can end it. */
+    const val MIN_SPEECH_MS = 1_200L
+
+    /** The first second of any clip is quiet; nothing may end there. */
+    const val START_GRACE_MS = 1_000L
+
+    /** One step of the machine: the elapsed time, the voice so far, and the quiet so far. */
+    data class State(val elapsedMs: Long = 0L, val speechMs: Long = 0L, val quietMs: Long = 0L)
+
+    /** Feeds one tick of the microphone level; returns the new state and whether the clip should end. */
+    fun step(s: State, level: Float, tickMs: Long = 80L): Pair<State, Boolean> {
+        val elapsed = s.elapsedMs + tickMs
+        val next = if (level >= LEVEL) State(elapsed, s.speechMs + tickMs, 0L)
+        else State(elapsed, s.speechMs, s.quietMs + tickMs)
+        val stop = next.elapsedMs >= START_GRACE_MS &&
+            next.speechMs >= MIN_SPEECH_MS &&
+            next.quietMs >= SILENCE_MS
+        return next to stop
+    }
+}
+
 /** "0:04" for the recording sheet. */
 internal fun elapsedText(ms: Long): String {
     val s = (ms / 1000L).coerceAtLeast(0L)
@@ -210,13 +248,14 @@ internal fun AssistantHost(
     // The clock and the level while a clip is being recorded, the hard stop at the cap, and 1.28.3's auto-stop:
     // a second and a half of quiet after the sentence ends the clip, so a movement is not two extra taps.
     LaunchedEffect(recording) {
-        var quiet = 0L
+        var state = AutoStop.State()
         while (recording) {
             elapsed = recorder.elapsedMs()
             level = recorder.level()
-            quiet = if (level < AssistantAi.SILENCE_LEVEL) quiet + 80L else 0L
+            val (next, stop) = AutoStop.step(state, level)
+            state = next
             if (AssistantAi.capped(elapsed)) { finishRecording(); break }
-            if (AssistantAi.shouldAutoStop(elapsed, quiet)) { finishRecording(); break }
+            if (stop) { finishRecording(); break }
             delay(80)
         }
     }
@@ -388,8 +427,12 @@ internal fun AssistantSheet(
                             Box(Modifier.weight(1f).height(52.dp).hard(D.Low).clickable { onCancelRecording() }.testTag("assistant-cancel"), contentAlignment = Alignment.Center) {
                                 Label("إلغاء", D.OnSurface, 15.sp, FontWeight.Bold)
                             }
-                            Box(Modifier.size(52.dp).hard(D.Ink).clickable { onStop() }.testTag("assistant-stop"), contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(16.dp).clip(RoundedCornerShape(2.dp)).background(Theme.OnAccent))
+                            // 1.28.4: a labelled way out, so the clip can be ended by hand instead of waiting on silence.
+                            Box(
+                                Modifier.weight(1f).height(52.dp).hard(D.Ink).clickable { onStop() }.testTag("assistant-stop"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Label("خلّصت", Theme.OnAccent, 15.sp, FontWeight.ExtraBold)
                             }
                         }
                     }

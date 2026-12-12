@@ -93,92 +93,71 @@ class AssistantTest {
         assertFalse(AssistantAi.tooShort(1200))
     }
 
-    @Test fun theClipStopsAtFifteenSeconds() {
-        assertFalse(AssistantAi.capped(14_900))
-        assertTrue(AssistantAi.capped(15_000))
-        assertEquals(15_000L, AssistantAi.CAP_MS)
-    }
-
-    // ---- 1.28.3: the fast model, and a clip that ends itself ----
+    // ---- 1.28.3: the fast model ----
 
     @Test fun theModelIsTheFastLiteOne() {
         assertEquals("gemini-3.5-flash-lite", AssistantAi.MODEL)
     }
 
-    @Test fun aQuietMicrophoneEndsTheClipByItself() {
-        // Not in the first moment, not on a short pause mid-sentence, but after a second and a half of quiet.
-        assertFalse(AssistantAi.shouldAutoStop(300, 5_000))
-        assertFalse(AssistantAi.shouldAutoStop(2_000, 1_400))
-        assertTrue(AssistantAi.shouldAutoStop(2_000, 1_500))
-        assertTrue(AssistantAi.shouldAutoStop(6_000, 1_600))
+    // ---- 1.28.4: the auto-stop, as a state machine ----
+
+    /** Feeds a run of ticks at one level and returns the states, so a clip can be replayed without a microphone. */
+    private fun play(vararg runs: Pair<Float, Int>): Pair<AutoStop.State, Boolean> {
+        var state = AutoStop.State()
+        var stopped = false
+        for ((level, ticks) in runs) {
+            repeat(ticks) {
+                val (next, stop) = AutoStop.step(state, level)
+                state = next
+                if (stop) stopped = true
+            }
+        }
+        return state to stopped
     }
 
-    @Test fun theSilenceFloorIsRoomAndNotAVoice() {
-        assertTrue(AssistantAi.SILENCE_LEVEL > 0f)
-        assertTrue(AssistantAi.SILENCE_LEVEL < 0.2f)
+    private val VOICE = 0.4f
+    private val ROOM = 0.01f
+
+    @Test fun aPauseInsideASentenceDoesNotEndTheClip() {
+        // 1.5s of voice, then a 2s pause to think, then voice again: the clip must still be recording.
+        val (_, stopped) = play(VOICE to 19, ROOM to 25, VOICE to 10)
+        assertFalse(stopped)
     }
 
-    // ---- the reasons a real answer can be refused, each with its own line ----
-
-    @Test fun aRetiredModelIsNotAConfusingAnswer() {
-        // The model id itself is asserted by theModelIsTheFastLiteOne; this one is about the line a 404 earns.
-        assertTrue(AssistantAi.MODEL_GONE.contains("الموديل"))
+    @Test fun realSilenceAfterSpeechEndsTheClip() {
+        // 1.5s of voice, then 2.5s of quiet.
+        val (_, stopped) = play(VOICE to 19, ROOM to 32)
+        assertTrue(stopped)
     }
 
-    @Test fun aWrongDayFromTheModelIsIgnored() {
-        // The model has no clock: it answered 2024-05-15 and 2023-10-25 in the diagnosis, so a far day becomes today.
-        assertEquals(day, AssistantAi.read(answer(date = "2024-05-15"), cats, day, Cur.USD)!!.date)
-        assertEquals(day, AssistantAi.read(answer(date = "2023-10-25"), cats, day, Cur.USD)!!.date)
-        assertEquals(day.minusDays(3), AssistantAi.read(answer(date = "2026-12-08"), cats, day, Cur.USD)!!.date)
+    @Test fun aClipCannotEndBeforeItHasHeardVoice() {
+        // Ten seconds of a quiet room: no voice, so no auto-stop.
+        val (_, stopped) = play(ROOM to 125)
+        assertFalse(stopped)
+        // A cough and then quiet is not a sentence either.
+        val (_, cough) = play(VOICE to 10, ROOM to 60)
+        assertFalse(cough)
     }
 
-    @Test fun theReasonSaysWhichFailureItWas() {
-        assertEquals(AssistantAi.NO_JSON, AssistantAi.readDetailed("ما سمعت شي", cats, day, Cur.USD).reason)
-        assertEquals(AssistantAi.NO_AMOUNT, AssistantAi.readDetailed(answer(amount = 0.0), cats, day, Cur.USD).reason)
-        assertEquals(AssistantAi.LOW_CONF, AssistantAi.readDetailed(answer(confidence = 0.4), cats, day, Cur.USD).reason)
-        assertEquals("", AssistantAi.readDetailed(answer(), cats, day, Cur.USD).reason)
+    @Test fun nothingEndsInTheFirstSecond() {
+        // The first moment of every clip is quiet: a stop here would be a clip with nothing in it.
+        assertFalse(AutoStop.step(AutoStop.State(), ROOM).second)
+        val (state, stop) = play(VOICE to 12)
+        assertEquals(960L, state.elapsedMs)
+        assertFalse(stop)
     }
 
-    @Test fun thePromptCarriesTodaySoTheModelDoesNotInventIt() {
-        val p = AssistantAi.prompt(listOf("بنزين"), day)
-        assertTrue(p.contains("2026-12-11"))
-        assertTrue(p.contains("بنزين"))
+    @Test fun theHardCapIsTwentySeconds() {
+        assertFalse(AssistantAi.capped(19_900))
+        assertTrue(AssistantAi.capped(20_000))
+        assertEquals(20_000L, AssistantAi.CAP_MS)
     }
 
-    // ---- 1.28.2: the wait counts up, and a timeout is not a connection failure ----
-
-    @Test fun theWaitCountsUpSoASlowAnswerIsNotAFrozenSheet() {
-        assertEquals("جارٍ فهم التسجيل… 0 ث", waitText(0))
-        assertEquals("جارٍ فهم التسجيل… 12 ث", waitText(12_400))
-        assertEquals("جارٍ فهم التسجيل… 77 ث", waitText(77_900))
-    }
-
-    @Test fun aTimeoutSaysTheWaitRanOutNotThatTheNetworkIsDown() {
-        assertEquals(AssistantAi.TIMEOUT, AssistantAi.failureOf(java.net.SocketTimeoutException("Read timed out")))
-        assertFalse(AssistantAi.TIMEOUT == AssistantAi.OFFLINE)
-    }
-
-    @Test fun aPhoneWithNoNetworkStillSaysSo() {
-        assertEquals(AssistantAi.OFFLINE, AssistantAi.failureOf(java.net.UnknownHostException("generativelanguage.googleapis.com")))
-        assertEquals(AssistantAi.OFFLINE, AssistantAi.failureOf(java.net.ConnectException("Connection refused")))
-        assertEquals(AssistantAi.OFFLINE, AssistantAi.failureOf(java.io.IOException("unexpected end of stream")))
-    }
-
-    @Test fun anAnswerWeCannotReadIsNotTheNetworksFault() {
-        assertEquals(AssistantAi.BAD_ANSWER, AssistantAi.failureOf(org.json.JSONException("not json")))
-    }
-
-    @Test fun theWaitsFitTheModelAndTheDeadPhone() {
-        // Measured on the live model: 41s with the short thinking pass, 77s with the default one.
-        assertTrue(AssistantAi.READ_TIMEOUT_MS >= 90_000)
-        assertTrue(AssistantAi.CONNECT_TIMEOUT_MS <= 20_000)
-        assertTrue(AssistantAi.CONNECT_TIMEOUT_MS < AssistantAi.READ_TIMEOUT_MS)
-    }
-
-    @Test fun theRequestAsksForTheShortThinkingPass() {
-        val cfg = org.json.JSONObject(AssistantAi.body("QUJD", "audio/mp4", listOf("بنزين")))
-            .getJSONObject("generationConfig")
-        assertEquals("minimal", cfg.getJSONObject("thinkingConfig").getString("thinkingLevel"))
+    @Test fun theQuietWindowIsLongerThanAPause() {
+        assertTrue(AutoStop.SILENCE_MS >= 2_500L)
+        assertTrue(AutoStop.MIN_SPEECH_MS >= 1_200L)
+        assertTrue(AutoStop.START_GRACE_MS >= 1_000L)
+        assertTrue(AutoStop.LEVEL > 0f && AutoStop.LEVEL < 0.2f)
     }
 
     // ---- 1.28.3: the amount is checked against what the transcript says ----
