@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.30.1 (2026-12-12)
+
+- Fix: a sentence that named no account did not save itself. «صرفت اليوم خمسين دولار على مطعم» opened the card with «الحساب مش محدد» at the top and then filled the account with كاش anyway, which contradicted itself. An unnamed account is not a question: it now resolves to the same default the card uses (the last account used, else the first one) and the movement saves straight away with «تراجع».
+- The exceptions are now exactly these: no amount, a confidence under 0.8, a figure that disagrees with the words, a category it cannot place, an account that would go under zero, and a transfer missing an end. Every reason it shows names the real one.
+- Fix: the first voice note of a session was slow. The assistant now warms the connection and the model the moment the bubble is tapped, and the wait shows «أفهم اللي قلته…» with the seconds counting from the first one instead of a still sheet.
+- Nothing else changes: the conversation, the undo, the answers from his own figures, the budget card and the list.
+
 ## 1.30.0 (2026-12-12)
 
 - New: the assistant is a conversation. His turn shows what he said and that it came from his voice, the assistant answers on the other side, and a compact composer keeps the microphone as the first control with typing second.

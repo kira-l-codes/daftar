@@ -120,6 +120,34 @@ internal object AssistantAi {
         append("وبلا نصيحة. إذا كان العدد صفراً قل إنه لا توجد حركات في هذه الفترة.")
     }
 
+    /**
+     * 1.30.1: the warm-up. The first call of a session pays for DNS, a TLS handshake and a cold model, and Kira felt
+     * that on the first voice note. This sends a few tokens through the same host and model the moment the assistant is
+     * opened, so the first real clip finds a connection that already exists. It never throws and never blocks the UI.
+     */
+    fun warm(key: String, connectMs: Int = CONNECT_TIMEOUT_MS, readMs: Int = 20000) {
+        if (key.isBlank()) return
+        runCatching {
+            val body = JSONObject()
+                .put("contents", org.json.JSONArray().put(JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", "جاهز")))))
+                .put("generationConfig", JSONObject().put("temperature", 0.0).put("maxOutputTokens", 1)
+                    .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal")))
+            val conn = (URL(ENDPOINT + MODEL + ":generateContent?key=" + key).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = connectMs
+                readTimeout = readMs
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            try {
+                conn.outputStream.use { out -> out.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                conn.inputStream.use { it.readBytes() }
+            } finally {
+                runCatching { conn.disconnect() }
+            }
+        }
+    }
+
     /** The phrased answer, or null when the call fails and the caller falls back to a sentence it builds itself. */
     fun phrase(
         question: String, total: Long, cur: Cur, count: Int, what: String, period: String, key: String,

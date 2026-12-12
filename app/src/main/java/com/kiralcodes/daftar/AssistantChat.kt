@@ -67,6 +67,7 @@ internal fun AssistantChatScreen(
     var elapsed by remember { mutableLongStateOf(0L) }
     var level by remember { mutableStateOf(0f) }
     var busy by remember { mutableStateOf(false) }
+    var busySince by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var pendingDrafts by remember { mutableStateOf<List<VoiceDraft>>(emptyList()) }
     var pendingProblem by remember { mutableStateOf("") }
     var pendingBudget by remember { mutableStateOf<BudgetCommand.Parsed?>(null) }
@@ -81,6 +82,9 @@ internal fun AssistantChatScreen(
     }
 
     fun add(turn: ChatTurn) = save(turns + turn)
+
+    // 1.30.1: warm the connection and the model the moment the conversation opens, not on the first clip.
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { AssistantAi.warm(key) } }
 
     // The undo window counts down on the screen, so «باقي 8 ثواني» is true rather than decorative.
     LaunchedEffect(turns) {
@@ -98,6 +102,7 @@ internal fun AssistantChatScreen(
 
     fun handleClip(bytes: ByteArray, mime: String) {
         busy = true
+        busySince = System.currentTimeMillis()
         val last = data.txs.lastOrNull()?.c ?: Cur.USD
         scope.launch {
             val answer = withContext(Dispatchers.IO) {
@@ -110,21 +115,22 @@ internal fun AssistantChatScreen(
                 return@launch
             }
             heard = answer.transcript
-            when (val v = SaveGate.verdict(rows, data)) {
+            val withAccounts = SaveGate.withDefaults(rows, data)
+            when (val v = SaveGate.verdict(withAccounts, data)) {
                 is SaveGate.Verdict.Save -> {
-                    val txs = writeAll(rows)
+                    val txs = writeAll(withAccounts)
                     val next = data.copy(txs = data.txs + txs)
                     onChange(next)
                     add(
                         ChatTurn(
-                            "assistant", summary(rows, data), System.currentTimeMillis(), "saved",
+                            "assistant", summary(withAccounts, data), System.currentTimeMillis(), "saved",
                             ids = txs.map { it.id }, undoMs = SaveGate.UNDO_MS,
                         ),
                     )
                 }
                 is SaveGate.Verdict.Ask -> {
                     // It asks instead of guessing: the card for one movement, the list for several.
-                    pendingDrafts = rows
+                    pendingDrafts = withAccounts
                     pendingProblem = v.reason
                 }
             }
@@ -211,7 +217,13 @@ internal fun AssistantChatScreen(
                         save(turns.map { t -> if (t === turn) t.copy(kind = "undone", text = t.text + "\n" + UNDONE) else t })
                     }
                 }
-                if (busy) item { Label("لحظة…", D.OnVariant, 12.sp, modifier = Modifier.padding(vertical = 8.dp)) }
+                if (busy) {
+                    item {
+                        // 1.30.1: the wait is visible from the first second, with the seconds counting.
+                        Label("أفهم اللي قلته… " + ((now - busySince) / 1000L).coerceAtLeast(0L) + " ث", D.OnVariant, 12.sp,
+                            modifier = Modifier.padding(vertical = 8.dp).testTag("assistant-busy"))
+                    }
+                }
             }
 
             if (pendingDrafts.isNotEmpty()) {

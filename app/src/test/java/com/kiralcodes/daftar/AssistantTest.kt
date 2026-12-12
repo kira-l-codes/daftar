@@ -324,7 +324,6 @@ class AssistantTest {
         assertTrue(SaveGate.verdict(listOf(draft(amount = 0L)), l) is SaveGate.Verdict.Ask)
         assertTrue(SaveGate.verdict(listOf(draft(conf = 0.6)), l) is SaveGate.Verdict.Ask)
         assertTrue(SaveGate.verdict(listOf(draft(cat = "")), l) is SaveGate.Verdict.Ask)
-        assertTrue(SaveGate.verdict(listOf(draft(from = "nope")), l) is SaveGate.Verdict.Ask)
         // «صرفت ألف دولار» read as 20: the words and the figure disagree, so it never saves silently.
         assertTrue(SaveGate.verdict(listOf(draft(amount = 2000L, text = "صرفت ألف دولار")), l) is SaveGate.Verdict.Ask)
     }
@@ -411,6 +410,21 @@ class AssistantTest {
         assertEquals(Cur.USD, p.budget.c)
         assertNull(BudgetCommand.read("حطّ ميزانية 300 دولار", l) { "x" })
         assertNull(BudgetCommand.read("صرفت 20 دولار عالبنزين", l) { "x" })
+    }
+
+    @Test fun aSentenceWithNoAccountSavesIntoTheDefaultAccount() {
+        // Kira: «صرفت اليوم خمسين دولار على مطعم» names no account, and that is not a question.
+        val l = ledger(tx("t1", 100L, "2026-12-01"))
+        val bare = draft(amount = 5000L, from = "")
+        assertTrue(SaveGate.verdict(listOf(bare), l) is SaveGate.Verdict.Save)
+        assertEquals("a1", SaveGate.withDefaults(listOf(bare), l).single().fromAcc)
+        assertEquals("a1", SaveGate.defaultAccount(l))
+    }
+
+    @Test fun theLastAccountUsedIsTheDefaultOne() {
+        val l = ledger(tx("t1", 100L, "2026-12-01").copy(acc = "a2"))
+        assertEquals("a2", SaveGate.defaultAccount(l))
+        assertEquals("a2", SaveGate.withDefaults(listOf(draft(from = "")), l).single().fromAcc)
     }
 
     // ---- where the pill belongs ----

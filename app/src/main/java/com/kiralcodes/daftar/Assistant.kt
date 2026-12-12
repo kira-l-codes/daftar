@@ -336,7 +336,11 @@ internal fun AssistantHost(
                         }
                     },
             ) {
-                AssistantPill(onClick = { open = true })
+                AssistantPill(onClick = {
+                    // 1.30.1: start the warm-up on the tap, so the first clip does not pay for the handshake.
+                    scope.launch { withContext(Dispatchers.IO) { AssistantAi.warm(key) } }
+                    open = true
+                })
             }
         }
 
