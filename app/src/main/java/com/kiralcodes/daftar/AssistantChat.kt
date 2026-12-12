@@ -61,6 +61,10 @@ internal fun AssistantChatScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val recorder = remember { ClipRecorder(context) }
+    // 1.30.4: the phone's own recogniser first, so the clip never leaves the device.
+    var speechBroken by remember { mutableStateOf(false) }
+    var listening by remember { mutableStateOf(false) }
+    val speech = remember { DeviceSpeech(context) }
     var turns by remember { mutableStateOf(ChatLogic.fromJson(Store.chatLog(context))) }
     var typed by remember { mutableStateOf("") }
     var recording by remember { mutableStateOf(false) }
@@ -98,6 +102,40 @@ internal fun AssistantChatScreen(
     fun writeAll(rows: List<VoiceDraft>): List<Tx> {
         val time = "%02d:%02d".format(LocalTime.now().hour, LocalTime.now().minute)
         return MovementRows.txs(rows, newId, time)
+    }
+
+    /** 1.30.4: the sentence the phone wrote down, sent as text and nothing else. */
+    fun handleText(sentence: String) {
+        busy = true
+        busySince = System.currentTimeMillis()
+        val last = data.txs.lastOrNull()?.c ?: Cur.USD
+        scope.launch {
+            val answer = withContext(Dispatchers.IO) {
+                AssistantAi.askText(sentence, data.cats, key, LocalDate.now(), last, data.accounts)
+            }
+            busy = false
+            val rows = answer.drafts
+            if (rows.isEmpty()) {
+                add(ChatTurn("assistant", answer.problem, System.currentTimeMillis(), "unknown"))
+                return@launch
+            }
+            heard = if (answer.transcript.isNotBlank()) answer.transcript else sentence
+            val withAccounts = SaveGate.withDefaults(rows, data)
+            when (val v = SaveGate.verdict(withAccounts, data)) {
+                is SaveGate.Verdict.Save -> {
+                    val txs = writeAll(withAccounts)
+                    val next = data.copy(txs = data.txs + txs)
+                    onChange(next)
+                    add(
+                        ChatTurn(
+                            "assistant", summary(withAccounts, data), System.currentTimeMillis(), "saved",
+                            ids = txs.map { it.id }, undoMs = SaveGate.UNDO_MS,
+                        ),
+                    )
+                }
+                is SaveGate.Verdict.Ask -> { pendingDrafts = withAccounts; pendingProblem = v.reason }
+            }
+        }
     }
 
     fun handleClip(bytes: ByteArray, mime: String) {
@@ -179,6 +217,15 @@ internal fun AssistantChatScreen(
             return
         }
         handleClip(clip.first, clip.second)
+    }
+
+    // Set after the handlers exist, and again on every recomposition, so they always see the current ledger.
+    speech.onText = { text -> listening = false; handleText(text) }
+    speech.onFail = { listening = false; speechBroken = true; startRecording() }
+
+    // A listening state that never answers must not leave the mic button stuck.
+    LaunchedEffect(listening) {
+        if (listening) { delay(12_000); if (listening) { speech.cancel(); listening = false; speechBroken = true } }
     }
 
     LaunchedEffect(recording) {
@@ -274,9 +321,21 @@ internal fun AssistantChatScreen(
                     )
                 }
                 Composer(
-                    typed = typed, recording = recording, elapsed = elapsed,
+                    typed = typed, recording = recording || listening, elapsed = elapsed,
                     onType = { typed = it }, onSend = { ask(typed); typed = "" },
-                    onMic = { if (recording) stopRecording() else startRecording() },
+                    onMic = {
+                        // The device recogniser when this phone has one, the clip recorder otherwise.
+                        if (listening) {
+                            speech.stop()
+                        } else if (recording) {
+                            stopRecording()
+                        } else if (!speechBroken && DeviceSpeech.available(context)) {
+                            listening = true
+                            speech.start()
+                        } else {
+                            startRecording()
+                        }
+                    },
                 )
             }
         }

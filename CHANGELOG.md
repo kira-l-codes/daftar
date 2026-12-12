@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.30.4 (2026-12-12)
+
+- Fix: the wait. The clip no longer goes to Google at all: the phone writes the sentence down with its own recogniser, and only that short text is sent, which is a few hundred bytes instead of twenty thousand and comes back in about a second. The transcript on the screen is the phone's own.
+- If the phone has no Arabic recogniser, or it fails or hears nothing, the assistant falls back to sending the clip exactly as before, so nothing breaks on a device without the service.
+- The hedge, the second model and the minute ceiling are unchanged, and so are the exceptions, the undo and the answers from his own figures.
+- Nothing else changes: the conversation, the saved card, «تراجع», the budget card and the list.
+
 ## 1.30.3 (2026-12-12)
 
 - Fix: the app could crash when the second call of the race was cancelled. The pool thread that was interrupted threw InterruptedException with nothing catching it, and that killed the process. A cancelled attempt is now a normal, silent outcome: the interrupt is caught, the flag restored, nothing is logged as a crash and no error is shown, and the answer that won is untouched.

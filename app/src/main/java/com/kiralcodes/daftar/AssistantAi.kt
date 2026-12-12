@@ -148,6 +148,38 @@ internal object AssistantAi {
         }
     }
 
+    /**
+     * 1.30.4: the movements of a sentence the phone transcribed. Raced exactly like the audio path, so a slow model still
+     * gets a second call and the whole thing is still capped at [HARD_MS].
+     */
+    fun askText(
+        sentence: String, cats: List<Category>, key: String, today: LocalDate, fallbackCur: Cur,
+        accounts: List<Account> = emptyList(),
+        hedgeMs: Long = HEDGE_MS, hardMs: Long = HARD_MS,
+        models: List<String> = listOf(MODEL, MODEL, FALLBACK_MODEL),
+    ): Answer {
+        if (key.isBlank()) return Answer(problem = NO_KEY)
+        if (sentence.isBlank()) return Answer(problem = UNCLEAR)
+        val names = ArrayList<String>()
+        for (k in listOf(TxKind.EXPENSE, TxKind.INCOME)) {
+            Cats.tree(k, cats).forEach { t ->
+                if (!t.top.hide) names.add(t.top.name)
+                t.subs.forEach { s -> if (!s.hide) names.add(s.name) }
+            }
+        }
+        val payload = bodyText(sentence, names, accounts.map { it.name }, today)
+        val live = java.util.Collections.synchronizedList(ArrayList<HttpURLConnection>())
+        return try {
+            Race.first(models, hedgeMs, hardMs) { model ->
+                askWithBody(payload, model, key, cats, accounts, today, fallbackCur, live).let { a ->
+                    if (a.transcript.isBlank() && a.drafts.isNotEmpty()) a.copy(transcript = sentence) else a
+                }
+            }
+        } finally {
+            live.forEach { c -> runCatching { c.disconnect() } }
+        }
+    }
+
     /** The phrased answer, or null when the call fails and the caller falls back to a sentence it builds itself. */
     fun phrase(
         question: String, total: Long, cur: Cur, count: Int, what: String, period: String, key: String,
@@ -183,6 +215,43 @@ internal object AssistantAi {
                 runCatching { conn.disconnect() }
             }
         }.getOrNull()
+    }
+
+    /**
+     * 1.30.4: the prompt for a sentence the phone already wrote down. Same answer as the audio prompt, but the words
+     * arrive as text, so the request is a few hundred bytes instead of twenty thousand and comes back in about a second.
+     */
+    fun promptText(sentence: String, cats: List<String>, accounts: List<String> = emptyList(), today: LocalDate = LocalDate.now()): String = buildString {
+        append("اليوم هو ").append(today.toString()).append(".\n")
+        append("هذه جملة قالها مستخدم تطبيق مصاريف عربي، مكتوبة كما سمعها الهاتف: «").append(sentence.trim()).append("»\n")
+        append("حوّلها إلى كائن JSON واحد فقط بلا أي نص خارجه بهذه المفاتيح: ")
+        append("transcript (الجملة كما هي)، confidence (رقم بين 0 و 1)، ")
+        append("movements (مصفوفة، عنصر واحد لكل حركة ذكرتها الجملة، بالترتيب).\n")
+        append("كل عنصر في movements بهذه المفاتيح: ")
+        append("kind (\"expense\" أو \"income\" أو \"transfer\")، ")
+        append("amount (رقم بلا فواصل)، currency (\"USD\" أو \"LBP\")، ")
+        append("category (اسم واحد من هذه الفئات حرفياً: ").append(cats.joinToString("، "))
+        append("، أو \"\" إذا لم تعرف أو إذا كانت الحركة تحويلاً)، ")
+        append("from (اسم الحساب المُحوَّل منه، أو \"\" لغير التحويل)، to (اسم الحساب المُحوَّل إليه، أو \"\" لغير التحويل)، ")
+        append("date (\"YYYY-MM-DD\"، ويوم اليوم إذا لم يُذكر)، text (كلمات هذه الحركة وحدها)، ")
+        append("confidence (رقم بين 0 و 1 لهذه الحركة).\n")
+        if (accounts.isNotEmpty()) append("حسابات المستخدم: ").append(accounts.joinToString("، ")).append(".\n")
+        append("التحويل بين حسابين لا يحمل فئة أبداً: اترك category فارغة واملأ from و to.\n")
+        append("إذا لم تكن واثقاً من مبلغ حركة اجعل amount صفراً و confidence صفراً لها.")
+    }
+
+    /** The text request body: the sentence, the categories and the accounts. No audio, ever. */
+    fun bodyText(
+        sentence: String, cats: List<String>, accounts: List<String> = emptyList(), today: LocalDate = LocalDate.now(),
+    ): String {
+        val text = JSONObject().put("text", promptText(sentence, cats, accounts, today))
+        val content = JSONObject().put("parts", org.json.JSONArray().put(text))
+        val generation = JSONObject()
+            .put("temperature", 0.0)
+            .put("responseMimeType", "application/json")
+            .put("responseSchema", schema())
+            .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal"))
+        return JSONObject().put("contents", org.json.JSONArray().put(content)).put("generationConfig", generation).toString()
     }
 
     /** The Gemini schema that forces the answer into those keys: a transcript, a confidence, and a list. */
@@ -438,6 +507,20 @@ internal object AssistantAi {
         }
         val accountNames = accounts.map { it.name }
         val base64 = android.util.Base64.encodeToString(audio, android.util.Base64.NO_WRAP)
+        return postBody(body(base64, mime, names, accountNames, today), model, key, cats, accounts, today, fallbackCur, live, connectMs, readMs)
+    }
+
+    /** One POST of an already-built body, parsed into an [Answer]. Shared by the audio path and the text path. */
+    private fun askWithBody(
+        payload: String, model: String, key: String, cats: List<Category>, accounts: List<Account>,
+        today: LocalDate, fallbackCur: Cur, live: MutableList<HttpURLConnection>?,
+    ): Answer = postBody(payload, model, key, cats, accounts, today, fallbackCur, live, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
+
+    private fun postBody(
+        payload: String, model: String, key: String, cats: List<Category>, accounts: List<Account>,
+        today: LocalDate, fallbackCur: Cur, live: MutableList<HttpURLConnection>?,
+        connectMs: Int, readMs: Int,
+    ): Answer {
         val conn = runCatching {
             (URL(ENDPOINT + model + ":generateContent?key=" + key).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -448,7 +531,7 @@ internal object AssistantAi {
             }.also { c -> live?.add(c) }
         }.getOrNull() ?: return Answer(problem = OFFLINE)
         return try {
-            conn.outputStream.use { out -> out.write(body(base64, mime, names, accountNames, today).toByteArray(Charsets.UTF_8)) }
+            conn.outputStream.use { out -> out.write(payload.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             if (code !in 200..299) {
                 return Answer(problem = when (code) { 400, 401, 403 -> BAD_KEY; 404 -> MODEL_GONE; 429 -> QUOTA; else -> BAD_ANSWER })

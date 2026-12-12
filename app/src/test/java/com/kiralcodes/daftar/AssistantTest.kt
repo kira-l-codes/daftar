@@ -473,6 +473,28 @@ class AssistantTest {
         assertTrue(result.drafts.isEmpty())
     }
 
+    // ---- 1.30.4: the sentence goes as text, and the clip never leaves the phone ----
+
+    @Test fun theTextRequestCarriesTheSentenceAndNoAudio() {
+        val body = AssistantAi.bodyText("صرفت عشرين دولار عالبنزين", listOf("بنزين"), listOf("كاش"), day)
+        assertTrue(body.contains("صرفت عشرين دولار عالبنزين"))
+        assertTrue(body.contains("بنزين"))
+        assertTrue(body.contains("movements"))
+        assertFalse(body.contains("inline_data"))
+        assertFalse(body.contains("audio/mp4"))
+    }
+
+    @Test fun theTextRequestIsSmallEnoughToBeFast() {
+        val body = AssistantAi.bodyText("صرفت عشرين دولار عالبنزين", listOf("بنزين", "طعام وشراب"), listOf("كاش", "واش"), day)
+        // The audio request carried about twenty thousand bytes of base64 for a three-second clip.
+        assertTrue(body.length < 4_000)
+    }
+
+    @Test fun theAudioPathIsStillThereForPhonesWithoutARecogniser() {
+        val body = AssistantAi.body("QUJD", "audio/mp4", listOf("بنزين"))
+        assertTrue(body.contains("inline_data"))
+    }
+
     // ---- where the pill belongs ----
 
     @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {
