@@ -56,11 +56,20 @@ internal object AssistantAi {
     const val NO_AMOUNT = "Google سمع الجملة بس ما لقى فيها مبلغاً. جرّب تقول المبلغ."
     const val LOW_CONF = "Google ما كان واثقاً من الجملة. جرّب تحكيها أوضح."
 
-    /** What came back: the draft when there is one, and the sentence to show when there is not. */
-    data class Answer(val draft: VoiceDraft? = null, val problem: String = "")
+    /**
+     * What came back: the movements the clip held, in the order they were said, and the sentence to show when there are
+     * none. 1.29.0: one recording can hold several movements, so [drafts] is the list and [draft] is the single one.
+     */
+    data class Answer(
+        val draft: VoiceDraft? = null, val drafts: List<VoiceDraft> = emptyList(),
+        val transcript: String = "", val problem: String = "",
+    )
 
     /** The reading of one answer, with the reason when it was refused. */
-    data class Read(val draft: VoiceDraft?, val reason: String = "")
+    data class Read(
+        val draft: VoiceDraft?, val reason: String = "", val drafts: List<VoiceDraft> = emptyList(),
+        val transcript: String = "",
+    )
 
     /** The one thing the assistant cannot do without. */
     fun canRecord(key: String): Boolean = key.isNotBlank()
@@ -72,35 +81,63 @@ internal object AssistantAi {
     const val CAP_MS = 20_000L
     fun capped(ms: Long): Boolean = ms >= CAP_MS
 
-    /** The prompt: the sentence is in the audio, the categories are here, the answer is one JSON object. */
-    fun prompt(cats: List<String>, today: LocalDate = LocalDate.now()): String = buildString {
+    /**
+     * The prompt: the sentence is in the audio, the categories and the accounts are here, and the answer is one JSON
+     * object holding the transcript and a list of movements. 1.29.0: one clip can hold several movements, and one of
+     * them can be a transfer between the user's own accounts.
+     */
+    fun prompt(cats: List<String>, accounts: List<String> = emptyList(), today: LocalDate = LocalDate.now()): String = buildString {
         append("اليوم هو ").append(today.toString()).append(".\n")
-        append("استمع إلى المقطع الصوتي، وهو مستخدم لتطبيق مصاريف عربي يحكي حركة مالية.\n")
+        append("استمع إلى المقطع الصوتي، وهو مستخدم لتطبيق مصاريف عربي يحكي حركة مالية أو أكثر.\n")
         append("أعد كائن JSON واحداً فقط بلا أي نص خارجه بهذه المفاتيح: ")
-        append("transcript (ما سمعته حرفياً)، amount (رقم بلا فواصل، أو 0 إذا لم تسمع مبلغاً)، ")
-        append("currency (\"USD\" أو \"LBP\")، category (اسم واحد من هذه الفئات حرفياً: ")
-        append(cats.joinToString("، ")).append("، أو \"\" إذا لم تعرف)، ")
-        append("kind (\"expense\" أو \"income\")، date (\"YYYY-MM-DD\"، ويوم اليوم إذا لم يُذكر)، ")
-        append("confidence (رقم بين 0 و 1)، note (كلمات لم تفهمها أو \"\").\n")
-        append("إذا لم تكن واثقاً من المبلغ اجعله 0 و confidence صفراً.")
+        append("transcript (كل ما سمعته حرفياً)، confidence (رقم بين 0 و 1)، ")
+        append("movements (مصفوفة، عنصر واحد لكل حركة ذكرها، بالترتيب).\n")
+        append("كل عنصر في movements بهذه المفاتيح: ")
+        append("kind (\"expense\" أو \"income\" أو \"transfer\")، ")
+        append("amount (رقم بلا فواصل)، currency (\"USD\" أو \"LBP\")، ")
+        append("category (اسم واحد من هذه الفئات حرفياً: ").append(cats.joinToString("، "))
+        append("، أو \"\" إذا لم تعرف أو إذا كانت الحركة تحويلاً)، ")
+        append("from (اسم الحساب المُحوَّل منه، أو \"\" لغير التحويل)، to (اسم الحساب المُحوَّل إليه، أو \"\" لغير التحويل)، ")
+        append("date (\"YYYY-MM-DD\"، ويوم اليوم إذا لم يُذكر)، text (كلمات هذه الحركة وحدها)، ")
+        append("confidence (رقم بين 0 و 1 لهذه الحركة).\n")
+        if (accounts.isNotEmpty()) append("حسابات المستخدم: ").append(accounts.joinToString("، ")).append(".\n")
+        append("التحويل بين حسابين لا يحمل فئة أبداً: اترك category فارغة واملأ from و to.\n")
+        append("إذا كان المقطع يحمل حركة واحدة فضعها وحدها في المصفوفة.\n")
+        append("إذا لم تكن واثقاً من مبلغ حركة اجعل amount صفراً و confidence صفراً لها.")
     }
 
-    /** The Gemini schema that forces the answer into those keys. */
+    /** The Gemini schema that forces the answer into those keys: a transcript, a confidence, and a list. */
     fun schema(): JSONObject {
         fun str() = JSONObject().put("type", "STRING")
         fun num() = JSONObject().put("type", "NUMBER")
-        val props = JSONObject()
-            .put("transcript", str()).put("amount", num()).put("currency", str()).put("category", str())
-            .put("kind", str()).put("date", str()).put("confidence", num()).put("note", str())
+        val movement = JSONObject()
+            .put("type", "OBJECT")
+            .put(
+                "properties", JSONObject()
+                    .put("kind", str()).put("amount", num()).put("currency", str()).put("category", str())
+                    .put("from", str()).put("to", str()).put("date", str()).put("text", str()).put("confidence", num()),
+            )
+            .put(
+                "required", org.json.JSONArray(
+                    listOf("kind", "amount", "currency", "category", "from", "to", "date", "text", "confidence"),
+                ),
+            )
         return JSONObject()
             .put("type", "OBJECT")
-            .put("properties", props)
-            .put("required", org.json.JSONArray(listOf("transcript", "amount", "currency", "category", "kind", "date", "confidence")))
+            .put(
+                "properties", JSONObject()
+                    .put("transcript", str()).put("confidence", num())
+                    .put("movements", JSONObject().put("type", "ARRAY").put("items", movement)),
+            )
+            .put("required", org.json.JSONArray(listOf("transcript", "confidence", "movements")))
     }
 
     /** The request body: the prompt, the audio inline, and the schema. */
-    fun body(audioBase64: String, mime: String, cats: List<String>, today: LocalDate = LocalDate.now()): String {
-        val text = JSONObject().put("text", prompt(cats, today))
+    fun body(
+        audioBase64: String, mime: String, cats: List<String>, accounts: List<String> = emptyList(),
+        today: LocalDate = LocalDate.now(),
+    ): String {
+        val text = JSONObject().put("text", prompt(cats, accounts, today))
         val audio = JSONObject().put("inline_data", JSONObject().put("mime_type", mime).put("data", audioBase64))
         val content = JSONObject().put("parts", org.json.JSONArray().put(text).put(audio))
         val generation = JSONObject()
@@ -114,36 +151,83 @@ internal object AssistantAi {
     }
 
     /**
-     * The model's answer as a draft, or the reason it was refused: not JSON, no amount, or a confidence below
-     * [MIN_CONFIDENCE]. A day the model invents is ignored: anything further than [MAX_DAY_DRIFT] days from today becomes
-     * today, because the model has no clock and used to answer with 2023.
+     * 1.29.0: the whole answer as a list of movements, with the reason when there is nothing to show: not JSON, no
+     * amount in any movement, or a confidence below [MIN_CONFIDENCE] on every one of them. A movement that carries no
+     * usable amount or a low confidence is dropped rather than guessed, and the rest are kept.
+     *
+     * The reader takes both shapes: the list under "movements", and a single movement written as one flat object, which
+     * is what 1.28.x asked for and what an older answer may still be. A day the model invents is ignored: anything
+     * further than [MAX_DAY_DRIFT] days from today becomes today, because the model has no clock.
      */
-    fun readDetailed(answer: String, cats: List<Category>, today: LocalDate, fallbackCur: Cur): Read {
+    fun readMovements(
+        answer: String, cats: List<Category>, accounts: List<Account>, today: LocalDate, fallbackCur: Cur,
+    ): Read {
         val json = jsonOf(answer) ?: return Read(null, NO_JSON)
-        val amount = json.optDouble("amount", 0.0)
-        if (amount <= 0.0) return Read(null, NO_AMOUNT)
-        val confidence = json.optDouble("confidence", 0.0)
-        if (confidence < MIN_CONFIDENCE) return Read(null, LOW_CONF)
-        val cur = when (json.optString("currency").uppercase()) {
+        val transcript = json.optString("transcript").trim()
+        val arr = json.optJSONArray("movements")
+        val items = if (arr != null) (0 until arr.length()).mapNotNull { arr.optJSONObject(it) } else listOf(json)
+        val drafts = items.mapNotNull { draftOf(it, cats, accounts, today, fallbackCur, transcript) }
+        if (drafts.isEmpty()) {
+            val reason = when {
+                items.any { it.optDouble("amount", 0.0) > 0.0 } -> LOW_CONF
+                else -> NO_AMOUNT
+            }
+            return Read(null, reason, emptyList(), transcript)
+        }
+        return Read(drafts.firstOrNull(), "", drafts, transcript)
+    }
+
+    /** One movement of the answer, or null when it cannot be trusted. */
+    private fun draftOf(
+        o: JSONObject, cats: List<Category>, accounts: List<Account>, today: LocalDate, fallbackCur: Cur,
+        transcript: String,
+    ): VoiceDraft? {
+        val amount = o.optDouble("amount", 0.0)
+        if (amount <= 0.0) return null
+        if (o.optDouble("confidence", 0.0) < MIN_CONFIDENCE) return null
+        val cur = when (o.optString("currency").uppercase()) {
             "USD", "$" -> Cur.USD
             "LBP", "L.L", "LL" -> Cur.LBP
             else -> fallbackCur
         }
-        val kind = if (json.optString("kind").equals("income", true)) TxKind.INCOME else TxKind.EXPENSE
-        val said = runCatching { LocalDate.parse(json.optString("date").trim()) }.getOrNull()
+        val kind = when (o.optString("kind").lowercase()) {
+            "income" -> TxKind.INCOME
+            "transfer" -> TxKind.TRANSFER
+            else -> TxKind.EXPENSE
+        }
+        val said = runCatching { LocalDate.parse(o.optString("date").trim()) }.getOrNull()
         val date = if (said != null && kotlin.math.abs(said.toEpochDay() - today.toEpochDay()) <= MAX_DAY_DRIFT) said else today
-        return Read(
-            VoiceDraft(
-                text = json.optString("transcript").trim(),
-                amount = Voice.toMinor(java.math.BigDecimal.valueOf(amount), cur),
-                cur = cur, kind = kind,
-                cat = VoiceAi.categoryId(json.optString("category"), cats, kind),
-                date = date,
-                note = json.optString("note").trim().take(60),
-                heardAmount = true, heardCurrency = true, heardKind = true, heardDate = true,
-            ),
+        val mine = o.optString("text").trim().ifBlank { transcript }
+        // A transfer never carries a category: it moves money between two of the user's own accounts.
+        val from = if (kind == TxKind.TRANSFER) accountId(o.optString("from"), accounts) else ""
+        val to = if (kind == TxKind.TRANSFER) accountId(o.optString("to"), accounts) else ""
+        return VoiceDraft(
+            text = mine,
+            amount = Voice.toMinor(java.math.BigDecimal.valueOf(amount), cur) ?: return null,
+            cur = cur, kind = kind,
+            cat = if (kind == TxKind.TRANSFER) "" else VoiceAi.categoryId(o.optString("category"), cats, kind),
+            date = date,
+            note = o.optString("note").trim().take(60),
+            heardAmount = true, heardCurrency = true, heardKind = true, heardDate = true,
+            fromAcc = from, toAcc = to,
         )
     }
+
+    /** The user's own account whose name matches, by the same loose matching the categories use. */
+    fun accountId(name: String, accounts: List<Account>): String {
+        val wanted = Voice.norm(name)
+        if (wanted.isEmpty()) return ""
+        return accounts.firstOrNull { Voice.norm(it.name) == wanted }?.id
+            ?: accounts.firstOrNull { Voice.norm(it.name).contains(wanted) || wanted.contains(Voice.norm(it.name)) }?.id
+            ?: ""
+    }
+
+    /**
+     * The model's answer as one draft, or the reason it was refused. Kept for the single-movement card and its tests;
+     * a list answer gives its first movement.
+     */
+    fun readDetailed(answer: String, cats: List<Category>, today: LocalDate, fallbackCur: Cur): Read =
+        readMovements(answer, cats, emptyList(), today, fallbackCur)
 
     /**
      * Which sentence a thrown request earns. A timeout means the request left the phone and Google was late; a refused
@@ -216,6 +300,7 @@ internal object AssistantAi {
      */
     fun ask(
         audio: ByteArray, mime: String, cats: List<Category>, key: String, today: LocalDate, fallbackCur: Cur,
+        accounts: List<Account> = emptyList(),
         connectMs: Int = CONNECT_TIMEOUT_MS, readMs: Int = READ_TIMEOUT_MS,
     ): Answer {
         if (!canRecord(key)) return Answer(problem = NO_KEY)
@@ -226,6 +311,7 @@ internal object AssistantAi {
                 t.subs.forEach { s -> if (!s.hide) names.add(s.name) }
             }
         }
+        val accountNames = accounts.map { it.name }
         val base64 = android.util.Base64.encodeToString(audio, android.util.Base64.NO_WRAP)
         val conn = runCatching {
             (URL(ENDPOINT + MODEL + ":generateContent?key=" + key).openConnection() as HttpURLConnection).apply {
@@ -237,7 +323,7 @@ internal object AssistantAi {
             }
         }.getOrNull() ?: return Answer(problem = OFFLINE)
         return try {
-            conn.outputStream.use { out -> out.write(body(base64, mime, names, today).toByteArray(Charsets.UTF_8)) }
+            conn.outputStream.use { out -> out.write(body(base64, mime, names, accountNames, today).toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             if (code !in 200..299) {
                 return Answer(problem = when (code) { 400, 401, 403 -> BAD_KEY; 404 -> MODEL_GONE; 429 -> QUOTA; else -> BAD_ANSWER })
@@ -258,8 +344,15 @@ internal object AssistantAi {
                 val finish = candidate?.optString("finishReason").orEmpty()
                 return Answer(problem = if (blocked.isNotEmpty() || finish.equals("SAFETY", true)) BLOCKED else UNCLEAR)
             }
-            val r = readDetailed(answer, cats, today, fallbackCur)
-            if (r.draft == null) Answer(problem = r.reason) else Answer(draft = r.draft)
+            val r = readMovements(answer, cats, accounts, today, fallbackCur)
+            if (r.drafts.isEmpty()) {
+                Answer(problem = r.reason)
+            } else {
+                Answer(
+                    draft = r.drafts.firstOrNull().takeIf { r.drafts.size == 1 },
+                    drafts = r.drafts, transcript = r.transcript,
+                )
+            }
         } catch (e: Exception) {
             Answer(problem = failureOf(e))
         } finally {

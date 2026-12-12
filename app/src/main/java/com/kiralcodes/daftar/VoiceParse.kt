@@ -23,9 +23,15 @@ data class VoiceDraft(
     val heardCurrency: Boolean = false,
     val heardKind: Boolean = false,
     val heardDate: Boolean = false,
+    /** 1.29.0: a transfer carries two accounts instead of a category. Empty on an expense or an income. */
+    val fromAcc: String = "",
+    val toAcc: String = "",
 ) {
     /** True when the sentence carried a usable amount, which is the only thing the card cannot fill in for the user. */
     val ready: Boolean get() = heardAmount && amount > 0L
+
+    /** A movement between two of the user's own accounts: no category, a source and a destination. */
+    val isTransfer: Boolean get() = kind == TxKind.TRANSFER
 }
 
 /**

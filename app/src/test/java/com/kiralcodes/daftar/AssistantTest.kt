@@ -2,6 +2,7 @@ package com.kiralcodes.daftar
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -196,6 +197,113 @@ class AssistantTest {
         assertTrue(Bubble.REST_ALPHA < 1f)
         assertTrue(Bubble.REST_ALPHA >= 0.6f)
         assertTrue(Bubble.BOTTOM_KEEP.value > 0f)
+    }
+
+    // ---- 1.29.0: one clip, several movements, and transfers ----
+
+    private val accounts = listOf(Account("a1", "كاش"), Account("a2", "واش"), Account("a3", "بنك"))
+
+    private fun mv(
+        kind: String = "expense", amount: Double = 20.0, currency: String = "USD", category: String = "بنزين",
+        from: String = "", to: String = "", date: String = "2026-12-11", text: String = "صرفت عشرين دولار عالبنزين",
+        confidence: Double = 0.9,
+    ) = """{"kind":"$kind","amount":$amount,"currency":"$currency","category":"$category","from":"$from","to":"$to","date":"$date","text":"$text","confidence":$confidence}"""
+
+    private fun listAnswer(vararg items: String, transcript: String = "صرفت عشرين دولار عالبنزين ورجعت قبضت ألف دولار راتب") =
+        """{"transcript":"$transcript","confidence":0.9,"movements":[${items.joinToString(",")}]}"""
+
+    @Test fun severalMovementsComeBackAsAList() {
+        val r = AssistantAi.readMovements(
+            listAnswer(
+                mv(),
+                mv(kind = "income", amount = 1000.0, category = "راتب", text = "ورجعت قبضت ألف دولار راتب"),
+            ),
+            cats, accounts, day, Cur.USD,
+        )
+        assertEquals(2, r.drafts.size)
+        assertEquals(TxKind.EXPENSE, r.drafts[0].kind)
+        assertEquals(2000L, r.drafts[0].amount)
+        assertEquals(TxKind.INCOME, r.drafts[1].kind)
+        assertEquals(100000L, r.drafts[1].amount)
+    }
+
+    @Test fun aTransferCarriesTwoAccountsAndNeverACategory() {
+        val r = AssistantAi.readMovements(
+            listAnswer(mv(kind = "transfer", amount = 100.0, category = "بنزين", from = "كاش", to = "واش", text = "حوّلت 100 دولار من كاش لواش")),
+            cats, accounts, day, Cur.USD,
+        )
+        val t = r.drafts.single()
+        assertEquals(TxKind.TRANSFER, t.kind)
+        assertTrue(t.isTransfer)
+        assertEquals("", t.cat)
+        assertEquals("a1", t.fromAcc)
+        assertEquals("a2", t.toAcc)
+    }
+
+    @Test fun aMovementWithNoAmountIsDroppedAndTheRestAreKept() {
+        val r = AssistantAi.readMovements(listAnswer(mv(), mv(amount = 0.0)), cats, accounts, day, Cur.USD)
+        assertEquals(1, r.drafts.size)
+        assertEquals(2000L, r.drafts.single().amount)
+    }
+
+    @Test fun aListWithNothingUsableSaysWhy() {
+        assertEquals(AssistantAi.NO_AMOUNT, AssistantAi.readMovements(listAnswer(mv(amount = 0.0)), cats, accounts, day, Cur.USD).reason)
+        assertEquals(AssistantAi.LOW_CONF, AssistantAi.readMovements(listAnswer(mv(confidence = 0.2)), cats, accounts, day, Cur.USD).reason)
+        assertEquals(AssistantAi.NO_JSON, AssistantAi.readMovements("ما سمعت شي", cats, accounts, day, Cur.USD).reason)
+    }
+
+    @Test fun theOldFlatAnswerStillReads() {
+        // 1.28.x asked for one flat object; an answer in that shape is one movement.
+        val r = AssistantAi.readMovements(answer(), cats, accounts, day, Cur.USD)
+        assertEquals(1, r.drafts.size)
+        assertEquals(2000L, r.drafts.single().amount)
+    }
+
+    @Test fun theSchemaAsksForAListOfMovements() {
+        val schema = AssistantAi.schema()
+        val names = (0 until schema.getJSONArray("required").length()).map { schema.getJSONArray("required").getString(it) }
+        assertEquals(listOf("transcript", "confidence", "movements"), names)
+        val item = schema.getJSONObject("properties").getJSONObject("movements").getJSONObject("items")
+        val mvNames = (0 until item.getJSONArray("required").length()).map { item.getJSONArray("required").getString(it) }
+        assertTrue(mvNames.contains("kind") && mvNames.contains("from") && mvNames.contains("to") && mvNames.contains("text"))
+    }
+
+    @Test fun thePromptNamesTheAccountsAndKeepsTransfersCategoryFree() {
+        val p = AssistantAi.prompt(listOf("بنزين"), listOf("كاش", "واش"), day)
+        assertTrue(p.contains("كاش") && p.contains("واش"))
+        assertTrue(p.contains("transfer"))
+        assertTrue(p.contains("movements"))
+    }
+
+    // ---- 1.29.0: the rows of the list become the movements that get saved ----
+
+    @Test fun eachRowBecomesOneMovementAndATransferKeepsItsTwoAccounts() {
+        val rows = listOf(
+            VoiceDraft("بنزين", 2000L, Cur.USD, TxKind.EXPENSE, "car.fuel", day, fromAcc = "a1"),
+            VoiceDraft("راتب", 100000L, Cur.USD, TxKind.INCOME, "salary", day, fromAcc = "a3"),
+            VoiceDraft("تحويل", 10000L, Cur.USD, TxKind.TRANSFER, "", day, fromAcc = "a1", toAcc = "a2"),
+        )
+        var n = 0
+        val txs = MovementRows.txs(rows, { "id" + (n++) }, "09:00")
+        assertEquals(3, txs.size)
+        assertEquals(TxKind.EXPENSE, txs[0].kind)
+        assertEquals("car.fuel", txs[0].cat)
+        assertEquals("a1", txs[0].acc)
+        assertEquals(TxKind.INCOME, txs[1].kind)
+        assertEquals(TxKind.TRANSFER, txs[2].kind)
+        assertEquals("a1", txs[2].acc)
+        assertEquals("a2", txs[2].to)
+        assertEquals("", txs[2].cat)
+        assertEquals("09:00", txs[2].tm)
+    }
+
+    @Test fun aRowThatCannotBeSavedIsCaughtBeforeTheWrite() {
+        val ok = VoiceDraft("بنزين", 2000L, Cur.USD, TxKind.EXPENSE, "c", day, fromAcc = "a1")
+        assertNull(MovementRows.broken(listOf(ok)))
+        assertNotNull(MovementRows.broken(listOf(ok.copy(amount = 0L))))
+        assertNotNull(MovementRows.broken(listOf(ok.copy(fromAcc = ""))))
+        val t = ok.copy(kind = TxKind.TRANSFER, fromAcc = "a1", toAcc = "a1")
+        assertNotNull(MovementRows.broken(listOf(t)))
     }
 
     // ---- where the pill belongs ----

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.29.0 (2026-12-12)
+
+- New: one recording can hold several movements. «صرفت 20 دولار عالبنزين ورجعت قبضت 1000 دولار راتب» comes back as two movements, not one, and each of them can be edited on its own before anything is saved.
+- New: transfers. «حوّلت 100 دولار من كاش لواش» becomes a transfer with a source account and a destination account, never an expense, and a transfer row never carries a category.
+- New: the answer is a list. The request now asks for the transcript, a confidence and an array of movements, each with its kind (expense / income / transfer), its amount, currency, category, two accounts, day and its own words. A movement with no usable amount or a confidence under 0.5 is dropped instead of guessed, and the rest are kept.
+- New: the sheet is the approved list: the transcript of the whole clip in one card, then one card per movement with its kind, its category or «من كاش إلى واش», its own words, the amount, the day and the account, a pencil on every row, and «حفظ الكل» which writes them all in one go. The amount check runs per row, and the overdraw question still comes before a save that would take an account under zero.
+- One movement is unchanged: a single-movement clip still opens the card it has always opened.
+- Nothing else changes: the lite model and its two-second answers, the auto-stop, «خلّصت», the pill that goes anywhere, and the failure lines.
+
 ## 1.28.4 (2026-12-12)
 
 - Fix: the clip was ending itself in the middle of a sentence. 1.28.3 stopped on a flat second and a half of quiet, and a breath or a pause to think is enough of those. Auto-stop is now a state machine with three guards: it must have heard at least 1.2 seconds of voice first, nothing can end in the first second, and the quiet has to last 2.5 seconds. A pause inside a sentence resets the quiet counter and the clip keeps recording.

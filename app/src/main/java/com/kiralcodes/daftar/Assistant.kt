@@ -235,6 +235,8 @@ internal fun AssistantHost(
     var thinkingMs by remember { mutableLongStateOf(0L) }
     var problem by remember { mutableStateOf("") }
     var draft by remember { mutableStateOf<VoiceDraft?>(null) }
+    var drafts by remember { mutableStateOf<List<VoiceDraft>>(emptyList()) }
+    var heard by remember { mutableStateOf("") }
     var denied by remember { mutableStateOf(false) }
 
     fun beginRecording() {
@@ -258,11 +260,16 @@ internal fun AssistantHost(
         thinking = true
         scope.launch {
             val answer = withContext(Dispatchers.IO) {
-                AssistantAi.ask(clip.first, clip.second, data.cats, key, java.time.LocalDate.now(), last)
+                AssistantAi.ask(clip.first, clip.second, data.cats, key, java.time.LocalDate.now(), last, data.accounts)
             }
             thinking = false
-            val got = answer.draft
-            if (got != null) { problem = ""; draft = got } else { problem = answer.problem }
+            val all = answer.drafts
+            when {
+                // One movement stays the card it has always been.
+                all.size == 1 -> { problem = ""; draft = all.first(); heard = answer.transcript }
+                all.size > 1 -> { problem = ""; drafts = all; heard = answer.transcript }
+                else -> problem = answer.problem
+            }
         }
     }
 
@@ -307,7 +314,7 @@ internal fun AssistantHost(
         var fy by remember { mutableFloatStateOf(Bubble.place(Store.bubbleY(context))) }
         var dragging by remember { mutableStateOf(false) }
 
-        if (!open && draft == null && !thinking) {
+        if (!open && draft == null && drafts.isEmpty() && !thinking) {
             Box(
                 Modifier
                     .offset(x = maxX * fx, y = maxY * fy)
@@ -333,7 +340,7 @@ internal fun AssistantHost(
             }
         }
 
-        if (open && draft == null && !thinking) {
+        if (open && draft == null && drafts.isEmpty() && !thinking) {
             AssistantSheet(
                 data = data, key = key, recording = recording, elapsed = elapsed, level = level,
                 problem = problem, denied = denied,
@@ -360,6 +367,15 @@ internal fun AssistantHost(
                     Label("التسجيل ينبعث إلى خدمة Google، وقد يستغرق حتى دقيقة.", D.OnVariant, 11.sp)
                 }
             }
+        }
+
+        if (drafts.size > 1) {
+            AssistantListCard(
+                data = data, drafts = drafts, newId = newId, transcript = heard,
+                onCancel = { drafts = emptyList(); open = false; problem = "" },
+                onSave = { next -> onChange(next); drafts = emptyList(); open = false; problem = "" },
+                onChangeData = onChange,
+            )
         }
 
         val d = draft
