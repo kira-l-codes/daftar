@@ -69,6 +69,7 @@ internal fun AssistantChatScreen(
     var busy by remember { mutableStateOf(false) }
     var pendingDrafts by remember { mutableStateOf<List<VoiceDraft>>(emptyList()) }
     var pendingProblem by remember { mutableStateOf("") }
+    var pendingBudget by remember { mutableStateOf<BudgetCommand.Parsed?>(null) }
     var heard by remember { mutableStateOf("") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val list = rememberLazyListState()
@@ -134,6 +135,8 @@ internal fun AssistantChatScreen(
         val q = question.trim()
         if (q.isEmpty()) return
         add(ChatTurn("user", q, System.currentTimeMillis()))
+        val command = BudgetCommand.read(q, data, newId)
+        if (command != null) { pendingBudget = command; return }
         val fact = Figures.read(q, data, LocalDate.now())
         if (fact == null) {
             add(ChatTurn("assistant", UNKNOWN, System.currentTimeMillis(), "unknown"))
@@ -232,6 +235,32 @@ internal fun AssistantChatScreen(
                     )
                 }
             } else {
+                val b = pendingBudget
+                if (b != null) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { pendingBudget = null },
+                        modifier = Modifier.testTag("assistant-budget-confirm"),
+                        title = { Text("ميزانية جديدة") },
+                        text = {
+                            Text(
+                                "الفئة: " + b.what + "\nالمبلغ: " + UiText.amount(b.budget.limit, b.budget.c) +
+                                    (if (b.budget.c == Cur.USD) " $" else " ل.ل") +
+                                    "\n\nما ينحفظ شي قبل ما تضغط تم.",
+                            )
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = {
+                                val next = data.copy(budgets = data.budgets + b.budget)
+                                onChange(next)
+                                pendingBudget = null
+                                add(ChatTurn("assistant", "انحفظت ميزانية " + b.what + ".", System.currentTimeMillis(), "text"))
+                            }) { Text("تم") }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(onClick = { pendingBudget = null }) { Text("إلغاء") }
+                        },
+                    )
+                }
                 Composer(
                     typed = typed, recording = recording, elapsed = elapsed,
                     onType = { typed = it }, onSend = { ask(typed); typed = "" },

@@ -401,6 +401,18 @@ class AssistantTest {
         assertTrue(text.contains("كاش"))
     }
 
+    @Test fun aBudgetCommandIsReadAndShownBeforeItIsStored() {
+        val fuel = listOf(Category("car.fuel", "بنزين", "", false, "fuel"))
+        val l = LedgerData(accounts = accounts, cats = fuel)
+        var n = 0
+        val p = BudgetCommand.read("حطّ ميزانية 300 دولار للبنزين", l) { "b" + (n++) }!!
+        assertEquals("car.fuel", p.budget.cat)
+        assertEquals(30000L, p.budget.limit)
+        assertEquals(Cur.USD, p.budget.c)
+        assertNull(BudgetCommand.read("حطّ ميزانية 300 دولار", l) { "x" })
+        assertNull(BudgetCommand.read("صرفت 20 دولار عالبنزين", l) { "x" })
+    }
+
     // ---- where the pill belongs ----
 
     @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {

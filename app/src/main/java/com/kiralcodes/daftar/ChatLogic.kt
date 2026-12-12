@@ -66,3 +66,29 @@ internal object ChatLogic {
     fun undoLeft(turn: ChatTurn, now: Long): Int =
         (((turn.at + turn.undoMs) - now).coerceAtLeast(0L) / 1000L).toInt()
 }
+
+/**
+ * 1.30.0: a command that changes a plan rather than writing a movement. «حطّ ميزانية 300 دولار للمطاعم» is read here and
+ * then shown as a card, because a budget has a month and a category worth seeing once before it is stored.
+ */
+internal object BudgetCommand {
+    data class Parsed(val budget: Budget, val what: String)
+
+    /** The budget the sentence asks for, or null when it is not a budget command or is missing a piece. */
+    fun read(text: String, data: LedgerData, newId: () -> String): Parsed? {
+        if (!text.contains("ميزانية") && !text.contains("ميزانيه")) return null
+        val amount = AssistantAi.saidNumber(text) ?: return null
+        val cur = when {
+            text.contains("ليرة") || text.contains("ل.ل") -> Cur.LBP
+            else -> Cur.USD
+        }
+        val minor = Voice.toMinor(java.math.BigDecimal.valueOf(amount), cur)
+        if (minor <= 0L) return null
+        val q = Voice.norm(text)
+        val cat = data.cats.firstOrNull { c ->
+            val n = Voice.norm(c.name)
+            n.length >= 2 && q.contains(n)
+        } ?: return null
+        return Parsed(Budget(newId(), cat.id, cur, minor), cat.name)
+    }
+}
