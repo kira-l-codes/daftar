@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.30.0 (2026-12-12)
+
+- New: the assistant is a conversation. His turn shows what he said and that it came from his voice, the assistant answers on the other side, and a compact composer keeps the microphone as the first control with typing second.
+- New: it answers questions about his own data, computed on the phone: «قدّيش صرفت عالبنزين هالشهر؟» comes back with the figure, how many movements it counted, and those movements in a list he can open. The model is only handed that figure and writes the sentence around it; it never produces a number.
+- New: it does things. A clear sentence is saved straight away, with a real «تراجع» for fifteen seconds that removes exactly what that turn wrote. When the window has gone the line says «فات وقت التراجع» instead of pretending.
+- New: it asks instead of guessing. No amount, a confidence under 0.8, a figure that disagrees with the words, a category it cannot place, an unknown account, an account that would go under zero, or a transfer missing an end all fall back to the confirm card or the list, and a clip with several movements saves only if every row passes.
+- New: when it cannot answer, it says so in one honest line and offers the closest thing it can do, instead of inventing an answer.
+- The conversation keeps a short history on the phone and nothing about the movements leaves it.
+- Nothing else changes: the recording, «خلّصت», the pill, the list and its per-row editing, and the failure lines.
+
 ## 1.29.0 (2026-12-12)
 
 - New: one recording can hold several movements. «صرفت 20 دولار عالبنزين ورجعت قبضت 1000 دولار راتب» comes back as two movements, not one, and each of them can be edited on its own before anything is saved.

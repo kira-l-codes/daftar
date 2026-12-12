@@ -26,6 +26,8 @@ data class VoiceDraft(
     /** 1.29.0: a transfer carries two accounts instead of a category. Empty on an expense or an income. */
     val fromAcc: String = "",
     val toAcc: String = "",
+    /** 1.30.0: how sure the model was of this movement, kept so the save gate can decide whether to just save it. */
+    val confidence: Double = 1.0,
 ) {
     /** True when the sentence carried a usable amount, which is the only thing the card cannot fill in for the user. */
     val ready: Boolean get() = heardAmount && amount > 0L

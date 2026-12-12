@@ -210,6 +210,7 @@ internal object AssistantAi {
             note = o.optString("note").trim().take(60),
             heardAmount = true, heardCurrency = true, heardKind = true, heardDate = true,
             fromAcc = from, toAcc = to,
+            confidence = o.optDouble("confidence", 0.0),
         )
     }
 

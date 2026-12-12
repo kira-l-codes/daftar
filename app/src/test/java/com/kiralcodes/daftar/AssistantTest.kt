@@ -299,6 +299,76 @@ class AssistantTest {
         assertNotNull(MovementRows.broken(listOf(t)))
     }
 
+    // ---- 1.30.0: the save gate, the undo, and the figures behind an answer ----
+
+    private fun draft(
+        amount: Long = 2000L, conf: Double = 0.95, cat: String = "car.fuel", kind: TxKind = TxKind.EXPENSE,
+        from: String = "a1", to: String = "", text: String = "صرفت 20 دولار عالبنزين",
+    ) = VoiceDraft(text, amount, Cur.USD, kind, cat, day, fromAcc = from, toAcc = to, confidence = conf)
+
+    private fun ledger(vararg txs: Tx) = LedgerData(accounts = accounts, cats = cats, txs = txs.toList())
+
+    private fun tx(id: String, a: Long, d: String, cat: String = "car.fuel", kind: TxKind = TxKind.EXPENSE, c: Cur = Cur.USD) =
+        Tx(id, kind, "a1", "", c, a, cat, d, "", "")
+
+    @Test fun aClearSentenceIsSavedStraightAway() {
+        assertTrue(SaveGate.verdict(listOf(draft()), ledger()) is SaveGate.Verdict.Save)
+    }
+
+    @Test fun theGateAsksWhenSomethingIsMissingOrWeak() {
+        val l = ledger()
+        assertTrue(SaveGate.verdict(listOf(draft(amount = 0L)), l) is SaveGate.Verdict.Ask)
+        assertTrue(SaveGate.verdict(listOf(draft(conf = 0.6)), l) is SaveGate.Verdict.Ask)
+        assertTrue(SaveGate.verdict(listOf(draft(cat = "")), l) is SaveGate.Verdict.Ask)
+        assertTrue(SaveGate.verdict(listOf(draft(from = "nope")), l) is SaveGate.Verdict.Ask)
+        // «صرفت ألف دولار» read as 20: the words and the figure disagree, so it never saves silently.
+        assertTrue(SaveGate.verdict(listOf(draft(amount = 2000L, text = "صرفت ألف دولار")), l) is SaveGate.Verdict.Ask)
+    }
+
+    @Test fun aTransferNeedsBothEndsAndADifferentDestination() {
+        val l = ledger()
+        assertTrue(SaveGate.verdict(listOf(draft(kind = TxKind.TRANSFER, cat = "", from = "a1", to = "a2")), l) is SaveGate.Verdict.Save)
+        assertTrue(SaveGate.verdict(listOf(draft(kind = TxKind.TRANSFER, cat = "", from = "a1", to = "")), l) is SaveGate.Verdict.Ask)
+        assertTrue(SaveGate.verdict(listOf(draft(kind = TxKind.TRANSFER, cat = "", from = "a1", to = "a1")), l) is SaveGate.Verdict.Ask)
+    }
+
+    @Test fun aWholeTurnSavesOnlyWhenEveryRowPasses() {
+        val l = ledger()
+        assertTrue(SaveGate.verdict(listOf(draft(), draft()), l) is SaveGate.Verdict.Save)
+        assertTrue(SaveGate.verdict(listOf(draft(), draft(conf = 0.5)), l) is SaveGate.Verdict.Ask)
+    }
+
+    @Test fun anAccountGoingUnderZeroAsksFirst() {
+        val l = ledger(tx("t1", 100L, "2026-12-01"))
+        assertTrue(SaveGate.verdict(listOf(draft(amount = 50000L)), l) is SaveGate.Verdict.Ask)
+    }
+
+    @Test fun theUndoRemovesExactlyWhatTheTurnWrote() {
+        val l = ledger(tx("t1", 100L, "2026-12-01"), tx("t2", 200L, "2026-12-02"), tx("t3", 300L, "2026-12-03"))
+        val after = Undo.remove(l, setOf("t2"))
+        assertEquals(listOf("t1", "t3"), after.txs.map { it.id })
+        assertEquals(15_000L, SaveGate.UNDO_MS)
+    }
+
+    @Test fun aQuestionAboutTheMonthIsCountedFromTheLedger() {
+        val l = ledger(
+            tx("t1", 1500L, "2026-12-10"), tx("t2", 1500L, "2026-12-06"), tx("t3", 1250L, "2026-12-05"),
+            tx("t4", 900L, "2026-11-20"),
+        )
+        val f = Figures.read("قدّيش صرفت عالبنزين هالشهر؟", l, day)!!
+        assertEquals(TxKind.EXPENSE, f.kind)
+        assertEquals(4250L, f.total)
+        assertEquals(3, f.count)
+        assertEquals("car.fuel", f.cat)
+        assertEquals(3, Figures.movements("قدّيش صرفت عالبنزين هالشهر؟", l, day).size)
+    }
+
+    @Test fun aQuestionItCannotPlaceIsNotAnswered() {
+        val l = ledger(tx("t1", 100L, "2026-12-10"))
+        assertNull(Figures.read("قدّيش ربحت من الأسهم هالسنة؟", l, day))
+        assertNull(Figures.read("مرحبا", l, day))
+    }
+
     // ---- where the pill belongs ----
 
     @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {
