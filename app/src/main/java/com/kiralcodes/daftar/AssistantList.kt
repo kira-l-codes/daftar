@@ -188,7 +188,7 @@ private fun MovementRow(data: LedgerData, draft: VoiceDraft, onEdit: () -> Unit)
     }
     val accName = if (draft.isTransfer) "" else data.accounts.firstOrNull { it.id == draft.fromAcc }?.name ?: ""
     Row(
-        Modifier.fillMaxWidth().hard(D.Cell, shadow = 0.dp, radius = 12.dp).clickable { onEdit() }
+        Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp, radius = 12.dp).clickable { onEdit() }
             .testTag("assistant-row").padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -341,7 +341,7 @@ private fun AssistantRowEditor(
 @Composable
 private fun VoiceFieldRow(label: String, value: String, tag: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().hard(D.Cell, shadow = 0.dp, radius = 10.dp).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().hard(D.Low, shadow = 0.dp, radius = 10.dp).clickable(onClick = onClick)
             .testTag(tag).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
