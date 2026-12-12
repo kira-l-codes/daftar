@@ -31,8 +31,8 @@ android {
         applicationId = "com.kiralcodes.daftar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 63
-        versionName = "1.30.5"
+        versionCode = 64
+        versionName = "1.30.6"
     }
 
     if (!keystoreProperties.isEmpty) {
@@ -70,6 +70,8 @@ android {
         unitTests {
             // Robolectric needs the app's resources and manifest to draw a real screen.
             isIncludeAndroidResources = true
+            // 1.30.6: the timing tests print their figures, and those figures belong in the build log, not in a comment.
+            all { t -> t.testLogging { showStandardStreams = true } }
         }
     }
 

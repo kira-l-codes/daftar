@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.30.6 (2026-12-12)
+
+- One line about his own month, at the top of the conversation, once a day: a category that came in a third higher than last month, and otherwise the biggest category of the month. Computed on the phone from the ledger, no network and no model, and nothing is shown when the month is too thin to say anything true.
+- A new end-to-end test runs a sentence through the reading, the gate, the rows and the real store, and keeps the time it takes, so the next latency claim has a figure behind it.
+
 ## 1.30.5 (2026-12-12)
 
 - The phone reads the sentence itself, offline, with no request at all. An ordinary movement («صرفت خمسين دولار عالمطعم») is saved before the sentence finishes, with the same fifteen seconds of «تراجع», and no waiting line is shown because nothing is waited for.

@@ -74,6 +74,10 @@ object Store {
      * anywhere but to Google's own API. Empty means the cloud reading is off.
      */
     /** 1.30.0: the assistant conversation, kept on the phone as JSON and trimmed by ChatLogic. */
+    /** 1.30.6: the day the one line about his month was last shown, so it is said once a day and not on every open. */
+    fun insightDay(context: Context): String = prefs(context).getString("assistant.insight", "") ?: ""
+    fun setInsightDay(context: Context, day: String) = prefs(context).edit().putString("assistant.insight", day).apply()
+
     fun chatLog(context: Context): String = prefs(context).getString("assistant.chat", "") ?: ""
     fun setChatLog(context: Context, json: String) = prefs(context).edit().putString("assistant.chat", json).apply()
 

@@ -87,6 +87,16 @@ internal fun AssistantChatScreen(
 
     fun add(turn: ChatTurn) = save(turns + turn)
 
+    // 1.30.6: one line about his own month, said once a day, computed here with no network and no model.
+    LaunchedEffect(Unit) {
+        val today = LocalDate.now()
+        val day = today.toString()
+        if (Store.insightDay(context) == day) return@LaunchedEffect
+        val line = Insight.line(data, today) ?: return@LaunchedEffect
+        Store.setInsightDay(context, day)
+        add(ChatTurn("assistant", line, System.currentTimeMillis(), "text"))
+    }
+
     // 1.30.1: warm the connection and the model the moment the conversation opens, not on the first clip.
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { AssistantAi.warm(key) } }
 

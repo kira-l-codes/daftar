@@ -65,7 +65,7 @@ internal object SaveGate {
         rows.forEach { row ->
             if (row.amount <= 0L) return Verdict.Ask(NO_AMOUNT)
             if (row.confidence < MIN_CONFIDENCE) return Verdict.Ask(NOT_SURE)
-            if (!row.isTransfer && AssistantAi.amountLooksWrong(row.text, row.amount, row.cur)) {
+            if (!row.isTransfer && !row.local && AssistantAi.amountLooksWrong(row.text, row.amount, row.cur)) {
                 return Verdict.Ask(FIGURE_MISMATCH)
             }
             if (row.isTransfer) {

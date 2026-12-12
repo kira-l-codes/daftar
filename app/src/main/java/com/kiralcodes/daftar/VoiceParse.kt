@@ -28,6 +28,12 @@ data class VoiceDraft(
     val toAcc: String = "",
     /** 1.30.0: how sure the model was of this movement, kept so the save gate can decide whether to just save it. */
     val confidence: Double = 1.0,
+    /**
+     * 1.30.6: read on the phone from the words themselves. The figure-versus-words check exists to catch a model that
+     * wrote the wrong number; on this path the number came from those words, and the check would only ever disagree with
+     * its own reading («تلاتين ألف» is 30,000, not 30).
+     */
+    val local: Boolean = false,
 ) {
     /** True when the sentence carried a usable amount, which is the only thing the card cannot fill in for the user. */
     val ready: Boolean get() = heardAmount && amount > 0L

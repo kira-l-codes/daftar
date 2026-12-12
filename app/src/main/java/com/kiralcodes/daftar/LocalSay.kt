@@ -48,7 +48,7 @@ internal object LocalSay {
             // A transfer names two of his own accounts; matching those by name is the model's job, not a guess here.
             if (d.kind == TxKind.TRANSFER) return null
             if (d.cat.isBlank()) return null
-            out.add(liraWhenBig(d))
+            out.add(liraWhenBig(d).copy(local = true))
         }
         return if (out.isEmpty()) null else out
     }
