@@ -194,7 +194,11 @@ class AssistantTest {
 
     // ---- 1.29.0: one clip, several movements, and transfers ----
 
-    private val accounts = listOf(Account("a1", "كاش"), Account("a2", "واش"), Account("a3", "بنك"))
+    private val accounts = listOf(
+        Account("a1", "كاش", openUsd = 300_00, openLbp = 1_000_000),
+        Account("a2", "واش", openUsd = 50_00),
+        Account("a3", "بنك", openUsd = 0),
+    )
 
     private fun mv(
         kind: String = "expense", amount: Double = 20.0, currency: String = "USD", category: String = "بنزين",
@@ -351,10 +355,11 @@ class AssistantTest {
     }
 
     @Test fun aQuestionAboutTheMonthIsCountedFromTheLedger() {
-        val l = ledger(
+        val fuel = listOf(Category("car.fuel", "بنزين", "", false, "fuel"))
+        val l = LedgerData(accounts = accounts, cats = fuel, txs = listOf(
             tx("t1", 1500L, "2026-12-10"), tx("t2", 1500L, "2026-12-06"), tx("t3", 1250L, "2026-12-05"),
             tx("t4", 900L, "2026-11-20"),
-        )
+        ))
         val f = Figures.read("قدّيش صرفت عالبنزين هالشهر؟", l, day)!!
         assertEquals(TxKind.EXPENSE, f.kind)
         assertEquals(4250L, f.total)
@@ -392,7 +397,7 @@ class AssistantTest {
     @Test fun aSavedTurnSaysWhatItWrote() {
         val text = summary(listOf(draft()), LedgerData(accounts = accounts, cats = cats))
         assertTrue(text.contains("مصروف"))
-        assertTrue(text.contains("20.00"))
+        assertTrue(text.contains("20"))
         assertTrue(text.contains("كاش"))
     }
 

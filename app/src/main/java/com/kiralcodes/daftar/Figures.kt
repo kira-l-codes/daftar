@@ -42,6 +42,20 @@ internal object Figures {
         return hit.id
     }
 
+    /**
+     * Whether the question is about something the ledger does not hold at all («الأسهم»), which is the honest
+     * «ما عندي شي عن هالموضوع» case rather than a zero.
+     */
+    fun topicUnknown(question: String, data: LedgerData): Boolean {
+        val m = Regex("(?:عن|عال|على|من)\\s*(\\S+)").find(question) ?: return false
+        val word = Voice.norm(m.groupValues[1]).removePrefix("ال")
+        if (word.length < 2) return false
+        val known = data.cats.map { Voice.norm(it.name).removePrefix("ال") } +
+            data.accounts.map { Voice.norm(it.name).removePrefix("ال") } +
+            listOf("مصاريف", "مصروف", "دخل", "راتب", "حركات", "حركة", "ميزانية", "حساب")
+        return known.none { it.isNotEmpty() && (it == word || it.contains(word) || word.contains(it)) }
+    }
+
     /** The answer, or null when this is not a question the ledger can answer. */
     fun read(question: String, data: LedgerData, today: LocalDate): Fact? {
         val kind = when {
@@ -50,6 +64,7 @@ internal object Figures {
             else -> return null
         }
         val (from, to, label) = period(question, today) ?: return null
+        if (topicUnknown(question, data)) return null
         val cat = category(question, data) ?: return null
         val rows = data.txs.filter { t ->
             t.kind == kind && t.d >= from.toString() && t.d <= to.toString() &&
