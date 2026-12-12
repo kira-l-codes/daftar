@@ -457,8 +457,11 @@ class AssistantTest {
         assertEquals(1, result.drafts.size)
         assertEquals(2000L, result.drafts.single().amount)
         assertEquals("", result.problem)
-        // All three went out, and the two that lost were cancelled without anything escaping the race.
+        // All three went out, and the two that lost were cancelled without anything escaping the race. The interruption
+        // happens on the pool threads just after the winner returns, so give them a moment before counting.
         assertEquals(3, started.get())
+        val deadline = System.currentTimeMillis() + 2_000L
+        while (escaped.get() < 2 && System.currentTimeMillis() < deadline) Thread.sleep(20)
         assertEquals(2, escaped.get())
     }
 
