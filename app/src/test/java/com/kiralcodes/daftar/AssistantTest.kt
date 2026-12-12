@@ -436,6 +436,40 @@ class AssistantTest {
         assertTrue(AssistantAi.FALLBACK_MODEL != AssistantAi.MODEL)
     }
 
+    // ---- 1.30.3: the losers of the race are cancelled, and that is not a crash ----
+
+    @Test fun cancellingTheLosersNeverThrowsAndExactlyOneAnswerWins() {
+        val started = java.util.concurrent.atomic.AtomicInteger()
+        val escaped = java.util.concurrent.atomic.AtomicInteger()
+        val winner = draft()
+        val result = Race.first(listOf("a", "b", "c"), hedgeMs = 60L, hardMs = 4_000L) { model ->
+            started.incrementAndGet()
+            try {
+                if (model == "a") { Thread.sleep(300); AssistantAi.Answer(draft = winner, drafts = listOf(winner)) }
+                else { Thread.sleep(5_000); AssistantAi.Answer(problem = AssistantAi.TIMEOUT) }
+            } catch (e: InterruptedException) {
+                // What a cancelled attempt does: it stops, and nothing else happens.
+                escaped.incrementAndGet()
+                Thread.currentThread().interrupt()
+                throw e
+            }
+        }
+        assertEquals(1, result.drafts.size)
+        assertEquals(2000L, result.drafts.single().amount)
+        assertEquals("", result.problem)
+        // All three went out, and the two that lost were cancelled without anything escaping the race.
+        assertEquals(3, started.get())
+        assertEquals(2, escaped.get())
+    }
+
+    @Test fun aRaceWhereNobodyAnswersInTimeSaysTheWaitRanOut() {
+        val result = Race.first(listOf("a", "b"), hedgeMs = 30L, hardMs = 200L) {
+            Thread.sleep(1_000); AssistantAi.Answer(problem = "late")
+        }
+        assertEquals(AssistantAi.TIMEOUT, result.problem)
+        assertTrue(result.drafts.isEmpty())
+    }
+
     // ---- where the pill belongs ----
 
     @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {

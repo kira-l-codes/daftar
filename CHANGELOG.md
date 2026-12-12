@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.30.3 (2026-12-12)
+
+- Fix: the app could crash when the second call of the race was cancelled. The pool thread that was interrupted threw InterruptedException with nothing catching it, and that killed the process. A cancelled attempt is now a normal, silent outcome: the interrupt is caught, the flag restored, nothing is logged as a crash and no error is shown, and the answer that won is untouched.
+- A cancelled call can no longer reach the screen or the ledger: only the returned answer is used, once.
+- New tests: three calls go out, the two losers are cancelled mid-flight, no exception escapes the race, and exactly one answer with one movement comes back. A race where nothing answers in time still says the wait ran out.
+- Nothing else changes: the six-second hedge, the second model, the minute ceiling, the exceptions, the undo and the answers from his own figures.
+
 ## 1.30.2 (2026-12-12)
 
 - Fix: the wait for the model could be long. The same clip measured 1.6, 5.4 and 41 seconds on three runs, so a single request had an unbounded tail. The assistant now gives the first call six seconds on its own; if it has not answered by then, the same clip goes out again beside it, and a third call on a second model if that one is slow too. The first answer that carries movements wins, the others are disconnected, and nothing can run past a minute: measured on a slow day the service itself took 40 to 53 seconds for one short clip, so a tighter ceiling would have thrown away answers that did arrive.

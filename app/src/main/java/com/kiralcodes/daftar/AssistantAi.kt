@@ -412,40 +412,12 @@ internal object AssistantAi {
         models: List<String> = listOf(MODEL, MODEL, FALLBACK_MODEL),
     ): Answer {
         if (key.isBlank()) return Answer(problem = NO_KEY)
-        val results = java.util.concurrent.LinkedBlockingQueue<Answer>()
         val live = java.util.Collections.synchronizedList(ArrayList<HttpURLConnection>())
-        val pool = java.util.concurrent.Executors.newFixedThreadPool(models.size)
-        val started = System.currentTimeMillis()
-        fun launch(model: String) {
-            pool.execute {
-                val a = askOnce(audio, mime, cats, key, today, fallbackCur, accounts, model, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS, live)
-                results.put(a)
+        return try {
+            Race.first(models, hedgeMs, hardMs) { model ->
+                askOnce(audio, mime, cats, key, today, fallbackCur, accounts, model, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS, live)
             }
-        }
-        var launched = 0
-        var first: Answer? = null
-        try {
-            launch(models[0]); launched = 1
-            while (true) {
-                val left = hardMs - (System.currentTimeMillis() - started)
-                if (left <= 0L) break
-                val wait = if (launched < models.size) minOf(hedgeMs, left) else left
-                val got = results.poll(wait, java.util.concurrent.TimeUnit.MILLISECONDS)
-                if (got != null) {
-                    if (got.drafts.isNotEmpty()) return got
-                    if (first == null) first = got
-                    if (launched >= models.size) {
-                        // Everything is out and the only answers are refusals: give the last one a moment, then say it.
-                        val last = results.poll(minOf(2_000L, left), java.util.concurrent.TimeUnit.MILLISECONDS)
-                        return last?.takeIf { it.drafts.isNotEmpty() } ?: last ?: got
-                    }
-                    continue
-                }
-                if (launched < models.size) { launch(models[launched]); launched++ }
-            }
-            return first ?: Answer(problem = TIMEOUT)
         } finally {
-            pool.shutdownNow()
             live.forEach { c -> runCatching { c.disconnect() } }
         }
     }
@@ -510,6 +482,70 @@ internal object AssistantAi {
             Answer(problem = failureOf(e))
         } finally {
             runCatching { conn.disconnect() }
+        }
+    }
+}
+
+/**
+ * 1.30.3: the race itself, kept out of [AssistantAi] so it can be tested without a network.
+ *
+ * Cancelling the losers used to surface [InterruptedException] on a pool thread with nothing catching it, and that
+ * killed the process: a cancelled attempt is a normal outcome, not a crash. Every branch here swallows interruption,
+ * restores the flag, and only ever returns one answer.
+ */
+internal object Race {
+    fun first(
+        models: List<String>, hedgeMs: Long, hardMs: Long, attempt: (String) -> AssistantAi.Answer,
+    ): AssistantAi.Answer {
+        if (models.isEmpty()) return AssistantAi.Answer(problem = AssistantAi.TIMEOUT)
+        val results = java.util.concurrent.LinkedBlockingQueue<AssistantAi.Answer>()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(models.size)
+        val started = System.currentTimeMillis()
+        fun launch(model: String) {
+            pool.execute {
+                val answer = try {
+                    attempt(model)
+                } catch (e: InterruptedException) {
+                    // The winner has landed and this call is being cancelled: silent, and never a crash.
+                    Thread.currentThread().interrupt()
+                    return@execute
+                } catch (e: Throwable) {
+                    AssistantAi.Answer(problem = AssistantAi.failureOf(e))
+                }
+                runCatching { results.put(answer) }
+            }
+        }
+        var launched = 0
+        var firstFailure: AssistantAi.Answer? = null
+        try {
+            launch(models[0]); launched = 1
+            while (true) {
+                val left = hardMs - (System.currentTimeMillis() - started)
+                if (left <= 0L) break
+                val wait = if (launched < models.size) minOf(hedgeMs, left) else left
+                val got = try {
+                    results.poll(wait, java.util.concurrent.TimeUnit.MILLISECONDS)
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    null
+                }
+                if (got != null) {
+                    if (got.drafts.isNotEmpty()) return got
+                    if (firstFailure == null) firstFailure = got
+                    if (launched >= models.size) {
+                        val last = runCatching {
+                            results.poll(minOf(2_000L, left), java.util.concurrent.TimeUnit.MILLISECONDS)
+                        }.getOrNull()
+                        return last?.takeIf { it.drafts.isNotEmpty() } ?: last ?: got
+                    }
+                    continue
+                }
+                if (launched < models.size) { launch(models[launched]); launched++ }
+            }
+            return firstFailure ?: AssistantAi.Answer(problem = AssistantAi.TIMEOUT)
+        } finally {
+            // The losers are interrupted here; their InterruptedException is caught inside the task above.
+            pool.shutdownNow()
         }
     }
 }
