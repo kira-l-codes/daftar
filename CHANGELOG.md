@@ -2,7 +2,7 @@
 
 ## 1.30.2 (2026-12-12)
 
-- Fix: the wait for the model could be long. The same clip measured 1.6, 5.4 and 41 seconds on three runs, so a single request had an unbounded tail. The assistant now gives the first call six seconds on its own; if it has not answered by then, the same clip goes out again beside it, and a third call on a second model if that one is slow too. The first answer that carries movements wins, the others are disconnected, and nothing can run past thirty seconds.
+- Fix: the wait for the model could be long. The same clip measured 1.6, 5.4 and 41 seconds on three runs, so a single request had an unbounded tail. The assistant now gives the first call six seconds on its own; if it has not answered by then, the same clip goes out again beside it, and a third call on a second model if that one is slow too. The first answer that carries movements wins, the others are disconnected, and nothing can run past a minute: measured on a slow day the service itself took 40 to 53 seconds for one short clip, so a tighter ceiling would have thrown away answers that did arrive.
 - A typical utterance still makes one call: the extra ones only happen when the first is slow. Worst case is three calls for one sentence.
 - The wait shows «أفهم اللي قلته…» with the seconds counting from the first one.
 - Nothing else changes: the exceptions, the default account, the undo, the answers from his own figures and the list.

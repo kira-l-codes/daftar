@@ -389,8 +389,12 @@ internal object AssistantAi {
     /** 1.30.2: how long the first call gets on its own before a second one goes out beside it. */
     const val HEDGE_MS = 6_000L
 
-    /** 1.30.2: the ceiling on the whole race, however many calls are in it. */
-    const val HARD_MS = 30_000L
+    /**
+     * 1.30.2: the ceiling on the whole race, however many calls are in it. Measured on a slow day the service itself took
+     * 40 to 53 seconds for one short clip, so a 30-second ceiling would have turned answers that did arrive into a
+     * «انتهت مدة الانتظار»; the wait is bounded at a minute instead, and the sheet counts the seconds while it waits.
+     */
+    const val HARD_MS = 60_000L
 
     /** 1.30.2: the second model the race falls back to when the first has not answered. */
     const val FALLBACK_MODEL = "gemini-3.1-flash-lite"

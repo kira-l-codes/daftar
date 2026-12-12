@@ -431,7 +431,7 @@ class AssistantTest {
 
     @Test fun theRaceGivesTheFirstCallSixSecondsAndFallsBackToASecondModel() {
         assertEquals(6_000L, AssistantAi.HEDGE_MS)
-        assertEquals(30_000L, AssistantAi.HARD_MS)
+        assertEquals(60_000L, AssistantAi.HARD_MS)
         assertEquals("gemini-3.5-flash-lite", AssistantAi.MODEL)
         assertTrue(AssistantAi.FALLBACK_MODEL != AssistantAi.MODEL)
     }
