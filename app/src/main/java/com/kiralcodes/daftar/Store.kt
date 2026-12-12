@@ -73,6 +73,10 @@ object Store {
      * The optional Gemini key (1.27.0). Kept on the phone only, never in the APK, never in a backup, and never sent
      * anywhere but to Google's own API. Empty means the cloud reading is off.
      */
+    /** 1.30.0: the assistant conversation, kept on the phone as JSON and trimmed by ChatLogic. */
+    fun chatLog(context: Context): String = prefs(context).getString("assistant.chat", "") ?: ""
+    fun setChatLog(context: Context, json: String) = prefs(context).edit().putString("assistant.chat", json).apply()
+
     fun aiKey(context: Context): String = prefs(context).getString("ai.key", "") ?: ""
     fun setAiKey(context: Context, key: String) = prefs(context).edit().putString("ai.key", key).apply()
 

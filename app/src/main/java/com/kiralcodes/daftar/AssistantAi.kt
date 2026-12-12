@@ -106,6 +106,57 @@ internal object AssistantAi {
         append("إذا لم تكن واثقاً من مبلغ حركة اجعل amount صفراً و confidence صفراً لها.")
     }
 
+    /**
+     * 1.30.0: the sentence around a figure the phone computed. Only the question and the number go out, never the
+     * movements behind it, and the prompt forbids any other number so the model cannot invent one.
+     */
+    fun factPrompt(question: String, total: Long, cur: Cur, count: Int, what: String, period: String): String = buildString {
+        append("المستخدم سأل تطبيق مصاريف عربي: «").append(question).append("»\n")
+        append("الرقم المحسوب من دفتره على الجهاز: ").append(UiText.amount(total, cur)).append(" ")
+        append(if (cur == Cur.USD) "دولار" else "ليرة").append(" في ").append(count).append(" حركة")
+        if (what.isNotBlank()) append(" عن ").append(what)
+        append("، ").append(period).append(".\n")
+        append("اكتب جواباً واحداً قصيراً بالعربية الفصحى يذكر هذا الرقم وهذا العدد فقط، بلا أي رقم آخر، بلا مقدمات، ")
+        append("وبلا نصيحة. إذا كان العدد صفراً قل إنه لا توجد حركات في هذه الفترة.")
+    }
+
+    /** The phrased answer, or null when the call fails and the caller falls back to a sentence it builds itself. */
+    fun phrase(
+        question: String, total: Long, cur: Cur, count: Int, what: String, period: String, key: String,
+        connectMs: Int = CONNECT_TIMEOUT_MS, readMs: Int = READ_TIMEOUT_MS,
+    ): String? {
+        if (key.isBlank()) return null
+        val text = JSONObject().put("text", factPrompt(question, total, cur, count, what, period))
+        val content = JSONObject().put("parts", org.json.JSONArray().put(text))
+        val generation = JSONObject().put("temperature", 0.2)
+            .put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal"))
+        val body = JSONObject().put("contents", org.json.JSONArray().put(content)).put("generationConfig", generation)
+        return runCatching {
+            val conn = (URL(ENDPOINT + MODEL + ":generateContent?key=" + key).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = connectMs
+                readTimeout = readMs
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            try {
+                conn.outputStream.use { out -> out.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode !in 200..299) return null
+                val raw = BufferedReader(conn.inputStream.reader(Charsets.UTF_8)).use { it.readText() }
+                val parts = JSONObject(raw).optJSONArray("candidates")?.optJSONObject(0)
+                    ?.optJSONObject("content")?.optJSONArray("parts")
+                buildString {
+                    if (parts != null) for (i in 0 until parts.length()) {
+                        val t = parts.optJSONObject(i)?.optString("text").orEmpty()
+                        if (t.isNotBlank()) append(t)
+                    }
+                }.trim().ifBlank { null }
+            } finally {
+                runCatching { conn.disconnect() }
+            }
+        }.getOrNull()
+    }
+
     /** The Gemini schema that forces the answer into those keys: a transcript, a confidence, and a list. */
     fun schema(): JSONObject {
         fun str() = JSONObject().put("type", "STRING")

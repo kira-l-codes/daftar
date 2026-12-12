@@ -340,7 +340,18 @@ internal fun AssistantHost(
             }
         }
 
+        // 1.30.0: the bubble opens the conversation now, not the one-shot sheet.
         if (open && draft == null && drafts.isEmpty() && !thinking) {
+            AssistantChatScreen(
+                data = data, key = key, newId = newId,
+                onClose = { open = false; problem = ""; denied = false },
+                onChange = onChange,
+                onSettings = { open = false; onSettings() },
+            )
+            return@BoxWithConstraints
+        }
+
+        if (false && open && draft == null && drafts.isEmpty() && !thinking) {
             AssistantSheet(
                 data = data, key = key, recording = recording, elapsed = elapsed, level = level,
                 problem = problem, denied = denied,

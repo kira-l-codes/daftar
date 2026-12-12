@@ -369,6 +369,33 @@ class AssistantTest {
         assertNull(Figures.read("مرحبا", l, day))
     }
 
+    // ---- 1.30.0: the conversation, its history, and the undo window ----
+
+    @Test fun theHistoryIsShortAndSurvivesARoundTrip() {
+        val turns = (1..50).map { ChatTurn("user", "س$it", it.toLong()) }
+        assertEquals(ChatLogic.MAX_TURNS, ChatLogic.trim(turns).size)
+        assertEquals("س50", ChatLogic.trim(turns).last().text)
+        val one = ChatTurn("assistant", "انحفظت", 1000L, "saved", listOf("t1", "t2"), SaveGate.UNDO_MS)
+        val back = ChatLogic.fromJson(ChatLogic.toJson(listOf(one))).single()
+        assertEquals(one, back)
+    }
+
+    @Test fun theUndoIsRealForFifteenSecondsAndThenItIsTooLate() {
+        val t = ChatTurn("assistant", "انحفظت", 10_000L, "saved", listOf("t1"), SaveGate.UNDO_MS)
+        assertTrue(ChatLogic.undoOpen(t, 10_000L))
+        assertTrue(ChatLogic.undoOpen(t, 24_000L))
+        assertFalse(ChatLogic.undoOpen(t, 25_500L))
+        assertEquals(15, ChatLogic.undoLeft(t, 10_000L))
+        assertEquals(0, ChatLogic.undoLeft(t, 40_000L))
+    }
+
+    @Test fun aSavedTurnSaysWhatItWrote() {
+        val text = summary(listOf(draft()), LedgerData(accounts = accounts, cats = cats))
+        assertTrue(text.contains("مصروف"))
+        assertTrue(text.contains("20.00"))
+        assertTrue(text.contains("كاش"))
+    }
+
     // ---- where the pill belongs ----
 
     @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {
