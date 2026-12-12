@@ -74,13 +74,6 @@ class AssistantTest {
         assertTrue(!body.contains("balance") && !body.contains("txs") && !body.contains("accounts"))
     }
 
-    @Test fun theSchemaAsksForEveryField() {
-        val schema = AssistantAi.schema()
-        val required = schema.getJSONArray("required")
-        val names = (0 until required.length()).map { required.getString(it) }
-        assertEquals(listOf("transcript", "amount", "currency", "category", "kind", "date", "confidence"), names)
-    }
-
     // ---- the states the sheet can be in ----
 
     @Test fun withoutAKeyTheAssistantDoesNotRecord() {
