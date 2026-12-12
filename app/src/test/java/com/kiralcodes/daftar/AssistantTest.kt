@@ -415,7 +415,7 @@ class AssistantTest {
     @Test fun aSentenceWithNoAccountSavesIntoTheDefaultAccount() {
         // Kira: «صرفت اليوم خمسين دولار على مطعم» names no account, and that is not a question.
         val l = ledger(tx("t1", 100L, "2026-12-01"))
-        val bare = draft(amount = 5000L, from = "")
+        val bare = draft(amount = 5000L, from = "", text = "صرفت اليوم خمسين دولار على مطعم")
         assertTrue(SaveGate.verdict(listOf(bare), l) is SaveGate.Verdict.Save)
         assertEquals("a1", SaveGate.withDefaults(listOf(bare), l).single().fromAcc)
         assertEquals("a1", SaveGate.defaultAccount(l))
