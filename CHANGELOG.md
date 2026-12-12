@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.30.5 (2026-12-12)
+
+- The phone reads the sentence itself, offline, with no request at all. An ordinary movement («صرفت خمسين دولار عالمطعم») is saved before the sentence finishes, with the same fifteen seconds of «تراجع», and no waiting line is shown because nothing is waited for.
+- It reads what it already knows how to read: Arabic number words and digits, dollars and lira, صرفت/دفعت/اشتريت against دخل/قبضت/استلمت, a category from his own list, اليوم and امبارح, and more than one movement in one breath.
+- A big number with no currency named is lira, not dollars: «تلاتين ألف عالمازوت» is thirty thousand lira.
+- The model is now only the fallback: a sentence the phone cannot place in full, a transfer (which needs two accounts matched by name), and the questions and commands that need language.
+- Nothing else changes: the exceptions, the confirm card, the row editor, the budget card and the answers from his own figures are the same.
+
 ## 1.30.4 (2026-12-12)
 
 - Fix: the wait. The clip no longer goes to Google at all: the phone writes the sentence down with its own recogniser, and only that short text is sent, which is a few hundred bytes instead of twenty thousand and comes back in about a second. The transcript on the screen is the phone's own.

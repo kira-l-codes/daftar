@@ -104,8 +104,29 @@ internal fun AssistantChatScreen(
         return MovementRows.txs(rows, newId, time)
     }
 
+    /** 1.30.5: a sentence the phone read on its own, written straight away with the same undo as any other save. */
+    fun commitLocal(rows: List<VoiceDraft>, sentence: String) {
+        heard = sentence
+        val withAccounts = SaveGate.withDefaults(rows, data)
+        when (val v = SaveGate.verdict(withAccounts, data)) {
+            is SaveGate.Verdict.Save -> {
+                val txs = writeAll(withAccounts)
+                onChange(data.copy(txs = data.txs + txs))
+                add(
+                    ChatTurn(
+                        "assistant", summary(withAccounts, data), System.currentTimeMillis(), "saved",
+                        ids = txs.map { it.id }, undoMs = SaveGate.UNDO_MS,
+                    ),
+                )
+            }
+            is SaveGate.Verdict.Ask -> { pendingDrafts = withAccounts; pendingProblem = v.reason }
+        }
+    }
+
     /** 1.30.4: the sentence the phone wrote down, sent as text and nothing else. */
     fun handleText(sentence: String) {
+        // 1.30.5: the phone answers the ordinary sentence itself, offline, with no waiting line at all.
+        LocalSay.read(sentence, data, LocalDate.now())?.let { rows -> commitLocal(rows, sentence); return }
         busy = true
         busySince = System.currentTimeMillis()
         val last = data.txs.lastOrNull()?.c ?: Cur.USD
@@ -181,6 +202,8 @@ internal fun AssistantChatScreen(
         add(ChatTurn("user", q, System.currentTimeMillis()))
         val command = BudgetCommand.read(q, data, newId)
         if (command != null) { pendingBudget = command; return }
+        // 1.30.5: a typed movement is read on the phone too, so typing it is just as instant as saying it.
+        LocalSay.read(q, data, LocalDate.now())?.let { rows -> commitLocal(rows, q); return }
         val fact = Figures.read(q, data, LocalDate.now())
         if (fact == null) {
             add(ChatTurn("assistant", UNKNOWN, System.currentTimeMillis(), "unknown"))

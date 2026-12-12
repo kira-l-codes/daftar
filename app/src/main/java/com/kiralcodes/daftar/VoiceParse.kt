@@ -220,8 +220,11 @@ object Voice {
         var found = false
         words.forEachIndexed { i, raw ->
             val w = raw
+            // 1.30.5: people say «بمية دولار» and «لألف ليرة», so a number word wearing a ب or a ل still counts.
+            val bare = if (w.length > 2 && (w.startsWith("ب") || w.startsWith("ل"))) w.drop(1) else w
             val value = units[w] ?: teens[w] ?: tens[w] ?: hundreds[w]
-            val thousand = thousands[w]
+                ?: units[bare] ?: teens[bare] ?: tens[bare] ?: hundreds[bare]
+            val thousand = thousands[w] ?: thousands[bare]
             when {
                 thousand != null -> {
                     val group = if (current == 0L) 1L else current
@@ -302,6 +305,9 @@ object Voice {
 
     /** Just the spoken forms, for comparing category names with what was said. */
     fun tokens(text: String): List<String> = words(text).map { it.first }
+
+    /** 1.30.5: whether one folded word is a number word, so the splitter can tell «مية وخمسين» from two movements. */
+    fun isNumberWord(w: String): Boolean = isNumber(w)
 
     private fun isNumber(w: String): Boolean =
         units.containsKey(w) || teens.containsKey(w) || tens.containsKey(w) || hundreds.containsKey(w) || thousands.containsKey(w)

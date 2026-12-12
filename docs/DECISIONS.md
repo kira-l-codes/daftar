@@ -1,5 +1,24 @@
 # Decisions
 
+## 1.30.5 — the phone reads the sentence itself, the model is the fallback
+
+Kira's verdict on 1.30.4: still slow, and the whole thing still felt primitive. Every fix until now moved the same
+request around: a hedge, a second model, a smaller payload, an on-device transcript. The wait was the round trip itself.
+
+So the ordinary sentence is now read on the phone, offline, by `Voice` (which has parsed amounts, currencies, kinds,
+categories and days since 1.26.0) through `LocalSay`, and the model is asked only when the phone cannot place the
+sentence in full. Three rules make that safe:
+
+- every clause must carry an amount it heard and a category from his own list, and no clause may be a transfer (two
+  accounts matched by name stays the model's job). If any clause fails, the whole sentence goes to the model, so half a
+  reading never lands.
+- a big number with no currency named is lira: «تلاتين ألف عالمازوت» is diesel, and nobody says thirty thousand dollars
+  for a tank. Below a thousand, the last currency he used stands, the same default the card uses.
+- the saved turn is the same turn the model path produces: same gate, same exceptions, same fifteen seconds of «تراجع».
+  The waiting line is not shown, because on this path there is nothing to wait for.
+
+Decisions
+
 - **Android only.** The web build exists only so the design can be reviewed in a browser.
 - **Two currencies, no conversion.** Exchange rates move and a forced total would be wrong. Each person gets one balance per currency.
 - **Western digits.** Easier to read next to bank statements.
