@@ -382,6 +382,75 @@ internal object AssistantAi {
         audio: ByteArray, mime: String, cats: List<Category>, key: String, today: LocalDate, fallbackCur: Cur,
         accounts: List<Account> = emptyList(),
         connectMs: Int = CONNECT_TIMEOUT_MS, readMs: Int = READ_TIMEOUT_MS,
+    ): Answer = askOnce(
+        audio, mime, cats, key, today, fallbackCur, accounts, MODEL, connectMs, readMs,
+    )
+
+    /** 1.30.2: how long the first call gets on its own before a second one goes out beside it. */
+    const val HEDGE_MS = 6_000L
+
+    /** 1.30.2: the ceiling on the whole race, however many calls are in it. */
+    const val HARD_MS = 30_000L
+
+    /** 1.30.2: the second model the race falls back to when the first has not answered. */
+    const val FALLBACK_MODEL = "gemini-3.1-flash-lite"
+
+    /**
+     * 1.30.2: one utterance, raced. The measured spread on the same clip was 1.6s to 41s, and a second identical call
+     * usually lands on a warm worker, so the first call gets [hedgeMs] on its own; if it has not answered by then a
+     * second call goes out beside it, and a third on [FALLBACK_MODEL] if that one is slow too. The first answer with
+     * movements in it wins, the losers are disconnected, and nothing can run past [hardMs].
+     */
+    fun askFast(
+        audio: ByteArray, mime: String, cats: List<Category>, key: String, today: LocalDate, fallbackCur: Cur,
+        accounts: List<Account> = emptyList(),
+        hedgeMs: Long = HEDGE_MS, hardMs: Long = HARD_MS,
+        models: List<String> = listOf(MODEL, MODEL, FALLBACK_MODEL),
+    ): Answer {
+        if (key.isBlank()) return Answer(problem = NO_KEY)
+        val results = java.util.concurrent.LinkedBlockingQueue<Answer>()
+        val live = java.util.Collections.synchronizedList(ArrayList<HttpURLConnection>())
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(models.size)
+        val started = System.currentTimeMillis()
+        fun launch(model: String) {
+            pool.execute {
+                val a = askOnce(audio, mime, cats, key, today, fallbackCur, accounts, model, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS, live)
+                results.put(a)
+            }
+        }
+        var launched = 0
+        var first: Answer? = null
+        try {
+            launch(models[0]); launched = 1
+            while (true) {
+                val left = hardMs - (System.currentTimeMillis() - started)
+                if (left <= 0L) break
+                val wait = if (launched < models.size) minOf(hedgeMs, left) else left
+                val got = results.poll(wait, java.util.concurrent.TimeUnit.MILLISECONDS)
+                if (got != null) {
+                    if (got.drafts.isNotEmpty()) return got
+                    if (first == null) first = got
+                    if (launched >= models.size) {
+                        // Everything is out and the only answers are refusals: give the last one a moment, then say it.
+                        val last = results.poll(minOf(2_000L, left), java.util.concurrent.TimeUnit.MILLISECONDS)
+                        return last?.takeIf { it.drafts.isNotEmpty() } ?: last ?: got
+                    }
+                    continue
+                }
+                if (launched < models.size) { launch(models[launched]); launched++ }
+            }
+            return first ?: Answer(problem = TIMEOUT)
+        } finally {
+            pool.shutdownNow()
+            live.forEach { c -> runCatching { c.disconnect() } }
+        }
+    }
+
+    private fun askOnce(
+        audio: ByteArray, mime: String, cats: List<Category>, key: String, today: LocalDate, fallbackCur: Cur,
+        accounts: List<Account>, model: String,
+        connectMs: Int = CONNECT_TIMEOUT_MS, readMs: Int = READ_TIMEOUT_MS,
+        live: MutableList<HttpURLConnection>? = null,
     ): Answer {
         if (!canRecord(key)) return Answer(problem = NO_KEY)
         val names = ArrayList<String>()
@@ -394,13 +463,13 @@ internal object AssistantAi {
         val accountNames = accounts.map { it.name }
         val base64 = android.util.Base64.encodeToString(audio, android.util.Base64.NO_WRAP)
         val conn = runCatching {
-            (URL(ENDPOINT + MODEL + ":generateContent?key=" + key).openConnection() as HttpURLConnection).apply {
+            (URL(ENDPOINT + model + ":generateContent?key=" + key).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = connectMs
                 readTimeout = readMs
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            }
+            }.also { c -> live?.add(c) }
         }.getOrNull() ?: return Answer(problem = OFFLINE)
         return try {
             conn.outputStream.use { out -> out.write(body(base64, mime, names, accountNames, today).toByteArray(Charsets.UTF_8)) }

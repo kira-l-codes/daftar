@@ -106,7 +106,7 @@ internal fun AssistantChatScreen(
         val last = data.txs.lastOrNull()?.c ?: Cur.USD
         scope.launch {
             val answer = withContext(Dispatchers.IO) {
-                AssistantAi.ask(bytes, mime, data.cats, key, LocalDate.now(), last, data.accounts)
+                AssistantAi.askFast(bytes, mime, data.cats, key, LocalDate.now(), last, data.accounts)
             }
             busy = false
             val rows = answer.drafts

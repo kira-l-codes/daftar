@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.30.2 (2026-12-12)
+
+- Fix: the wait for the model could be long. The same clip measured 1.6, 5.4 and 41 seconds on three runs, so a single request had an unbounded tail. The assistant now gives the first call six seconds on its own; if it has not answered by then, the same clip goes out again beside it, and a third call on a second model if that one is slow too. The first answer that carries movements wins, the others are disconnected, and nothing can run past thirty seconds.
+- A typical utterance still makes one call: the extra ones only happen when the first is slow. Worst case is three calls for one sentence.
+- The wait shows «أفهم اللي قلته…» with the seconds counting from the first one.
+- Nothing else changes: the exceptions, the default account, the undo, the answers from his own figures and the list.
+
 ## 1.30.1 (2026-12-12)
 
 - Fix: a sentence that named no account did not save itself. «صرفت اليوم خمسين دولار على مطعم» opened the card with «الحساب مش محدد» at the top and then filled the account with كاش anyway, which contradicted itself. An unnamed account is not a question: it now resolves to the same default the card uses (the last account used, else the first one) and the movement saves straight away with «تراجع».

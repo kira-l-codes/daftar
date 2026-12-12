@@ -427,6 +427,15 @@ class AssistantTest {
         assertEquals("a2", SaveGate.withDefaults(listOf(draft(from = "")), l).single().fromAcc)
     }
 
+    // ---- 1.30.2: one utterance, raced, with a bound on the worst case ----
+
+    @Test fun theRaceGivesTheFirstCallSixSecondsAndFallsBackToASecondModel() {
+        assertEquals(6_000L, AssistantAi.HEDGE_MS)
+        assertEquals(30_000L, AssistantAi.HARD_MS)
+        assertEquals("gemini-3.5-flash-lite", AssistantAi.MODEL)
+        assertTrue(AssistantAi.FALLBACK_MODEL != AssistantAi.MODEL)
+    }
+
     // ---- where the pill belongs ----
 
     @Test fun thePillIsOnTheMainScreensAndNotOnTheForms() {
